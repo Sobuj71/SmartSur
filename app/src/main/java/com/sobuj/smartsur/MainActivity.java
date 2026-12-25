@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
                 miniLine.requestLayout();
                 nowPlaying.tick();
             }
-            handler.postDelayed(this, 500);
+            handler.postDelayed(this, 1000);
         }
     };
 
