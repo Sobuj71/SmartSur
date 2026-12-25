@@ -14,8 +14,19 @@ def shot(name):
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
 def nodes():
+    # চলার সময় পর্দা বদলাতে থাকে, তাই পড়ার মুহূর্তে থামানো
+    was = playing()
+    if was:
+        sh("cmd", "media_session", "dispatch", "pause"); time.sleep(.6)
+    try:
+        return dump()
+    finally:
+        if was:
+            sh("cmd", "media_session", "dispatch", "play"); time.sleep(.4)
+
+def dump():
     for _ in range(4):
-        sh("uiautomator", "dump", "/sdcard/u.xml")
+        sh("rm", "-f", "/sdcard/u.xml"); sh("uiautomator", "dump", "/sdcard/u.xml")
         try:
             return list(ET.fromstring(sh("cat", "/sdcard/u.xml")).iter("node"))
         except ET.ParseError:
@@ -23,10 +34,11 @@ def nodes():
     return []
 
 def find(s):
-    for n in nodes():
+    all_ = nodes()
+    for n in all_:
         if s == n.get("text") or s == n.get("content-desc"):
             return n
-    for n in nodes():
+    for n in all_:
         if s in n.get("text", "") or s in n.get("content-desc", ""):
             return n
 

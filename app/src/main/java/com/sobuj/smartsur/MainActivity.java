@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout topBar, mini, drawer, menuBox;
     private FrameLayout content;
-    private View scrim, miniLine, miniRest;
+    private View scrim, miniLine;
     private ImageView navBtn, miniArt, miniPlay;
     private TextView barTitle, miniTitle, miniSub;
     private NowPlaying nowPlaying;
@@ -97,11 +97,8 @@ public class MainActivity extends Activity {
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             if (service != null && service.current() != null) {
-                float p = service.getPosition() / (float) Math.max(1, service.getDuration());
-                ((LinearLayout.LayoutParams) miniLine.getLayoutParams()).weight = p;
-                ((LinearLayout.LayoutParams) miniRest.getLayoutParams()).weight = 1 - p;
-                miniLine.requestLayout();
-                nowPlaying.tick();
+                miniLine.invalidate();
+                if (service.isPlaying()) nowPlaying.tick();
             }
             handler.postDelayed(this, 1000);
         }
@@ -181,14 +178,17 @@ public class MainActivity extends Activity {
 
         mini = Ui.col(this);
         mini.setBackgroundColor(Ui.BAR);
-        LinearLayout prog = Ui.row(this);
-        miniLine = new View(this);
-        miniLine.setBackgroundColor(Ui.ACCENT);
-        miniRest = new View(this);
-        miniRest.setBackgroundColor(Ui.LINE);
-        prog.addView(miniLine, new LinearLayout.LayoutParams(0, -1, 0f));
-        prog.addView(miniRest, new LinearLayout.LayoutParams(0, -1, 1f));
-        mini.addView(prog, Ui.lp(-1, Ui.dp(2)));
+        miniLine = new View(this) {
+            private final android.graphics.Paint paint = new android.graphics.Paint();
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                c.drawColor(Ui.LINE);
+                if (service == null) return;
+                paint.setColor(Ui.ACCENT);
+                c.drawRect(0, 0, getWidth() * (float) service.getPosition()
+                        / Math.max(1, service.getDuration()), getHeight(), paint);
+            }
+        };
+        mini.addView(miniLine, Ui.lp(-1, Ui.dp(2)));
         LinearLayout r = Ui.row(this);
         r.setBackground(Ui.ripple(null, 0));
         r.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(4), Ui.dp(8));
@@ -870,7 +870,9 @@ public class MainActivity extends Activity {
             miniTitle.setText(t.title);
             miniSub.setText(t.artist);
             Ui.tint(miniPlay, service.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
+            miniLine.invalidate();
             nowPlaying.refresh();
+            nowPlaying.tick();
         }
         top().player.run();
     }
