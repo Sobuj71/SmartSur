@@ -2,20 +2,24 @@ package com.sobuj.smartsur;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.ContentUris;
+import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -27,28 +31,22 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Random;
 
 /**
  * SmartSur: ফোনের গান দেখানো, খোঁজা ও বাজানো।
- * সার্চ, সিক বার, শাফল ও রিপিট যোগ হয়েছে। YouTube বা অনলাইন সেবা এখনো যোগ হয়নি।
+ * বাজানো PlayerService-এ থাকে, তাই অ্যাপ বন্ধ থাকলেও গান চলে।
  */
 public class MainActivity extends Activity {
 
-    private static final int REQ_AUDIO = 1;
-    private static final int REPEAT_OFF = 0, REPEAT_ALL = 1, REPEAT_ONE = 2;
+    private static final int REQ_PERMS = 1;
 
     private final List<Track> tracks = new ArrayList<>();   // ফোনের সব গান
     private final List<Integer> shown = new ArrayList<>();  // খোঁজার পর দেখানো গানের সূচক
-    private final List<String> labels = new ArrayList<>();  // তালিকায় দেখানো লেখা
-    private final Random random = new Random();
+    private final List<String> labels = new ArrayList<>();  // তালিকার লেখা
     private final Handler handler = new Handler(Looper.getMainLooper());
 
+    private PlayerService service;
     private ArrayAdapter<String> adapter;
-    private MediaPlayer player;
-    private int current = -1;
-    private boolean shuffle = false;
-    private int repeat = REPEAT_OFF;
 
     private TextView statusText;
     private TextView nowTitle;
@@ -56,13 +54,31 @@ public class MainActivity extends Activity {
     private SeekBar seek;
     private Button playBtn, shuffleBtn, repeatBtn;
 
+    private final ServiceConnection conn = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder binder) {
+            service = ((PlayerService.LocalBinder) binder).service();
+            service.setListener(() -> refreshUi());
+            refreshUi();
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            service = null;
+        }
+    };
+
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
-            if (player != null) {
-                int pos = player.getCurrentPosition();
+            if (service != null) {
+                int dur = service.getDuration();
+                if (dur > 0 && seek.getMax() != dur) {
+                    seek.setMax(dur);
+                }
+                int pos = service.getPosition();
                 seek.setProgress(pos);
-                timeText.setText(fmt(pos) + " / " + fmt(player.getDuration()));
+                timeText.setText(fmt(pos) + " / " + fmt(dur));
             }
             handler.postDelayed(this, 500);
         }
@@ -98,7 +114,7 @@ public class MainActivity extends Activity {
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels);
         ListView list = new ListView(this);
         list.setAdapter(adapter);
-        list.setOnItemClickListener((parent, view, position, id) -> play(shown.get(position)));
+        list.setOnItemClickListener((parent, view, position, id) -> playAt(shown.get(position)));
 
         nowTitle = new TextView(this);
         nowTitle.setText("কোনো গান চলছে না");
@@ -108,8 +124,8 @@ public class MainActivity extends Activity {
         seek = new SeekBar(this);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser && player != null) {
-                    player.seekTo(progress);
+                if (fromUser && service != null) {
+                    service.seekTo(progress);
                 }
             }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
@@ -124,39 +140,45 @@ public class MainActivity extends Activity {
         LinearLayout controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setGravity(Gravity.CENTER);
-        shuffleBtn = ctrl("⇄", v -> toggleShuffle());
+        shuffleBtn = ctrl("⇄", v -> { if (service != null) service.toggleShuffle(); });
         controls.addView(shuffleBtn);
-        controls.addView(ctrl("⏮", v -> prev()));
-        playBtn = ctrl("▶", v -> toggle());
+        controls.addView(ctrl("⏮", v -> { if (service != null) service.prev(); }));
+        playBtn = ctrl("▶", v -> { if (service != null) service.toggle(); });
         controls.addView(playBtn);
-        controls.addView(ctrl("⏭", v -> next()));
-        repeatBtn = ctrl("↻", v -> cycleRepeat());
+        controls.addView(ctrl("⏭", v -> { if (service != null) service.next(); }));
+        repeatBtn = ctrl("↻", v -> { if (service != null) service.cycleRepeat(); });
         controls.addView(repeatBtn);
-        updateModeButtons();
-
-        LinearLayout.LayoutParams weight = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
 
         root.addView(title);
         root.addView(statusText);
         root.addView(search);
-        root.addView(list, weight);
+        root.addView(list, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(nowTitle);
         root.addView(seek);
         root.addView(timeText);
         root.addView(controls);
         setContentView(root);
 
+        // সার্ভিস চালু করে বাইন্ড করা: অ্যাপ বন্ধ হলেও সার্ভিস চলবে
+        Intent svc = new Intent(this, PlayerService.class);
+        if (Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(svc);
+        } else {
+            startService(svc);
+        }
+        bindService(svc, conn, BIND_AUTO_CREATE);
+
         handler.post(ticker);
 
         if (hasAudioPermission()) {
             loadTracks();
         } else {
-            requestPermissions(new String[]{audioPermission()}, REQ_AUDIO);
+            requestPermissions(permissionsToAsk(), REQ_PERMS);
         }
     }
 
-    private Button ctrl(String text, android.view.View.OnClickListener l) {
+    private Button ctrl(String text, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
         b.setOnClickListener(l);
@@ -173,11 +195,17 @@ public class MainActivity extends Activity {
         return checkSelfPermission(audioPermission()) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private String[] permissionsToAsk() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return new String[]{audioPermission(), Manifest.permission.POST_NOTIFICATIONS};
+        }
+        return new String[]{audioPermission()};
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_AUDIO && grantResults.length > 0
-                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+        if (requestCode == REQ_PERMS && hasAudioPermission()) {
             loadTracks();
         } else {
             statusText.setText("গান দেখতে অনুমতি দিন");
@@ -229,107 +257,26 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged();
     }
 
-    private void play(int index) {
-        releasePlayer();
-        Track t = tracks.get(index);
-        try {
-            player = new MediaPlayer();
-            player.setDataSource(this, t.uri);
-            player.prepare();
-            player.setOnCompletionListener(mp -> onTrackEnded());
-            seek.setMax(player.getDuration());
-            seek.setProgress(0);
-            player.start();
-            current = index;
-            nowTitle.setText(t.title);
-            playBtn.setText("⏸");
-        } catch (Exception e) {
-            releasePlayer();
-            statusText.setText("এই গানটি চালানো যাচ্ছে না");
-        }
-    }
-
-    private void toggle() {
-        if (player == null) {
-            if (!tracks.isEmpty()) {
-                play(0);
-            }
+    private void playAt(int index) {
+        if (service == null) {
+            statusText.setText("প্লেয়ার এখনো প্রস্তুত হয়নি, একটু পরে চেষ্টা করুন");
             return;
         }
-        if (player.isPlaying()) {
-            player.pause();
-            playBtn.setText("▶");
-        } else {
-            player.start();
-            playBtn.setText("⏸");
-        }
+        service.setQueue(tracks, index);
     }
 
-    private void next() {
-        if (tracks.isEmpty()) {
+    /** সার্ভিসের অবস্থা অনুযায়ী বোতাম ও নাম আপডেট। */
+    private void refreshUi() {
+        if (service == null) {
             return;
         }
-        if (shuffle && tracks.size() > 1) {
-            int pick;
-            do {
-                pick = random.nextInt(tracks.size());
-            } while (pick == current);
-            play(pick);
-        } else if (current + 1 < tracks.size()) {
-            play(current + 1);
-        } else if (repeat == REPEAT_ALL) {
-            play(0);
-        } else {
-            releasePlayer();
-            nowTitle.setText("শেষ হয়েছে");
-            playBtn.setText("▶");
-            seek.setProgress(0);
-        }
-    }
-
-    private void prev() {
-        if (tracks.isEmpty()) {
-            return;
-        }
-        // তিন সেকেন্ডের বেশি চললে শুরু থেকে, নাহলে আগের গান
-        if (player != null && player.getCurrentPosition() > 3000) {
-            player.seekTo(0);
-        } else if (current > 0) {
-            play(current - 1);
-        } else if (current == 0 && player != null) {
-            player.seekTo(0);
-        }
-    }
-
-    private void onTrackEnded() {
-        if (repeat == REPEAT_ONE && current >= 0) {
-            play(current);
-        } else {
-            next();
-        }
-    }
-
-    private void toggleShuffle() {
-        shuffle = !shuffle;
-        updateModeButtons();
-    }
-
-    private void cycleRepeat() {
-        repeat = (repeat + 1) % 3;
-        updateModeButtons();
-    }
-
-    private void updateModeButtons() {
-        shuffleBtn.setAlpha(shuffle ? 1f : 0.4f);
-        repeatBtn.setAlpha(repeat == REPEAT_OFF ? 0.4f : 1f);
-        repeatBtn.setText(repeat == REPEAT_ONE ? "↻1" : "↻");
-    }
-
-    private void releasePlayer() {
-        if (player != null) {
-            player.release();
-            player = null;
-        }
+        Track t = service.current();
+        nowTitle.setText(t == null ? "কোনো গান চলছে না" : t.title);
+        playBtn.setText(service.isPlaying() ? "⏸" : "▶");
+        shuffleBtn.setAlpha(service.isShuffle() ? 1f : 0.4f);
+        int rep = service.getRepeat();
+        repeatBtn.setAlpha(rep == PlayerService.REPEAT_OFF ? 0.4f : 1f);
+        repeatBtn.setText(rep == PlayerService.REPEAT_ONE ? "↻1" : "↻");
     }
 
     private static String fmt(int ms) {
@@ -343,7 +290,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(ticker);
-        releasePlayer();
+        if (service != null) {
+            service.setListener(null);
+        }
+        unbindService(conn);
+        // সার্ভিস বন্ধ করা হয় না, যাতে গান চলতে থাকে
         super.onDestroy();
     }
 }
