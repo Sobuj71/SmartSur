@@ -14,9 +14,25 @@ android {
         versionName = System.getenv("APP_VERSION_NAME") ?: "0.1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            // GitHub Actions থেকে স্থায়ী key আসে। key না থাকলে debug key-তে সাইন হয়।
+            System.getenv("SMARTSUR_KEYSTORE")?.let { ks ->
+                storeFile = file(ks)
+                storePassword = System.getenv("SMARTSUR_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SMARTSUR_KEY_ALIAS")
+                keyPassword = System.getenv("SMARTSUR_KEYSTORE_PASSWORD")
+                storeType = System.getenv("SMARTSUR_STORE_TYPE") ?: "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (System.getenv("SMARTSUR_KEYSTORE") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

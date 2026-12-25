@@ -30,11 +30,40 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Debug APK বানানো
-        run: gradle --no-daemon :app:assembleDebug
+      - name: স্থায়ী সাইনিং key
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.SMARTSUR_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.SMARTSUR_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::SMARTSUR_KEYSTORE_B64 বা SMARTSUR_KEYSTORE_PASSWORD secret নেই। স্থায়ী key ছাড়া আপডেট আগের অ্যাপের ওপর বসবে না।"
+            exit 1
+          fi
+          KS="$RUNNER_TEMP/smartsur-signing.ks"
+          echo "$KS_B64" | tr -d ' \r\n' | base64 -d > "$KS" || { echo "::error::SMARTSUR_KEYSTORE_B64 সঠিক base64 নয়"; exit 1; }
+          TYPE=""; ALIAS=""
+          for t in PKCS12 JKS; do
+            if OUT=$(keytool -list -v -keystore "$KS" -storetype $t -storepass "$KS_PASS" 2>/dev/null); then
+              TYPE=$t
+              ALIAS=$(echo "$OUT" | awk -F': ' '/^Alias name:/{a=$2} /^Entry type: PrivateKeyEntry/{print a; exit}')
+              break
+            fi
+          done
+          if [ -z "$ALIAS" ]; then echo "::error::Keystore খোলা যায়নি, password ঠিক আছে কি না দেখুন"; exit 1; fi
+          {
+            echo "SMARTSUR_KEYSTORE=$KS"
+            echo "SMARTSUR_STORE_TYPE=$TYPE"
+            echo "SMARTSUR_KEY_ALIAS=$ALIAS"
+            echo "SMARTSUR_KEYSTORE_PASSWORD=$KS_PASS"
+          } >> "$GITHUB_ENV"
+          echo "::notice::স্থায়ী key দিয়ে সাইন হবে ($TYPE)"
+
+      - name: Release APK বানানো
+        run: gradle --no-daemon :app:assembleRelease
 
       - name: APK আপলোড
         uses: actions/upload-artifact@v4
         with:
-          name: SmartSur-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: SmartSur-release
+          path: app/build/outputs/apk/release/app-release.apk
