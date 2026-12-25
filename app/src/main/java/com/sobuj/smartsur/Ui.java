@@ -88,7 +88,8 @@ final class Ui {
     }
 
     private static String short1(double d) {
-        return d >= 10 || d == Math.floor(d) ? String.valueOf((long) d) : String.format(Locale.US, "%.1f", d);
+        long tenths = (long) (d * 10);
+        return d >= 10 || tenths % 10 == 0 ? String.valueOf((long) d) : tenths / 10 + "." + tenths % 10;
     }
 
     static String time(long ms) {
