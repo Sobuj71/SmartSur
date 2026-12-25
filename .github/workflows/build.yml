@@ -60,6 +60,8 @@ jobs:
           echo "::notice::স্থায়ী key দিয়ে সাইন হবে ($TYPE)"
 
       - name: Release APK বানানো
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: gradle --no-daemon :app:assembleRelease
 
       - name: APK আপলোড

@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -33,6 +35,10 @@ import android.widget.ListView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,33 +46,48 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * SmartSur: ফোনের গান দেখানো, খোঁজা, বাজানো, পছন্দ, প্লেলিস্ট ও সাম্প্রতিক তালিকা।
- * বাজানো PlayerService-এ থাকে, তাই অ্যাপ বন্ধ থাকলেও গান চলে।
+ * SmartSur: ফোনের গান দেখানো, খোঁজা, বাজানো, পছন্দ, প্লেলিস্ট, সাম্প্রতিক তালিকা
+ * এবং YouTube-এ খোঁজা (চালানো হয় YouTube-এর নিজের অ্যাপে)।
  */
 public class MainActivity extends Activity {
 
     private static final int REQ_PERMS = 1;
-    private static final int TAB_ALL = 0, TAB_FAV = 1, TAB_PLAY = 2, TAB_RECENT = 3;
+    private static final int TAB_ALL = 0, TAB_FAV = 1, TAB_PLAY = 2, TAB_RECENT = 3, TAB_ONLINE = 4;
     private static final Uri ART_BASE = Uri.parse("content://media/external/audio/albumart");
 
-    /** তালিকার একটি সারি: গান, প্লেলিস্ট বা ফোল্ডার-জাতীয় সারি। */
+    /** তালিকার একটি সারি: গান, প্লেলিস্ট বা YouTube ফলাফল। */
     private static final class Row {
-        final String title, sub, playlist;
+        final String title, sub, playlist, videoId, thumb;
         final long albumId;
         final Track track;
 
+        /** ফোনের গান বা প্লেলিস্ট সারি। */
         Row(String title, String sub, long albumId, Track track, String playlist) {
             this.title = title;
             this.sub = sub;
             this.albumId = albumId;
             this.track = track;
             this.playlist = playlist;
+            this.videoId = null;
+            this.thumb = null;
+        }
+
+        /** YouTube ফলাফলের সারি। */
+        Row(String title, String sub, String videoId, String thumb) {
+            this.title = title;
+            this.sub = sub;
+            this.albumId = 0;
+            this.track = null;
+            this.playlist = null;
+            this.videoId = videoId;
+            this.thumb = thumb;
         }
     }
 
     private final List<Track> tracks = new ArrayList<>();         // ফোনের সব গান
     private final Map<String, Track> byKey = new HashMap<>();     // key -> গান
     private final List<Row> rows = new ArrayList<>();             // এখন দেখানো সারি
+    private final List<Row> onlineRows = new ArrayList<>();       // শেষ YouTube খোঁজার ফল
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private PlayerService service;
@@ -80,7 +101,7 @@ public class MainActivity extends Activity {
     private TextView timeText;
     private ImageView nowArt;
     private SeekBar seek;
-    private Button playBtn, shuffleBtn, repeatBtn, heartBtn, backBtn, newListBtn;
+    private Button playBtn, shuffleBtn, repeatBtn, heartBtn, backBtn, newListBtn, onlineBtn;
     private Button[] tabBtns;
 
     private final ServiceConnection conn = new ServiceConnection() {
@@ -143,10 +164,10 @@ public class MainActivity extends Activity {
             }
         });
 
-        // ট্যাব: সব, পছন্দ, প্লেলিস্ট, সাম্প্রতিক
+        // ট্যাব: সব, পছন্দ, প্লেলিস্ট, সাম্প্রতিক, অনলাইন
         LinearLayout tabRow = new LinearLayout(this);
         tabRow.setOrientation(LinearLayout.HORIZONTAL);
-        String[] tabNames = {"সব", "পছন্দ", "প্লেলিস্ট", "সাম্প্রতিক"};
+        String[] tabNames = {"সব", "পছন্দ", "প্লেলিস্ট", "সাম্প্রতিক", "অনলাইন"};
         tabBtns = new Button[tabNames.length];
         for (int i = 0; i < tabNames.length; i++) {
             final int t = i;
@@ -154,13 +175,15 @@ public class MainActivity extends Activity {
             tabRow.addView(tabBtns[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
 
-        // প্লেলিস্ট ট্যাবের বোতাম
-        LinearLayout listRow = new LinearLayout(this);
-        listRow.setOrientation(LinearLayout.HORIZONTAL);
+        // ট্যাব-ভিত্তিক বোতাম
+        LinearLayout actRow = new LinearLayout(this);
+        actRow.setOrientation(LinearLayout.HORIZONTAL);
         backBtn = smallBtn("← ফিরে যান", v -> { openPlaylist = null; rebuildRows(); });
         newListBtn = smallBtn("+ নতুন প্লেলিস্ট", v -> askNewPlaylist());
-        listRow.addView(backBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        listRow.addView(newListBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        onlineBtn = smallBtn("YouTube-এ খুঁজুন", v -> searchOnline());
+        actRow.addView(backBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        actRow.addView(newListBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        actRow.addView(onlineBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         adapter = new RowAdapter();
         ListView list = new ListView(this);
@@ -217,7 +240,7 @@ public class MainActivity extends Activity {
         root.addView(statusText);
         root.addView(search);
         root.addView(tabRow);
-        root.addView(listRow);
+        root.addView(actRow);
         root.addView(list, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         root.addView(nowRow);
@@ -260,7 +283,7 @@ public class MainActivity extends Activity {
     private Button smallBtn(String text, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextSize(12);
+        b.setTextSize(11);
         b.setAllCaps(false);
         b.setOnClickListener(l);
         return b;
@@ -347,8 +370,14 @@ public class MainActivity extends Activity {
         rows.clear();
         backBtn.setVisibility(openPlaylist != null ? View.VISIBLE : View.GONE);
         newListBtn.setVisibility(tab == TAB_PLAY && openPlaylist == null ? View.VISIBLE : View.GONE);
+        onlineBtn.setVisibility(tab == TAB_ONLINE ? View.VISIBLE : View.GONE);
 
-        if (tab == TAB_PLAY && openPlaylist == null) {
+        if (tab == TAB_ONLINE) {
+            rows.addAll(onlineRows);
+            if (onlineRows.isEmpty()) {
+                statusText.setText("উপরের 'YouTube-এ খুঁজুন' বোতাম চাপুন");
+            }
+        } else if (tab == TAB_PLAY && openPlaylist == null) {
             for (String name : Store.playlistNames(this)) {
                 int n = Store.playlistKeys(this, name).size();
                 rows.add(new Row(name, n + " টি গান", 0, null, name));
@@ -395,6 +424,13 @@ public class MainActivity extends Activity {
         if (r.playlist != null) {
             openPlaylist = r.playlist;
             rebuildRows();
+            return;
+        }
+        if (r.videoId != null) {
+            // YouTube-এর নিজের অ্যাপ/ওয়েবে খোলা: এখানে চালানো হয় না
+            Intent i = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://www.youtube.com/watch?v=" + r.videoId));
+            startActivity(i);
             return;
         }
         if (r.track == null || service == null) {
@@ -471,6 +507,38 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** YouTube Data API দিয়ে খোঁজা। নেটওয়ার্ক কল আলাদা থ্রেডে। */
+    private void searchOnline() {
+        String q = query.trim();
+        if (q.isEmpty()) {
+            statusText.setText("আগে উপরের ঘরে কী খুঁজবেন লিখুন");
+            return;
+        }
+        String key = BuildConfig.YOUTUBE_API_KEY;
+        if (key.isEmpty()) {
+            statusText.setText("YouTube API key সেট করা নেই");
+            return;
+        }
+        statusText.setText("YouTube-এ খোঁজা হচ্ছে...");
+        new Thread(() -> {
+            try {
+                List<OnlineSearch.Item> items = OnlineSearch.search(q, key);
+                handler.post(() -> {
+                    onlineRows.clear();
+                    for (OnlineSearch.Item it : items) {
+                        onlineRows.add(new Row(it.title, it.channel, it.videoId, it.thumb));
+                    }
+                    statusText.setText(items.isEmpty() ? "কিছু পাওয়া যায়নি" : items.size() + "টি ফল");
+                    if (tab == TAB_ONLINE) {
+                        rebuildRows();
+                    }
+                });
+            } catch (Exception e) {
+                handler.post(() -> statusText.setText("YouTube খোঁজা যাচ্ছে না, নেটওয়ার্ক বা key দেখুন"));
+            }
+        }).start();
+    }
+
     private void toggleFavCurrent() {
         if (service == null || service.current() == null) {
             return;
@@ -510,6 +578,22 @@ public class MainActivity extends Activity {
         repeatBtn.setText(rep == PlayerService.REPEAT_ONE ? "↻1" : "↻");
     }
 
+    /** ছবি নামিয়ে আনা (আলাদা থ্রেডে)। ব্যর্থ হলে null। */
+    private static Bitmap loadBitmap(String u) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            try (InputStream in = c.getInputStream()) {
+                return BitmapFactory.decodeStream(in);
+            } finally {
+                c.disconnect();
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     /** তালিকার সারি দেখানোর অ্যাডাপ্টার। */
     private final class RowAdapter extends BaseAdapter {
         @Override public int getCount() { return rows.size(); }
@@ -526,7 +610,20 @@ public class MainActivity extends Activity {
 
             ImageView art = new ImageView(MainActivity.this);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            if (r.track != null && r.albumId > 0) {
+            if (r.thumb != null && !r.thumb.isEmpty()) {
+                art.setImageResource(android.R.drawable.ic_menu_gallery);
+                art.setTag(r.thumb);
+                new Thread(() -> {
+                    Bitmap b = loadBitmap(r.thumb);
+                    if (b != null) {
+                        handler.post(() -> {
+                            if (r.thumb.equals(art.getTag())) {
+                                art.setImageBitmap(b);
+                            }
+                        });
+                    }
+                }).start();
+            } else if (r.track != null && r.albumId > 0) {
                 art.setImageURI(ContentUris.withAppendedId(ART_BASE, r.albumId));
             } else {
                 art.setImageResource(r.playlist != null
