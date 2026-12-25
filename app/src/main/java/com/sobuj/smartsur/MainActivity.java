@@ -58,11 +58,13 @@ public class MainActivity extends Activity {
     private static final int TAB_ALL = 0, TAB_FAV = 1, TAB_PLAY = 2, TAB_RECENT = 3, TAB_ONLINE = 4;
 
     // রঙের থিম: গাঢ় পটভূমি, কমলা অ্যাকসেন্ট
-    private static final int BG = Color.parseColor("#1E1E1E");
-    private static final int SURFACE = Color.parseColor("#2C2C2C");
-    private static final int TEXT = Color.parseColor("#F5F5F5");
-    private static final int SUB = Color.parseColor("#9E9E9E");
-    private static final int ACCENT = Color.parseColor("#F08A3C");
+    // লোগোর রঙ: সায়ান → বেগুনি, গাঢ় নীল পটভূমি
+    private static final int BG = Color.parseColor("#111427");
+    private static final int SURFACE = Color.parseColor("#1B2040");
+    private static final int TEXT = Color.parseColor("#F2F5FF");
+    private static final int SUB = Color.parseColor("#9AA3C7");
+    private static final int ACCENT = Color.parseColor("#22D3EE");
+    private static final int ACCENT2 = Color.parseColor("#7C4DDB");
     private static final Uri ART_BASE = Uri.parse("content://media/external/audio/albumart");
 
     /** তালিকার একটি সারি: গান, প্লেলিস্ট বা YouTube ফলাফল। */
@@ -153,11 +155,20 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(BG);
         root.setPadding(dp(16), dp(36), dp(16), dp(12));
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo_mark);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        header.addView(logo, new LinearLayout.LayoutParams(dp(44), dp(44)));
         TextView title = new TextView(this);
         title.setText("SmartSur");
         title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(TEXT);
+        title.setPadding(dp(10), 0, 0, 0);
+        header.addView(title);
 
         statusText = new TextView(this);
         statusText.setTextSize(13);
@@ -265,9 +276,8 @@ public class MainActivity extends Activity {
         controls.addView(shuffleBtn);
         controls.addView(ctrl("⏮", v -> { if (service != null) service.prev(); }));
         playBtn = ctrl("▶", v -> { if (service != null) service.toggle(); });
-        GradientDrawable playBg = new GradientDrawable();
+        GradientDrawable playBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{ACCENT, ACCENT2});
         playBg.setShape(GradientDrawable.OVAL);
-        playBg.setColor(ACCENT);
         playBtn.setBackground(playBg);
         playBtn.setTextColor(BG);
         playBtn.setTextSize(22);
@@ -276,7 +286,7 @@ public class MainActivity extends Activity {
         repeatBtn = ctrl("↻", v -> { if (service != null) service.cycleRepeat(); });
         controls.addView(repeatBtn);
 
-        root.addView(title);
+        root.addView(header);
         root.addView(statusText);
         root.addView(search);
         root.addView(tabRow);
@@ -632,7 +642,7 @@ public class MainActivity extends Activity {
             heartBtn.setText("♡");
             heartBtn.setTextColor(SUB);
         }
-        playBtn.setText(service.isPlaying() ? "⏸" : "▶");
+        playBtn.setText(service.isPlaying() ? "❚❚" : "▶");
         shuffleBtn.setAlpha(service.isShuffle() ? 1f : 0.4f);
         int rep = service.getRepeat();
         repeatBtn.setAlpha(rep == PlayerService.REPEAT_OFF ? 0.4f : 1f);
