@@ -114,6 +114,7 @@ public class PlayerService extends Service {
             player.setOnCompletionListener(mp -> onEnded());
             player.start();
             index = i;
+            Store.addRecent(this, t.key());
         } catch (Exception e) {
             releasePlayer();
         }

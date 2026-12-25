@@ -2,6 +2,7 @@ package com.sobuj.smartsur;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.ContentUris;
 import android.content.Intent;
@@ -18,47 +19,75 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ArrayAdapter;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * SmartSur: ফোনের গান দেখানো, খোঁজা ও বাজানো।
+ * SmartSur: ফোনের গান দেখানো, খোঁজা, বাজানো, পছন্দ, প্লেলিস্ট ও সাম্প্রতিক তালিকা।
  * বাজানো PlayerService-এ থাকে, তাই অ্যাপ বন্ধ থাকলেও গান চলে।
  */
 public class MainActivity extends Activity {
 
     private static final int REQ_PERMS = 1;
+    private static final int TAB_ALL = 0, TAB_FAV = 1, TAB_PLAY = 2, TAB_RECENT = 3;
+    private static final Uri ART_BASE = Uri.parse("content://media/external/audio/albumart");
 
-    private final List<Track> tracks = new ArrayList<>();   // ফোনের সব গান
-    private final List<Integer> shown = new ArrayList<>();  // খোঁজার পর দেখানো গানের সূচক
-    private final List<String> labels = new ArrayList<>();  // তালিকার লেখা
+    /** তালিকার একটি সারি: গান, প্লেলিস্ট বা ফোল্ডার-জাতীয় সারি। */
+    private static final class Row {
+        final String title, sub, playlist;
+        final long albumId;
+        final Track track;
+
+        Row(String title, String sub, long albumId, Track track, String playlist) {
+            this.title = title;
+            this.sub = sub;
+            this.albumId = albumId;
+            this.track = track;
+            this.playlist = playlist;
+        }
+    }
+
+    private final List<Track> tracks = new ArrayList<>();         // ফোনের সব গান
+    private final Map<String, Track> byKey = new HashMap<>();     // key -> গান
+    private final List<Row> rows = new ArrayList<>();             // এখন দেখানো সারি
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private PlayerService service;
-    private ArrayAdapter<String> adapter;
+    private RowAdapter adapter;
+    private int tab = TAB_ALL;
+    private String openPlaylist = null;
+    private String query = "";
 
     private TextView statusText;
     private TextView nowTitle;
     private TextView timeText;
+    private ImageView nowArt;
     private SeekBar seek;
-    private Button playBtn, shuffleBtn, repeatBtn;
+    private Button playBtn, shuffleBtn, repeatBtn, heartBtn, backBtn, newListBtn;
+    private Button[] tabBtns;
 
     private final ServiceConnection conn = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
             service = ((PlayerService.LocalBinder) binder).service();
-            service.setListener(() -> refreshUi());
+            service.setListener(() -> onPlayerChanged());
             refreshUi();
         }
 
@@ -91,15 +120,15 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#FAFAFA"));
-        root.setPadding(32, 48, 32, 32);
+        root.setPadding(dp(16), dp(40), dp(16), dp(16));
 
         TextView title = new TextView(this);
         title.setText("SmartSur");
-        title.setTextSize(26);
+        title.setTextSize(24);
         title.setTextColor(Color.parseColor("#1F1B2E"));
 
         statusText = new TextView(this);
-        statusText.setTextSize(14);
+        statusText.setTextSize(13);
         statusText.setTextColor(Color.parseColor("#6B6480"));
 
         EditText search = new EditText(this);
@@ -108,18 +137,53 @@ public class MainActivity extends Activity {
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void afterTextChanged(Editable s) { applyFilter(s.toString()); }
+            @Override public void afterTextChanged(Editable s) {
+                query = s.toString();
+                rebuildRows();
+            }
         });
 
-        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels);
+        // ট্যাব: সব, পছন্দ, প্লেলিস্ট, সাম্প্রতিক
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] tabNames = {"সব", "পছন্দ", "প্লেলিস্ট", "সাম্প্রতিক"};
+        tabBtns = new Button[tabNames.length];
+        for (int i = 0; i < tabNames.length; i++) {
+            final int t = i;
+            tabBtns[i] = smallBtn(tabNames[i], v -> setTab(t));
+            tabRow.addView(tabBtns[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+
+        // প্লেলিস্ট ট্যাবের বোতাম
+        LinearLayout listRow = new LinearLayout(this);
+        listRow.setOrientation(LinearLayout.HORIZONTAL);
+        backBtn = smallBtn("← ফিরে যান", v -> { openPlaylist = null; rebuildRows(); });
+        newListBtn = smallBtn("+ নতুন প্লেলিস্ট", v -> askNewPlaylist());
+        listRow.addView(backBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        listRow.addView(newListBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        adapter = new RowAdapter();
         ListView list = new ListView(this);
         list.setAdapter(adapter);
-        list.setOnItemClickListener((parent, view, position, id) -> playAt(shown.get(position)));
+        list.setOnItemClickListener((AdapterView<?> parent, View view, int position, long id) -> onRowClick(position));
+        list.setOnItemLongClickListener((AdapterView<?> parent, View view, int position, long id) -> onRowLongClick(position));
 
+        // নিচের প্লেয়ার
+        LinearLayout nowRow = new LinearLayout(this);
+        nowRow.setOrientation(LinearLayout.HORIZONTAL);
+        nowRow.setGravity(Gravity.CENTER_VERTICAL);
+        nowArt = new ImageView(this);
+        nowArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        nowArt.setImageResource(android.R.drawable.ic_media_play);
+        nowRow.addView(nowArt, new LinearLayout.LayoutParams(dp(52), dp(52)));
         nowTitle = new TextView(this);
         nowTitle.setText("কোনো গান চলছে না");
         nowTitle.setTextSize(15);
         nowTitle.setTextColor(Color.parseColor("#1F1B2E"));
+        nowTitle.setPadding(dp(10), 0, dp(4), 0);
+        nowRow.addView(nowTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        heartBtn = smallBtn("♡", v -> toggleFavCurrent());
+        nowRow.addView(heartBtn);
 
         seek = new SeekBar(this);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -152,9 +216,11 @@ public class MainActivity extends Activity {
         root.addView(title);
         root.addView(statusText);
         root.addView(search);
+        root.addView(tabRow);
+        root.addView(listRow);
         root.addView(list, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(nowTitle);
+        root.addView(nowRow);
         root.addView(seek);
         root.addView(timeText);
         root.addView(controls);
@@ -170,6 +236,7 @@ public class MainActivity extends Activity {
         bindService(svc, conn, BIND_AUTO_CREATE);
 
         handler.post(ticker);
+        setTab(TAB_ALL);
 
         if (hasAudioPermission()) {
             loadTracks();
@@ -178,9 +245,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    private int dp(int v) {
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        return Math.round(v * m.density);
+    }
+
     private Button ctrl(String text, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private Button smallBtn(String text, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(12);
+        b.setAllCaps(false);
         b.setOnClickListener(l);
         return b;
     }
@@ -215,10 +296,12 @@ public class MainActivity extends Activity {
     /** ফোনের সব গান MediaStore থেকে পড়া। */
     private void loadTracks() {
         tracks.clear();
+        byKey.clear();
         String[] proj = {
                 MediaStore.Audio.Media._ID,
                 MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST
+                MediaStore.Audio.Media.ARTIST,
+                MediaStore.Audio.Media.ALBUM_ID
         };
         String sel = MediaStore.Audio.Media.IS_MUSIC + " != 0";
         String order = MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC";
@@ -230,53 +313,244 @@ public class MainActivity extends Activity {
                     long id = c.getLong(0);
                     String title = c.getString(1);
                     String artist = c.getString(2);
-                    tracks.add(new Track(title, artist, ContentUris.withAppendedId(base, id)));
+                    long albumId = c.getLong(3);
+                    Track t = new Track(title, artist, ContentUris.withAppendedId(base, id), albumId);
+                    tracks.add(t);
+                    byKey.put(t.key(), t);
                 }
             }
         }
-        applyFilter("");
         statusText.setText(tracks.isEmpty()
                 ? "ফোনে কোনো গান পাওয়া যায়নি"
                 : tracks.size() + "টি গান");
+        rebuildRows();
     }
 
-    /** খোঁজার লেখা অনুযায়ী তালিকা সাজানো। */
-    private void applyFilter(String query) {
+    private void setTab(int t) {
+        tab = t;
+        openPlaylist = null;
+        for (int i = 0; i < tabBtns.length; i++) {
+            tabBtns[i].setAlpha(i == t ? 1f : 0.5f);
+        }
+        rebuildRows();
+    }
+
+    private boolean matches(Track t) {
         String q = query.trim().toLowerCase(Locale.ROOT);
-        shown.clear();
-        labels.clear();
-        for (int i = 0; i < tracks.size(); i++) {
-            Track t = tracks.get(i);
-            if (q.isEmpty()
-                    || t.title.toLowerCase(Locale.ROOT).contains(q)
-                    || t.artist.toLowerCase(Locale.ROOT).contains(q)) {
-                shown.add(i);
-                labels.add(t.title + " — " + t.artist);
+        return q.isEmpty()
+                || t.title.toLowerCase(Locale.ROOT).contains(q)
+                || t.artist.toLowerCase(Locale.ROOT).contains(q);
+    }
+
+    /** ট্যাব ও খোঁজা অনুযায়ী সারি আবার বানানো। */
+    private void rebuildRows() {
+        rows.clear();
+        backBtn.setVisibility(openPlaylist != null ? View.VISIBLE : View.GONE);
+        newListBtn.setVisibility(tab == TAB_PLAY && openPlaylist == null ? View.VISIBLE : View.GONE);
+
+        if (tab == TAB_PLAY && openPlaylist == null) {
+            for (String name : Store.playlistNames(this)) {
+                int n = Store.playlistKeys(this, name).size();
+                rows.add(new Row(name, n + " টি গান", 0, null, name));
+            }
+            if (rows.isEmpty()) {
+                statusText.setText("এখনো কোনো প্লেলিস্ট নেই। উপরে নতুন বানান।");
+            }
+        } else {
+            List<Track> base = new ArrayList<>();
+            if (tab == TAB_ALL) {
+                base.addAll(tracks);
+            } else if (tab == TAB_FAV) {
+                for (Track t : tracks) {
+                    if (Store.isFav(this, t.key())) {
+                        base.add(t);
+                    }
+                }
+            } else if (tab == TAB_PLAY) {
+                for (String k : Store.playlistKeys(this, openPlaylist)) {
+                    Track t = byKey.get(k);
+                    if (t != null) {
+                        base.add(t);
+                    }
+                }
+            } else {
+                for (String k : Store.recent(this)) {
+                    Track t = byKey.get(k);
+                    if (t != null) {
+                        base.add(t);
+                    }
+                }
+            }
+            for (Track t : base) {
+                if (matches(t)) {
+                    rows.add(new Row(t.title, t.artist, t.albumId, t, null));
+                }
             }
         }
         adapter.notifyDataSetChanged();
     }
 
-    private void playAt(int index) {
-        if (service == null) {
-            statusText.setText("প্লেয়ার এখনো প্রস্তুত হয়নি, একটু পরে চেষ্টা করুন");
+    private void onRowClick(int position) {
+        Row r = rows.get(position);
+        if (r.playlist != null) {
+            openPlaylist = r.playlist;
+            rebuildRows();
             return;
         }
-        service.setQueue(tracks, index);
+        if (r.track == null || service == null) {
+            return;
+        }
+        // এখন দেখানো গানগুলো একটা সারি হিসেবে বাজবে
+        List<Track> queue = new ArrayList<>();
+        int idx = 0;
+        for (Row row : rows) {
+            if (row.track != null) {
+                if (row == r) {
+                    idx = queue.size();
+                }
+                queue.add(row.track);
+            }
+        }
+        service.setQueue(queue, idx);
     }
 
-    /** সার্ভিসের অবস্থা অনুযায়ী বোতাম ও নাম আপডেট। */
+    private boolean onRowLongClick(int position) {
+        Row r = rows.get(position);
+        if (r.track == null) {
+            return false;
+        }
+        Track t = r.track;
+        String key = t.key();
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        labels.add(Store.isFav(this, key) ? "পছন্দ থেকে সরান" : "পছন্দে যোগ করুন");
+        actions.add(() -> { Store.toggleFav(this, key); refreshUi(); rebuildRows(); });
+
+        for (String name : Store.playlistNames(this)) {
+            labels.add("প্লেলিস্টে যোগ: " + name);
+            actions.add(() -> {
+                Store.addToPlaylist(this, name, key);
+                statusText.setText("'" + name + "' প্লেলিস্টে যোগ হয়েছে");
+            });
+        }
+        if (openPlaylist != null) {
+            labels.add("এই প্লেলিস্ট থেকে সরান");
+            actions.add(() -> {
+                Store.removeFromPlaylist(this, openPlaylist, key);
+                rebuildRows();
+            });
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle(t.title)
+                .setItems(labels.toArray(new String[0]), (d, which) -> actions.get(which).run())
+                .show();
+        return true;
+    }
+
+    private void askNewPlaylist() {
+        EditText input = new EditText(this);
+        input.setHint("প্লেলিস্টের নাম");
+        new AlertDialog.Builder(this)
+                .setTitle("নতুন প্লেলিস্ট")
+                .setView(input)
+                .setPositiveButton("বানান", (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        return;
+                    }
+                    if (Store.createPlaylist(this, name)) {
+                        statusText.setText("'" + name + "' বানানো হয়েছে");
+                        rebuildRows();
+                    } else {
+                        statusText.setText("এই নামে প্লেলিস্ট আগে থেকেই আছে");
+                    }
+                })
+                .setNegativeButton("বাতিল", null)
+                .show();
+    }
+
+    private void toggleFavCurrent() {
+        if (service == null || service.current() == null) {
+            return;
+        }
+        Store.toggleFav(this, service.current().key());
+        refreshUi();
+        if (tab == TAB_FAV) {
+            rebuildRows();
+        }
+    }
+
+    private void onPlayerChanged() {
+        refreshUi();
+        if (tab == TAB_RECENT) {
+            rebuildRows();
+        }
+    }
+
+    /** সার্ভিসের অবস্থা অনুযায়ী বোতাম, নাম ও ছবি আপডেট। */
     private void refreshUi() {
         if (service == null) {
             return;
         }
         Track t = service.current();
         nowTitle.setText(t == null ? "কোনো গান চলছে না" : t.title);
+        if (t != null) {
+            nowArt.setImageURI(ContentUris.withAppendedId(ART_BASE, t.albumId));
+            heartBtn.setText(Store.isFav(this, t.key()) ? "♥" : "♡");
+        } else {
+            nowArt.setImageResource(android.R.drawable.ic_media_play);
+            heartBtn.setText("♡");
+        }
         playBtn.setText(service.isPlaying() ? "⏸" : "▶");
         shuffleBtn.setAlpha(service.isShuffle() ? 1f : 0.4f);
         int rep = service.getRepeat();
         repeatBtn.setAlpha(rep == PlayerService.REPEAT_OFF ? 0.4f : 1f);
         repeatBtn.setText(rep == PlayerService.REPEAT_ONE ? "↻1" : "↻");
+    }
+
+    /** তালিকার সারি দেখানোর অ্যাডাপ্টার। */
+    private final class RowAdapter extends BaseAdapter {
+        @Override public int getCount() { return rows.size(); }
+        @Override public Object getItem(int position) { return rows.get(position); }
+        @Override public long getItemId(int position) { return position; }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            Row r = rows.get(position);
+            LinearLayout line = new LinearLayout(MainActivity.this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPadding(dp(8), dp(8), dp(8), dp(8));
+
+            ImageView art = new ImageView(MainActivity.this);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (r.track != null && r.albumId > 0) {
+                art.setImageURI(ContentUris.withAppendedId(ART_BASE, r.albumId));
+            } else {
+                art.setImageResource(r.playlist != null
+                        ? android.R.drawable.ic_menu_agenda
+                        : android.R.drawable.ic_media_play);
+            }
+            line.addView(art, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+            LinearLayout col = new LinearLayout(MainActivity.this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setPadding(dp(10), 0, 0, 0);
+            TextView t1 = new TextView(MainActivity.this);
+            t1.setText(r.title);
+            t1.setTextSize(15);
+            t1.setTextColor(Color.parseColor("#1F1B2E"));
+            TextView t2 = new TextView(MainActivity.this);
+            t2.setText(r.sub);
+            t2.setTextSize(12);
+            t2.setTextColor(Color.parseColor("#6B6480"));
+            col.addView(t1);
+            col.addView(t2);
+            line.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            return line;
+        }
     }
 
     private static String fmt(int ms) {
