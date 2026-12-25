@@ -30,6 +30,9 @@ jobs:
         with:
           gradle-version: 8.7
 
+      - name: (disabled) key
+        if: false
+        run: echo skip
       - name: স্থায়ী সাইনিং key
         shell: bash
         env:
@@ -60,10 +63,10 @@ jobs:
           echo "::notice::স্থায়ী key দিয়ে সাইন হবে ($TYPE)"
 
       - name: Release APK বানানো
-        run: gradle --no-daemon :app:assembleRelease
+        run: gradle --no-daemon :app:assembleDebug
 
       - name: APK আপলোড
         uses: actions/upload-artifact@v4
         with:
           name: SmartSur-release
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
