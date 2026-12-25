@@ -1,0 +1,365 @@
+package com.sobuj.smartsur;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.Window;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** রঙ, মাপ ও বারবার লাগা UI অংশ। */
+final class Ui {
+
+    static int BG, BAR, SURFACE, TEXT, SUB, LINE, ACCENT, ON_ACCENT;
+    static boolean light;
+    private static float density = 1;
+
+    static final String[] THEMES = {"গাঢ় নীল", "পুরো কালো", "হালকা"};
+    static final String[] ACCENT_NAMES = {"সায়ান", "নীল", "বেগুনি", "ম্যাজেন্টা", "কমলা", "সবুজ"};
+    static final int[] ACCENTS = {0xFF22D3EE, 0xFF5B9BFF, 0xFFA07BF5, 0xFFD85BEB, 0xFFF08A3C, 0xFF3DDC84};
+    private static final int[] ACCENTS_LIGHT =
+            {0xFF0E7490, 0xFF2563EB, 0xFF6D3FD0, 0xFFA21CAF, 0xFFB45309, 0xFF15803D};
+
+    interface Pick { void at(int i); }
+
+    private Ui() { }
+
+    static void init(Context c) {
+        density = c.getResources().getDisplayMetrics().density;
+        int theme = (int) Store.num(c, "theme", 0);
+        int a = (int) Store.num(c, "accent", 0);
+        light = theme == 2;
+        ACCENT = light ? ACCENTS_LIGHT[a] : ACCENTS[a];
+        ON_ACCENT = light ? Color.WHITE : 0xFF0B0E1E;
+        if (theme == 0) {
+            BG = 0xFF111427; BAR = 0xFF1A1F3A; SURFACE = 0xFF20264A;
+            TEXT = 0xFFF2F5FF; SUB = 0xFF9AA3C7; LINE = 0xFF2A3056;
+        } else if (theme == 1) {
+            BG = 0xFF000000; BAR = 0xFF121212; SURFACE = 0xFF1C1C1E;
+            TEXT = 0xFFF5F5F5; SUB = 0xFFA0A0A6; LINE = 0xFF2A2A2D;
+        } else {
+            BG = 0xFFF7F8FC; BAR = 0xFFFFFFFF; SURFACE = 0xFFE9ECF6;
+            TEXT = 0xFF14172B; SUB = 0xFF5A6184; LINE = 0xFFDCE0EE;
+        }
+    }
+
+    static int dp(float v) { return Math.round(v * density); }
+
+    static int alpha(int color, int a) { return (color & 0xFFFFFF) | (a << 24); }
+
+    // ---------- লেখা ও সংখ্যা ----------
+
+    static String bn(Object o) {
+        StringBuilder s = new StringBuilder(String.valueOf(o));
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= '0' && ch <= '9') s.setCharAt(i, (char) ('০' + ch - '0'));
+        }
+        return s.toString();
+    }
+
+    static String count(long n) {
+        if (n >= 10000000) return bn(short1(n / 1e7)) + " কোটি";
+        if (n >= 100000) return bn(short1(n / 1e5)) + " লাখ";
+        if (n >= 1000) return bn(short1(n / 1e3)) + " হাজার";
+        return bn(n);
+    }
+
+    private static String short1(double d) {
+        return d >= 10 || d == Math.floor(d) ? String.valueOf((long) d) : String.format(Locale.US, "%.1f", d);
+    }
+
+    static String time(long ms) {
+        long s = Math.max(0, ms) / 1000;
+        return s >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
+    }
+
+    static TextView text(Context c, CharSequence s, float sp, int color, boolean bold) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return t;
+    }
+
+    static TextView oneLine(TextView t) {
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        return t;
+    }
+
+    // ---------- আকার ও বোতাম ----------
+
+    static GradientDrawable round(int color, float radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radius));
+        return g;
+    }
+
+    static GradientDrawable stroke(int color, float radius) {
+        GradientDrawable g = round(Color.TRANSPARENT, radius);
+        g.setStroke(dp(1.3f), color);
+        return g;
+    }
+
+    static Drawable ripple(Drawable content, float radius) {
+        return new RippleDrawable(ColorStateList.valueOf(alpha(TEXT, 38)), content, round(Color.WHITE, radius));
+    }
+
+    static void clip(View v, float radius) {
+        v.setClipToOutline(true);
+        v.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View w, Outline o) {
+                o.setRoundRect(0, 0, w.getWidth(), w.getHeight(), dp(radius));
+            }
+        });
+    }
+
+    static ImageView icon(Context c, int res, int color, String label, View.OnClickListener l) {
+        ImageView v = new ImageView(c);
+        v.setImageResource(res);
+        v.setImageTintList(ColorStateList.valueOf(color));
+        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        v.setPadding(dp(12), dp(12), dp(12), dp(12));
+        if (l != null) {
+            v.setContentDescription(label);
+            v.setBackground(ripple(null, 24));
+            v.setOnClickListener(l);
+        } else {
+            v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        return v;
+    }
+
+    static void tint(ImageView v, int res, int color) {
+        v.setImageResource(res);
+        v.setImageTintList(ColorStateList.valueOf(color));
+    }
+
+    static TextView pill(Context c, String s, boolean on, View.OnClickListener l) {
+        TextView t = text(c, s, 14, on ? ON_ACCENT : TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(14), dp(9), dp(14), dp(9));
+        t.setBackground(ripple(on ? round(ACCENT, 20) : stroke(LINE, 20), 20));
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    static LinearLayout row(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    static LinearLayout col(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    static LinearLayout.LayoutParams lp(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
+    static LinearLayout.LayoutParams grow() { return new LinearLayout.LayoutParams(0, -2, 1f); }
+
+    static LinearLayout.LayoutParams lp(int w, int h, float l, float t, float r, float b) {
+        LinearLayout.LayoutParams p = lp(w, h);
+        p.setMargins(dp(l), dp(t), dp(r), dp(b));
+        return p;
+    }
+
+    static View line(Context c) {
+        View v = new View(c);
+        v.setBackgroundColor(LINE);
+        v.setLayoutParams(lp(-1, Math.max(1, dp(0.7f))));
+        return v;
+    }
+
+    static void style(SeekBar s) {
+        s.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        s.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        s.setProgressBackgroundTintList(ColorStateList.valueOf(SUB));
+    }
+
+    static SeekBar slider(Context c, int max, int value, Pick p) {
+        SeekBar s = new SeekBar(c);
+        s.setMax(max);
+        s.setProgress(value);
+        style(s);
+        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int v, boolean user) { if (user) p.at(v); }
+            @Override public void onStartTrackingTouch(SeekBar b) { }
+            @Override public void onStopTrackingTouch(SeekBar b) { }
+        });
+        return s;
+    }
+
+    /** নিচে দাগওয়ালা ট্যাব। */
+    static View tabs(Context c, String[] names, int selected, Pick pick) {
+        HorizontalScrollView sc = new HorizontalScrollView(c);
+        sc.setHorizontalScrollBarEnabled(false);
+        sc.setFillViewport(true);
+        LinearLayout row = row(c);
+        List<LinearLayout> cells = new ArrayList<>();
+        Pick mark = i -> {
+            for (int k = 0; k < cells.size(); k++) {
+                boolean on = k == i;
+                TextView t = (TextView) cells.get(k).getChildAt(0);
+                t.setTextColor(on ? ACCENT : SUB);
+                cells.get(k).setSelected(on);
+                cells.get(k).getChildAt(1).setBackground(on ? round(ACCENT, 2) : null);
+            }
+            View cell = cells.get(i);
+            sc.post(() -> sc.smoothScrollTo(cell.getLeft() - dp(60), 0));
+        };
+        for (int i = 0; i < names.length; i++) {
+            int at = i;
+            LinearLayout cell = col(c);
+            cell.setBackground(ripple(null, 0));
+            TextView t = text(c, names[i], 15, SUB, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(16), dp(13), dp(16), dp(10));
+            cell.addView(t, lp(-1, -2));
+            cell.addView(new View(c), lp(-1, dp(3), 8, 0, 8, 0));
+            cell.setOnClickListener(v -> { mark.at(at); pick.at(at); });
+            cells.add(cell);
+            row.addView(cell, new LinearLayout.LayoutParams(-2, -2, 1f));
+        }
+        mark.at(selected);
+        sc.addView(row);
+        LinearLayout box = col(c);
+        box.addView(sc);
+        box.addView(line(c));
+        return box;
+    }
+
+    /** ফাঁকা পাতার বার্তা, দরকারে একটা বোতামসহ। */
+    static View empty(Context c, int icon, String title, String sub, String btn, Runnable act) {
+        LinearLayout b = col(c);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(32), dp(48), dp(32), dp(48));
+        ImageView i = icon(c, icon, SUB, null, null);
+        i.setPadding(dp(18), dp(18), dp(18), dp(18));
+        i.setBackground(round(SURFACE, 40));
+        b.addView(i, lp(dp(80), dp(80)));
+        TextView t = text(c, title, 18, TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        b.addView(t, lp(-1, -2, 0, 18, 0, 0));
+        TextView s = text(c, sub, 14, SUB, false);
+        s.setGravity(Gravity.CENTER);
+        b.addView(s, lp(-1, -2, 0, 6, 0, 18));
+        if (btn != null) {
+            b.addView(pill(c, btn, true, v -> act.run()), lp(-2, -2));
+        }
+        return b;
+    }
+
+    // ---------- নিচের শিট ও ডায়ালগ ----------
+
+    static final class Sheet {
+        private final Activity a;
+        private final Dialog d;
+        private final LinearLayout list;
+
+        Sheet(Activity a, String title, String sub) {
+            this.a = a;
+            d = new Dialog(a);
+            d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            LinearLayout box = col(a);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(BAR);
+            float r = dp(22);
+            g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+            box.setBackground(g);
+            box.setPadding(0, dp(18), 0, dp(12));
+            TextView t = text(a, title, 17, TEXT, true);
+            t.setMaxLines(2);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            box.addView(t, lp(-1, -2, 20, 0, 20, 0));
+            if (sub != null && !sub.isEmpty()) {
+                box.addView(oneLine(text(a, sub, 13, SUB, false)), lp(-1, -2, 20, 3, 20, 0));
+            }
+            list = col(a);
+            ScrollView sc = new ScrollView(a) {
+                @Override protected void onMeasure(int w, int h) {
+                    int max = a.getResources().getDisplayMetrics().heightPixels * 7 / 10;
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                }
+            };
+            sc.addView(list);
+            box.addView(sc, lp(-1, -2, 0, 12, 0, 0));
+            d.setContentView(box);
+            Window w = d.getWindow();
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(-1, -2);
+            w.setGravity(Gravity.BOTTOM);
+            w.setWindowAnimations(android.R.style.Animation_InputMethod);
+            w.setNavigationBarColor(BAR);
+        }
+
+        Sheet item(int icon, String label, String value, boolean on, Runnable act) {
+            LinearLayout r = row(a);
+            r.setBackground(ripple(null, 0));
+            r.setPadding(dp(8), 0, dp(20), 0);
+            r.setMinimumHeight(dp(52));
+            r.addView(icon(a, icon, on ? ACCENT : SUB, null, null), lp(dp(48), dp(48)));
+            r.addView(oneLine(text(a, label, 16, on ? ACCENT : TEXT, false)), grow());
+            if (value != null) r.addView(text(a, value, 14, SUB, false));
+            r.setOnClickListener(v -> { d.dismiss(); act.run(); });
+            list.addView(r, lp(-1, -2));
+            return this;
+        }
+
+        Sheet view(View v) {
+            list.addView(v, lp(-1, -2, 20, 0, 20, 8));
+            return this;
+        }
+
+        Sheet buttons(String no, Runnable onNo, String yes, Runnable onYes) {
+            LinearLayout r = row(a);
+            r.setGravity(Gravity.END);
+            TextView n = text(a, no, 16, SUB, true);
+            n.setPadding(dp(16), dp(12), dp(16), dp(12));
+            n.setBackground(ripple(null, 20));
+            n.setOnClickListener(v -> { d.dismiss(); if (onNo != null) onNo.run(); });
+            r.addView(n);
+            TextView y = pill(a, yes, true, v -> { d.dismiss(); onYes.run(); });
+            y.setTextSize(16);
+            r.addView(y, lp(-2, -2, 8, 0, 0, 0));
+            return view(r);
+        }
+
+        void show() { d.show(); }
+        void dismiss() { d.dismiss(); }
+        Dialog dialog() { return d; }
+    }
+
+    static FrameLayout.LayoutParams frame(int w, int h, int gravity) {
+        return new FrameLayout.LayoutParams(w, h, gravity);
+    }
+
+    static ViewGroup.LayoutParams fill() { return new ViewGroup.LayoutParams(-1, -1); }
+}

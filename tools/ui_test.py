@@ -1,0 +1,115 @@
+"""Emulator-এ SmartSur চালিয়ে প্রতিটি পর্দার ছবি তোলা ও মূল কাজ যাচাই।"""
+import os, re, subprocess, time, xml.etree.ElementTree as ET
+
+OUT = "shots"
+os.makedirs(OUT, exist_ok=True)
+PKG = "com.sobuj.smartsur"
+results = []
+
+def sh(*a, **k):
+    return subprocess.run(["adb", "shell", *a], capture_output=True, text=True, **k).stdout
+
+def shot(name):
+    with open(f"{OUT}/{name}.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+
+def nodes():
+    for _ in range(4):
+        sh("uiautomator", "dump", "/sdcard/u.xml")
+        try:
+            return list(ET.fromstring(sh("cat", "/sdcard/u.xml")).iter("node"))
+        except ET.ParseError:
+            time.sleep(1)
+    return []
+
+def find(s):
+    for n in nodes():
+        if s == n.get("text") or s == n.get("content-desc"):
+            return n
+    for n in nodes():
+        if s in n.get("text", "") or s in n.get("content-desc", ""):
+            return n
+
+def center(n):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+def tap(s, wait=1.5):
+    n = find(s)
+    ok = n is not None
+    if ok:
+        x, y = center(n)
+        sh("input", "tap", str(x), str(y))
+        time.sleep(wait)
+    else:
+        results.append(f"FAIL  পাওয়া যায়নি: {s}")
+    return ok
+
+def back():
+    sh("input", "keyevent", "4")
+    time.sleep(1.2)
+
+def check(name, ok, extra=""):
+    results.append(f"{'ok  ' if ok else 'FAIL'}  {name} {extra}")
+
+def playing():
+    m = re.search(r"SmartSur.*?state=PlaybackState \{state=(?:PLAYING\()?(\d)", sh("dumpsys", "media_session"), re.S)
+    return bool(m) and m.group(1) == "3"
+
+def menu(item):
+    tap("মেনু"); tap(item, 2)
+
+sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
+shot("01_discover")
+check("আবিষ্কার পাতায় YouTube তালিকা", find("ভিউ") is not None)
+tap("মেনু"); shot("02_drawer")
+tap("লাইব্রেরি", 2); shot("03_songs")
+check("কল রেকর্ডিং লুকানো", find("+8801700000000_20260912_152008") is None)
+tap("অ্যালবাম"); shot("04_albums")
+tap("শিল্পী"); shot("05_artists")
+tap("ফোল্ডার"); shot("06_folders")
+tap("গান"); tap("Blue Morning", 4)
+check("গান বাজছে", playing())
+shot("07_mini")
+tap("player খুলুন", 2); shot("08_now")
+tap("পরের গান", 2); check("পরের গান বাজছে", playing())
+tap("পছন্দ"); tap("এলোমেলো"); shot("09_now_shuffle_fav")
+n = find("queue থেকে সরান")
+size = re.findall(r"\d+", sh("wm", "size"))
+w, h = int(size[0]), int(size[1])
+before = [x.get("text") for x in nodes()]
+sh("input", "draganddrop", "70", str(int(h * .93)), "70", str(int(h * .80)), "1500"); time.sleep(1.5)
+after = [x.get("text") for x in nodes()]
+check("queue টেনে সাজানো", before != after)
+tap("Sleep timer"); shot("10_sleep"); tap("১৫ মিনিট"); tap("শুরু")
+tap("গতি ও পিচ"); tap("1.25×"); shot("11_speed"); check("1.25× গতিতে বাজছে", playing()); tap("স্বাভাবিকে ফেরান"); back()
+tap("আরও"); shot("12_player_menu"); tap("ইকুয়ালাইজার"); tap("Rock"); shot("13_equalizer"); back()
+sh("input", "keyevent", "3"); time.sleep(4)
+check("অ্যাপ আড়ালে গেলেও বাজছে", playing())
+sh("cmd", "statusbar", "expand-notifications"); time.sleep(2); shot("14_notification")
+sh("cmd", "statusbar", "collapse"); time.sleep(1)
+sh("am", "start", "-n", f"{PKG}/.MainActivity"); time.sleep(2); back()
+menu("পছন্দ"); shot("15_favorites")
+menu("প্লেলিস্ট"); tap("নতুন প্লেলিস্ট"); sh("input", "text", "Tour"); time.sleep(1); shot("16_new_playlist"); tap("বানান", 2)
+shot("17_playlist_empty"); back()
+menu("আবার শুনুন"); shot("18_history")
+menu("সেটিংস"); shot("19_settings")
+tap("থিম"); tap("হালকা", 3); shot("20_light")
+menu("লাইব্রেরি"); shot("21_light_songs")
+menu("সেটিংস"); tap("থিম"); tap("গাঢ় নীল", 3)
+tap("মেনু"); tap("লাইব্রেরি", 2); tap("খুঁজুন"); sh("input", "text", "blue"); time.sleep(1.5); shot("22_search_phone")
+tap("YouTube", 6); shot("23_search_youtube")
+check("YouTube খোঁজা", find("ভিউ") is not None)
+back(); menu("আবিষ্কার"); time.sleep(4)
+v = next((x for x in nodes() if "ভিউ" in x.get("text", "")), None)
+if v is not None:
+    x, y = center(v); sh("input", "tap", str(x), str(y)); time.sleep(15)
+    shot("24_video")
+    check("ভিডিও খুললে গান থামে", not playing())
+    check("ভিডিওতে ত্রুটি নেই", find("এই ভিডিও এখানে চলছে না") is None)
+    back()
+crash = sh("logcat", "-d", "-b", "crash")
+check("কোনো crash নেই", PKG not in crash)
+open(f"{OUT}/crash.txt", "w").write(crash)
+open(f"{OUT}/results.txt", "w").write("\n".join(results))
+print("\n".join(results)); print(crash[:6000])

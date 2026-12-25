@@ -21,12 +21,92 @@ final class Store {
     private static final String FAV = "fav";
     private static final String RECENT = "recent";
     private static final String LISTS = "playlists";
-    private static final int RECENT_MAX = 50;
+    private static final int RECENT_MAX = 100;
 
     private Store() { }
 
     private static SharedPreferences prefs(Context c) {
         return c.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE);
+    }
+
+    // ---------- সাধারণ সেটিং ----------
+
+    static boolean flag(Context c, String k, boolean def) {
+        return prefs(c).getBoolean("s_" + k, def);
+    }
+
+    static void setFlag(Context c, String k, boolean v) {
+        prefs(c).edit().putBoolean("s_" + k, v).apply();
+    }
+
+    static long num(Context c, String k, long def) {
+        return prefs(c).getLong("n_" + k, def);
+    }
+
+    static void setNum(Context c, String k, long v) {
+        prefs(c).edit().putLong("n_" + k, v).apply();
+    }
+
+    static String str(Context c, String k) {
+        return prefs(c).getString("t_" + k, "");
+    }
+
+    static void setStr(Context c, String k, String v) {
+        prefs(c).edit().putString("t_" + k, v).apply();
+    }
+
+    static List<String> strings(Context c, String k) {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("l_" + k, "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                out.add(a.getString(i));
+            }
+        } catch (JSONException e) {
+            // ভাঙা তথ্য হলে খালি তালিকা
+        }
+        return out;
+    }
+
+    static void setStrings(Context c, String k, List<String> v) {
+        prefs(c).edit().putString("l_" + k, new JSONArray(v).toString()).apply();
+    }
+
+    static void addSearch(Context c, String q) {
+        List<String> l = strings(c, "searches");
+        l.remove(q);
+        l.add(0, q);
+        setStrings(c, "searches", l.subList(0, Math.min(12, l.size())));
+    }
+
+    // ---------- YouTube গানের তথ্য (পছন্দ/প্লেলিস্টে দেখানোর জন্য) ----------
+
+    static void remember(Context c, Track t) {
+        if (!t.online()) {
+            return;
+        }
+        try {
+            JSONObject o = new JSONObject();
+            o.put("t", t.title).put("a", t.artist).put("i", t.thumb)
+                    .put("d", t.duration).put("s", t.stats);
+            prefs(c).edit().putString(t.key(), o.toString()).apply();
+        } catch (JSONException e) {
+            // তথ্য না রাখলেও চলবে
+        }
+    }
+
+    static Track onlineTrack(Context c, String key) {
+        String j = prefs(c).getString(key, null);
+        if (j == null) {
+            return null;
+        }
+        try {
+            JSONObject o = new JSONObject(j);
+            return new Track(key.substring(3), o.optString("t"), o.optString("a"),
+                    o.optString("i"), o.optLong("d"), o.optString("s"));
+        } catch (JSONException e) {
+            return null;
+        }
     }
 
     // ---------- পছন্দ ----------
@@ -144,5 +224,30 @@ final class Store {
         List<String> k = playlistKeys(c, name);
         k.remove(key);
         setPlaylistKeys(c, name, k);
+    }
+
+    static void deletePlaylist(Context c, String name) {
+        JSONObject o = lists(c);
+        o.remove(name);
+        saveLists(c, o);
+    }
+
+    static boolean renamePlaylist(Context c, String from, String to) {
+        JSONObject o = lists(c);
+        if (o.has(to) || !o.has(from)) {
+            return false;
+        }
+        try {
+            o.put(to, o.getJSONArray(from));
+        } catch (JSONException e) {
+            return false;
+        }
+        o.remove(from);
+        saveLists(c, o);
+        return true;
+    }
+
+    static void clearRecent(Context c) {
+        prefs(c).edit().remove(RECENT).apply();
     }
 }
