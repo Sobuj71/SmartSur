@@ -184,6 +184,9 @@ final class Ui {
     }
 
     static LinearLayout.LayoutParams lp(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
+    /** ফাঁকা জায়গা: উচ্চতা 1, নাহলে খালি View পুরো পর্দা নিয়ে নেয়। */
+    static LinearLayout.LayoutParams gap() { return new LinearLayout.LayoutParams(0, 1, 1f); }
+    static String times(float v) { return (v == (int) v ? String.valueOf((int) v) : String.valueOf(v)) + "×"; }
     static LinearLayout.LayoutParams grow() { return new LinearLayout.LayoutParams(0, -2, 1f); }
 
     static LinearLayout.LayoutParams lp(int w, int h, float l, float t, float r, float b) {

@@ -45,7 +45,7 @@ final class VideoPage {
         LinearLayout bar = Ui.row(a);
         bar.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
         bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "ভিডিও বন্ধ", v -> close()), sq());
-        bar.addView(new View(a), Ui.grow());
+        bar.addView(new View(a), Ui.gap());
         bar.addView(Ui.icon(a, R.drawable.ic_open, Ui.TEXT, "YouTube-এ খুলুন", v -> a.openUrl(current().uri)), sq());
         bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "আরও", v -> a.trackMenu(current(), null)), sq());
         view.addView(bar);

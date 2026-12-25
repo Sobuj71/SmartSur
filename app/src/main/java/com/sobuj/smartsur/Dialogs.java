@@ -88,7 +88,7 @@ final class Dialogs {
         for (int v : new int[]{75, 100, 125, 150}) {
             LinearLayout.LayoutParams g = Ui.grow();
             g.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
-            r.addView(Ui.pill(a, v / 100f + "×", false, x -> set(sp, v)), g);
+            r.addView(Ui.pill(a, Ui.times(v / 100f), false, x -> set(sp, v)), g);
         }
         c.addView(r, Ui.lp(-1, -2, 0, 6, 0, 10));
         c.addView(Ui.pill(a, "স্বাভাবিকে ফেরান", false, v -> { set(sp, 100); set(pi, 100); }), Ui.lp(-1, -2, 4, 0, 4, 8));
@@ -101,14 +101,14 @@ final class Dialogs {
         LinearLayout h = Ui.row(a);
         h.addView(Ui.text(a, name, 15, Ui.TEXT, false), Ui.grow());
         int cur = (int) Store.num(a, key, 100);
-        TextView val = Ui.text(a, cur / 100f + "×", 15, Ui.ACCENT, true);
+        TextView val = Ui.text(a, Ui.times(cur / 100f), 15, Ui.ACCENT, true);
         h.addView(val);
         c.addView(h, Ui.lp(-1, -2, 4, 6, 4, 4));
         SeekBar s = Ui.slider(a, 30, (cur - 50) / 5, v -> { });
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int v, boolean user) {
                 int p = 50 + v * 5;
-                val.setText(p / 100f + "×");
+                val.setText(Ui.times(p / 100f));
                 Store.setNum(a, key, p);
                 apply.run();
             }
@@ -197,7 +197,7 @@ final class Dialogs {
         new Ui.Sheet(a, t.title, t.artist)
                 .item(R.drawable.ic_playlist_add, "প্লেলিস্টে যোগ", null, false, () -> addTo(a, t))
                 .item(R.drawable.ic_playlist, "queue প্লেলিস্ট হিসেবে রাখুন", null, false, () -> saveQueue(a))
-                .item(R.drawable.ic_speed, "গতি ও পিচ", a.service.speed() + "×", false, () -> speed(a))
+                .item(R.drawable.ic_speed, "গতি ও পিচ", Ui.times(a.service.speed()), false, () -> speed(a))
                 .item(R.drawable.ic_eq, "ইকুয়ালাইজার", a.service.fx().on() ? "চালু" : "বন্ধ", false, () -> equalizer(a))
                 .item(R.drawable.ic_sleep, "Sleep timer", null, false, () -> sleep(a))
                 .item(R.drawable.ic_trending, "YouTube-এ এই গান", null, false, () -> a.openSearch(t.title, 1))

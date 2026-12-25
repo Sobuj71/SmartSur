@@ -33,9 +33,9 @@ def dump():
             time.sleep(1)
     return []
 
-def find(s):
+def find(s, last=False):
     all_ = nodes()
-    for n in all_:
+    for n in reversed(all_) if last else all_:
         if s == n.get("text") or s == n.get("content-desc"):
             return n
     for n in all_:
@@ -46,8 +46,8 @@ def center(n):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
     return (x1 + x2) // 2, (y1 + y2) // 2
 
-def tap(s, wait=1.5):
-    n = find(s)
+def tap(s, wait=1.5, last=False):
+    n = find(s, last)
     ok = n is not None
     if ok:
         x, y = center(n)
@@ -69,7 +69,7 @@ def playing():
     return bool(m) and m.group(1) == "3"
 
 def menu(item):
-    tap("মেনু"); tap(item, 2)
+    tap("মেনু"); tap(item, 2, True)
 
 sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
 shot("01_discover")
@@ -109,14 +109,15 @@ menu("সেটিংস"); shot("19_settings")
 tap("থিম"); tap("হালকা", 3); shot("20_light")
 menu("লাইব্রেরি"); shot("21_light_songs")
 menu("সেটিংস"); tap("থিম"); tap("গাঢ় নীল", 3)
-tap("মেনু"); tap("লাইব্রেরি", 2); tap("খুঁজুন"); sh("input", "text", "blue"); time.sleep(1.5); shot("22_search_phone")
+menu("লাইব্রেরি"); tap("খুঁজুন"); sh("input", "text", "blue"); time.sleep(1.5); shot("22_search_phone")
 tap("YouTube", 6); shot("23_search_youtube")
 check("YouTube খোঁজা", find("ভিউ") is not None)
-back(); menu("আবিষ্কার"); time.sleep(4)
+back(); sh("input", "keyevent", "111"); shot("23b_after"); menu("আবিষ্কার"); time.sleep(4)
 v = next((x for x in nodes() if "ভিউ" in x.get("text", "")), None)
 if v is not None:
     x, y = center(v); sh("input", "tap", str(x), str(y)); time.sleep(15)
     shot("24_video")
+    check("ভিডিও পাতার বোতাম দেখা যাচ্ছে", find("প্লেলিস্টে যোগ") is not None)
     check("ভিডিও খুললে গান থামে", not playing())
     check("ভিডিওতে ত্রুটি নেই", find("এই ভিডিও এখানে চলছে না") is None)
     back()

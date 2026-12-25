@@ -746,7 +746,7 @@ public class MainActivity extends Activity {
                     i -> { Store.setNum(this, "accent", i); restyle(); }));
 
             c = section(v, "চালানো");
-            setting(c, "গতি ও পিচ", "ধীরে বা দ্রুত শুনুন", value(Store.num(this, "speed", 100) / 100f + "×"),
+            setting(c, "গতি ও পিচ", "ধীরে বা দ্রুত শুনুন", value(Ui.times(Store.num(this, "speed", 100) / 100f)),
                     () -> Dialogs.speed(this));
             setting(c, "ইকুয়ালাইজার", "Bass, 3D ও তৈরি করা সেটিং",
                     value(Store.flag(this, "eq_on", false) ? "চালু" : "বন্ধ"), () -> Dialogs.equalizer(this));

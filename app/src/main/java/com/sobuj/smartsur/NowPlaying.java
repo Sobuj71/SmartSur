@@ -40,7 +40,7 @@ final class NowPlaying {
         LinearLayout bar = Ui.row(a);
         bar.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
         bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "নামান", v -> close()), sq(48));
-        bar.addView(new View(a), Ui.grow());
+        bar.addView(new View(a), Ui.gap());
         sleep = Ui.icon(a, R.drawable.ic_sleep, Ui.TEXT, "Sleep timer", v -> Dialogs.sleep(a));
         bar.addView(sleep, sq(48));
         speed = Ui.text(a, "1×", 14, Ui.TEXT, true);
@@ -128,7 +128,7 @@ final class NowPlaying {
         up.addView(Ui.text(a, "এরপর", 16, Ui.TEXT, true));
         count = Ui.text(a, "", 14, Ui.SUB, false);
         up.addView(count, Ui.lp(-2, -2, 10, 0, 0, 0));
-        up.addView(new View(a), Ui.grow());
+        up.addView(new View(a), Ui.gap());
         repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, "বারবার", v -> with(PlayerService::cycleRepeat));
         shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, "এলোমেলো", v -> with(PlayerService::toggleShuffle));
         up.addView(repeat, sq(48));
@@ -211,7 +211,7 @@ final class NowPlaying {
         boolean sl = s.sleepAt() > 0 || s.sleepAtEnd();
         Ui.tint(sleep, R.drawable.ic_sleep, sl ? Ui.ACCENT : Ui.TEXT);
         float sp = s.speed();
-        speed.setText((sp == (int) sp ? String.valueOf((int) sp) : String.valueOf(sp)) + "×");
+        speed.setText(Ui.times(sp));
         speed.setTextColor(sp == 1f ? Ui.TEXT : Ui.ACCENT);
         if (open) adapter.notifyDataSetChanged();
     }
