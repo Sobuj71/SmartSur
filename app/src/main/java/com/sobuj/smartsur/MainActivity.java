@@ -428,11 +428,15 @@ public class MainActivity extends Activity {
             gv.setClipToPadding(false);
             gv.setSelector(android.R.color.transparent);
             gv.setAdapter(ad);
-            p.view = gv;
+            p.view = new FrameLayout(this);
+            ((FrameLayout) p.view).addView(gv, Ui.fill());
+            withEmpty((FrameLayout) p.view, gv);
         } else {
             ListView l = Lists.list(this);
             l.setAdapter(ad);
-            p.view = l;
+            p.view = new FrameLayout(this);
+            ((FrameLayout) p.view).addView(l, Ui.fill());
+            withEmpty((FrameLayout) p.view, l);
         }
         p.refresh = () -> {
             data.clear();
@@ -440,6 +444,12 @@ public class MainActivity extends Activity {
             ad.notifyDataSetChanged();
         };
         return p;
+    }
+
+    private void withEmpty(FrameLayout box, android.widget.AdapterView<?> list) {
+        View e = Ui.empty(this, R.drawable.ic_note, loaded ? "ফোনে কোনো গান নেই" : "গান খোঁজা হচ্ছে…", "", null, null);
+        box.addView(e, Ui.fill());
+        list.setEmptyView(e);
     }
 
     private View albumCard(View v, Library.Group g) {

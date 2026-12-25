@@ -145,7 +145,7 @@ final class Ui {
         ImageView v = new ImageView(c);
         v.setImageResource(res);
         v.setImageTintList(ColorStateList.valueOf(color));
-        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
         v.setPadding(dp(12), dp(12), dp(12), dp(12));
         if (l != null) {
             v.setContentDescription(label);
