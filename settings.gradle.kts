@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SmartDM Music"
+rootProject.name = "SmartSur"
 include(":app")

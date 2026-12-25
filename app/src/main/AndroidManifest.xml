@@ -4,7 +4,7 @@
     <application
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SmartDMMusic">
+        android:theme="@style/Theme.SmartSur">
         <activity
             android:name=".MainActivity"
             android:exported="true">

@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "com.sobuj.smartdmmusic"
+    namespace = "com.sobuj.smartsur"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.sobuj.smartdmmusic"
+        applicationId = "com.sobuj.smartsur"
         minSdk = 24
         targetSdk = 34
         versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()

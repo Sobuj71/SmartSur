@@ -1,4 +1,4 @@
-package com.sobuj.smartdmmusic;
+package com.sobuj.smartsur;
 
 import android.app.Activity;
 import android.graphics.Color;
@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
         root.setPadding(48, 48, 48, 48);
 
         TextView title = new TextView(this);
-        title.setText("SmartDM Music");
+        title.setText("SmartSur");
         title.setTextSize(26);
         title.setTextColor(Color.parseColor("#1F1B2E"));
         title.setGravity(Gravity.CENTER);
