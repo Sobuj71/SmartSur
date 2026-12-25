@@ -11,7 +11,10 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -53,6 +56,13 @@ public class MainActivity extends Activity {
 
     private static final int REQ_PERMS = 1;
     private static final int TAB_ALL = 0, TAB_FAV = 1, TAB_PLAY = 2, TAB_RECENT = 3, TAB_ONLINE = 4;
+
+    // রঙের থিম: গাঢ় পটভূমি, কমলা অ্যাকসেন্ট
+    private static final int BG = Color.parseColor("#1E1E1E");
+    private static final int SURFACE = Color.parseColor("#2C2C2C");
+    private static final int TEXT = Color.parseColor("#F5F5F5");
+    private static final int SUB = Color.parseColor("#9E9E9E");
+    private static final int ACCENT = Color.parseColor("#F08A3C");
     private static final Uri ART_BASE = Uri.parse("content://media/external/audio/albumart");
 
     /** তালিকার একটি সারি: গান, প্লেলিস্ট বা YouTube ফলাফল। */
@@ -140,21 +150,31 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#FAFAFA"));
-        root.setPadding(dp(16), dp(40), dp(16), dp(16));
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(16), dp(36), dp(16), dp(12));
 
         TextView title = new TextView(this);
         title.setText("SmartSur");
-        title.setTextSize(24);
-        title.setTextColor(Color.parseColor("#1F1B2E"));
+        title.setTextSize(26);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(TEXT);
 
         statusText = new TextView(this);
         statusText.setTextSize(13);
-        statusText.setTextColor(Color.parseColor("#6B6480"));
+        statusText.setTextColor(SUB);
+        statusText.setPadding(0, dp(2), 0, dp(12));
 
         EditText search = new EditText(this);
         search.setHint("গান খুঁজুন");
+        search.setHintTextColor(SUB);
+        search.setTextColor(TEXT);
+        search.setTextSize(15);
         search.setSingleLine(true);
+        GradientDrawable searchBg = new GradientDrawable();
+        searchBg.setColor(SURFACE);
+        searchBg.setCornerRadius(dp(24));
+        search.setBackground(searchBg);
+        search.setPadding(dp(16), dp(10), dp(16), dp(10));
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
@@ -171,16 +191,19 @@ public class MainActivity extends Activity {
         tabBtns = new Button[tabNames.length];
         for (int i = 0; i < tabNames.length; i++) {
             final int t = i;
-            tabBtns[i] = smallBtn(tabNames[i], v -> setTab(t));
+            tabBtns[i] = flatBtn(tabNames[i], v -> setTab(t));
+            tabBtns[i].setTextSize(13);
             tabRow.addView(tabBtns[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
 
         // ট্যাব-ভিত্তিক বোতাম
         LinearLayout actRow = new LinearLayout(this);
         actRow.setOrientation(LinearLayout.HORIZONTAL);
-        backBtn = smallBtn("← ফিরে যান", v -> { openPlaylist = null; rebuildRows(); });
-        newListBtn = smallBtn("+ নতুন প্লেলিস্ট", v -> askNewPlaylist());
-        onlineBtn = smallBtn("YouTube-এ খুঁজুন", v -> searchOnline());
+        backBtn = flatBtn("← ফিরে যান", v -> { openPlaylist = null; rebuildRows(); });
+        newListBtn = flatBtn("+ নতুন প্লেলিস্ট", v -> askNewPlaylist());
+        onlineBtn = flatBtn("YouTube-এ খুঁজুন", v -> searchOnline());
+        newListBtn.setTextColor(ACCENT);
+        onlineBtn.setTextColor(ACCENT);
         actRow.addView(backBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         actRow.addView(newListBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         actRow.addView(onlineBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -195,6 +218,11 @@ public class MainActivity extends Activity {
         LinearLayout nowRow = new LinearLayout(this);
         nowRow.setOrientation(LinearLayout.HORIZONTAL);
         nowRow.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable nowBg = new GradientDrawable();
+        nowBg.setColor(SURFACE);
+        nowBg.setCornerRadius(dp(16));
+        nowRow.setBackground(nowBg);
+        nowRow.setPadding(dp(10), dp(10), dp(6), dp(10));
         nowArt = new ImageView(this);
         nowArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
         nowArt.setImageResource(android.R.drawable.ic_media_play);
@@ -202,10 +230,13 @@ public class MainActivity extends Activity {
         nowTitle = new TextView(this);
         nowTitle.setText("কোনো গান চলছে না");
         nowTitle.setTextSize(15);
-        nowTitle.setTextColor(Color.parseColor("#1F1B2E"));
-        nowTitle.setPadding(dp(10), 0, dp(4), 0);
+        nowTitle.setSingleLine(true);
+        nowTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        nowTitle.setTextColor(TEXT);
+        nowTitle.setPadding(dp(12), 0, dp(4), 0);
         nowRow.addView(nowTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        heartBtn = smallBtn("♡", v -> toggleFavCurrent());
+        heartBtn = flatBtn("♡", v -> toggleFavCurrent());
+        heartBtn.setTextSize(22);
         nowRow.addView(heartBtn);
 
         seek = new SeekBar(this);
@@ -222,7 +253,10 @@ public class MainActivity extends Activity {
         timeText = new TextView(this);
         timeText.setText("0:00 / 0:00");
         timeText.setTextSize(12);
-        timeText.setTextColor(Color.parseColor("#6B6480"));
+        timeText.setTextColor(SUB);
+        seek.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        seek.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        seek.setProgressBackgroundTintList(ColorStateList.valueOf(SURFACE));
 
         LinearLayout controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.HORIZONTAL);
@@ -231,7 +265,13 @@ public class MainActivity extends Activity {
         controls.addView(shuffleBtn);
         controls.addView(ctrl("⏮", v -> { if (service != null) service.prev(); }));
         playBtn = ctrl("▶", v -> { if (service != null) service.toggle(); });
-        controls.addView(playBtn);
+        GradientDrawable playBg = new GradientDrawable();
+        playBg.setShape(GradientDrawable.OVAL);
+        playBg.setColor(ACCENT);
+        playBtn.setBackground(playBg);
+        playBtn.setTextColor(BG);
+        playBtn.setTextSize(22);
+        controls.addView(playBtn, new LinearLayout.LayoutParams(dp(64), dp(64)));
         controls.addView(ctrl("⏭", v -> { if (service != null) service.next(); }));
         repeatBtn = ctrl("↻", v -> { if (service != null) service.cycleRepeat(); });
         controls.addView(repeatBtn);
@@ -243,10 +283,13 @@ public class MainActivity extends Activity {
         root.addView(actRow);
         root.addView(list, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(nowRow);
-        root.addView(seek);
-        root.addView(timeText);
-        root.addView(controls);
+        LinearLayout player = new LinearLayout(this);
+        player.setOrientation(LinearLayout.VERTICAL);
+        player.addView(nowRow);
+        player.addView(seek);
+        player.addView(timeText);
+        player.addView(controls);
+        root.addView(player);
         setContentView(root);
 
         // সার্ভিস চালু করে বাইন্ড করা: অ্যাপ বন্ধ হলেও সার্ভিস চলবে
@@ -276,15 +319,28 @@ public class MainActivity extends Activity {
     private Button ctrl(String text, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
+        b.setTextSize(20);
+        b.setTextColor(TEXT);
+        b.setAllCaps(false);
+        b.setBackground(null);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
         b.setOnClickListener(l);
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
         return b;
     }
 
-    private Button smallBtn(String text, View.OnClickListener l) {
+    /** সমতল বোতাম: কোনো বাক্স নেই, শুধু লেখা। */
+    private Button flatBtn(String text, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextSize(11);
+        b.setTextSize(12);
+        b.setTextColor(SUB);
         b.setAllCaps(false);
+        b.setBackground(null);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setPadding(dp(8), dp(6), dp(8), dp(6));
         b.setOnClickListener(l);
         return b;
     }
@@ -353,7 +409,9 @@ public class MainActivity extends Activity {
         tab = t;
         openPlaylist = null;
         for (int i = 0; i < tabBtns.length; i++) {
-            tabBtns[i].setAlpha(i == t ? 1f : 0.5f);
+            boolean on = i == t;
+            tabBtns[i].setTextColor(on ? ACCENT : SUB);
+            tabBtns[i].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         }
         rebuildRows();
     }
@@ -566,10 +624,13 @@ public class MainActivity extends Activity {
         nowTitle.setText(t == null ? "কোনো গান চলছে না" : t.title);
         if (t != null) {
             nowArt.setImageURI(ContentUris.withAppendedId(ART_BASE, t.albumId));
-            heartBtn.setText(Store.isFav(this, t.key()) ? "♥" : "♡");
+            boolean fav = Store.isFav(this, t.key());
+            heartBtn.setText(fav ? "♥" : "♡");
+            heartBtn.setTextColor(fav ? ACCENT : SUB);
         } else {
             nowArt.setImageResource(android.R.drawable.ic_media_play);
             heartBtn.setText("♡");
+            heartBtn.setTextColor(SUB);
         }
         playBtn.setText(service.isPlaying() ? "⏸" : "▶");
         shuffleBtn.setAlpha(service.isShuffle() ? 1f : 0.4f);
@@ -606,10 +667,11 @@ public class MainActivity extends Activity {
             LinearLayout line = new LinearLayout(MainActivity.this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setPadding(dp(8), dp(8), dp(8), dp(8));
+            line.setPadding(dp(4), dp(10), dp(4), dp(10));
 
             ImageView art = new ImageView(MainActivity.this);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            art.setBackgroundColor(SURFACE);
             if (r.thumb != null && !r.thumb.isEmpty()) {
                 art.setImageResource(android.R.drawable.ic_menu_gallery);
                 art.setTag(r.thumb);
@@ -630,19 +692,24 @@ public class MainActivity extends Activity {
                         ? android.R.drawable.ic_menu_agenda
                         : android.R.drawable.ic_media_play);
             }
-            line.addView(art, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            line.addView(art, new LinearLayout.LayoutParams(dp(52), dp(52)));
 
             LinearLayout col = new LinearLayout(MainActivity.this);
             col.setOrientation(LinearLayout.VERTICAL);
-            col.setPadding(dp(10), 0, 0, 0);
+            col.setPadding(dp(12), 0, 0, 0);
             TextView t1 = new TextView(MainActivity.this);
             t1.setText(r.title);
             t1.setTextSize(15);
-            t1.setTextColor(Color.parseColor("#1F1B2E"));
+            t1.setMaxLines(2);
+            t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t1.setTextColor(TEXT);
             TextView t2 = new TextView(MainActivity.this);
             t2.setText(r.sub);
             t2.setTextSize(12);
-            t2.setTextColor(Color.parseColor("#6B6480"));
+            t2.setSingleLine(true);
+            t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t2.setPadding(0, dp(3), 0, 0);
+            t2.setTextColor(SUB);
             col.addView(t1);
             col.addView(t2);
             line.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
