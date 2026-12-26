@@ -130,6 +130,8 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
+        fastScreen();
+        new Thread(() -> Art.trim(getApplicationContext())).start();
         buildShell();
         nowPlaying = new NowPlaying(this);
         root.addView(nowPlaying.view, Ui.fill());
@@ -152,6 +154,20 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         openFromNotification(i);
+    }
+
+    /** ফোনের পর্দা ৯০/১২০Hz হলে সেটাই চাওয়া; অনেক ফোন নিজে থেকে অ্যাপকে ৬০Hz-এ রাখে। */
+    @SuppressWarnings("deprecation")
+    private void fastScreen() {
+        android.view.Display d = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode now = d.getMode(), best = now;
+        for (android.view.Display.Mode m : d.getSupportedModes()) {
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight()
+                    && m.getRefreshRate() > best.getRefreshRate()) best = m;
+        }
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredDisplayModeId = Store.flag(this, "fast_screen", true) ? best.getModeId() : 0;
+        getWindow().setAttributes(p);
     }
 
     private void openFromNotification(Intent i) {
@@ -281,7 +297,7 @@ public class MainActivity extends Activity {
             c.addView(t, Ui.lp(-1, -2, 0, 3, 0, 0));
             c.setBackground(Ui.ripple(null, 18));
             c.setSelected(on);
-            c.setOnClickListener(v -> { if (id != stack.get(0).root || stack.size() > 1) openRoot(id); });
+            c.setOnClickListener(v -> { if (id != stack.get(0).root || stack.size() > 1) openRoot(id); else toTop(top().view); });
             nav.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(58), 1f));
         }
     }
@@ -390,17 +406,42 @@ public class MainActivity extends Activity {
         showRoot(id);
     }
 
+    private final java.util.Map<Integer, Page> kept = new java.util.HashMap<>();   // খোলা পাতা রেখে দেওয়া: ফিরলে সঙ্গে সঙ্গে, আগের জায়গায়
+
     private void showRoot(int id) {
         stack.clear();
-        Page p = id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
+        Page p = kept.get(id);
+        if (p == null) {
+            p = makeRoot(id);
+            p.root = id;
+            if (id != SETTINGS && id != MINE) kept.put(id, p);
+        }
+        p.title = id == HOME ? Home.greeting() : menu()[id];
+        push(p);
+    }
+
+    /** খোলা পাতার বোতামে আবার চাপলে ওপরে ফেরা। */
+    private static boolean toTop(View v) {
+        if (!v.isShown()) return false;
+        if (v instanceof ScrollView) {
+            ((ScrollView) v).smoothScrollTo(0, 0);
+            return true;
+        }
+        if (v instanceof android.widget.AbsListView) {
+            ((android.widget.AbsListView) v).smoothScrollToPositionFromTop(0, 0, 260);
+            return true;
+        }
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (toTop(((ViewGroup) v).getChildAt(i))) return true;
+        return false;
+    }
+
+    private Page makeRoot(int id) {
+        return id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
                 : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
                 : id == FAV ? tracksPage(null, () -> Library.resolve(this, sortedFavs()),
                         R.drawable.ic_heart_off, L.s("No favorites yet", "এখনো কোনো পছন্দ নেই"), L.s("Tap the heart on a song to add it here.", "গানের পাশের হৃদয়ে চাপলে এখানে জমা হবে।"))
                 : tracksPage(null, () -> Library.resolve(this, Store.recent(this)),
                         R.drawable.ic_history, L.s("Nothing played yet", "এখনো কিছু শোনেননি"), L.s("Songs you play will appear here.", "যা শুনবেন, তা এখানে জমা হবে।"));
-        p.root = id;
-        p.title = id == HOME ? Home.greeting() : menu()[id];
-        push(p);
     }
 
     private List<String> sortedFavs() {
@@ -419,13 +460,16 @@ public class MainActivity extends Activity {
         content.removeAllViews();
         content.addView(p.view, Ui.fill());
         p.view.setAlpha(0);
-        p.view.animate().alpha(1).setDuration(140).start();
+        p.view.setTranslationY(Ui.dp(14));
+        p.view.animate().alpha(1).translationY(0).setDuration(190)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).withLayer().start();
         topBar.setVisibility(p.ownBar ? View.GONE : View.VISIBLE);
         barTitle.setText(p.title);
         Ui.tint(navBtn, stack.size() > 1 ? R.drawable.ic_back : R.drawable.ic_menu, Ui.TEXT);
         navBtn.setContentDescription(stack.size() > 1 ? L.s("Back", "ফিরে যান") : L.s("Menu", "মেনু"));
         drawNav();
         p.refresh.run();
+        p.player.run();
     }
 
     private Page top() { return stack.get(stack.size() - 1); }
@@ -616,6 +660,7 @@ public class MainActivity extends Activity {
             new Ui.Sheet(this, L.s("Sign in failed", "Sign in হয়নি"), null).view(Ui.text(this, error, 15, Ui.TEXT, false)).show();
             return;
         }
+        kept.remove(HOME);   // হোমে নিজের তালিকা আসবে
         toast(L.s("Signed in", "Sign in হয়েছে"));
         refreshPage();
     }
@@ -681,6 +726,7 @@ public class MainActivity extends Activity {
     private void askSignOut() {
         Dialogs.confirm(this, L.s("Sign out?", "Sign out করবেন?"), L.s("Songs on your phone and playlists in the app will stay.", "ফোনের গান ও অ্যাপের প্লেলিস্ট থেকে যাবে।"), "Sign out", () -> {
             Account.signOut(this);
+            kept.remove(HOME);
             refreshPage();
         });
     }
@@ -1161,6 +1207,9 @@ public class MainActivity extends Activity {
             setting(c, L.s("Accent color", "মূল রঙ"), Ui.accentNames()[ac], dot, () -> Dialogs.choose(this, L.s("Accent color", "মূল রঙ"), Ui.accentNames(), ac,
                     i -> { Store.setNum(this, "accent", i); restyle(); }));
 
+            check(c, L.s("Extra smooth motion", "বেশি মসৃণ নড়াচড়া"), L.s("Uses your screen's fastest refresh rate; takes a little more battery", "পর্দার সবচেয়ে দ্রুত গতি (৯০/১২০Hz) ব্যবহার করে; চার্জ একটু বেশি লাগে"),
+                    "fast_screen", true, this::fastScreen);
+
             c = section(v, L.s("Playback", "চালানো"));
             setting(c, L.s("Speed & pitch", "গতি ও পিচ"), L.s("Play slower or faster", "ধীরে বা দ্রুত শুনুন"), value(Ui.times(Store.num(this, "speed", 100) / 100f)),
                     () -> Dialogs.speed(this));
@@ -1448,6 +1497,8 @@ public class MainActivity extends Activity {
             int[] hidden = {0};
             List<Track> l = Library.scan(app, hidden);
             handler.post(() -> {
+                boolean same = loaded && Library.same(l) && Library.hidden == hidden[0];
+                if (same) return;   // কিছু না বদলালে পাতা নতুন করে আঁকার দরকার নেই
                 Library.apply(l, hidden[0]);
                 loaded = true;
                 restoreQueue();

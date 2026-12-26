@@ -19,14 +19,20 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** প্রতিটি গানের নিজের ছবি আনা। ছবি না থাকলে গানভেদে আলাদা রঙের প্রতীক। */
 final class Art {
 
     interface Done { void got(Bitmap b); }
 
-    private static final ExecutorService pool = Executors.newFixedThreadPool(4);
+    /** শেষে চাওয়া ছবি আগে: দ্রুত সরালে পর্দায় যা আছে সেটাই আগে আসে। */
+    private static final ExecutorService pool = new java.util.concurrent.ThreadPoolExecutor(4, 4, 30, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.LinkedBlockingDeque<Runnable>() {
+                @Override public boolean offer(Runnable r) { return offerFirst(r); }
+            }, r -> new Thread(() -> {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                r.run();
+            }));
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final LruCache<String, Bitmap> cache =
             new LruCache<String, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 6)) {
@@ -42,17 +48,66 @@ final class Art {
         String k = t.key() + "@" + px;
         v.setTag(k);
         Bitmap hit = cache.get(k);
+        v.animate().cancel();
+        v.setAlpha(1f);
         v.setImageBitmap(hit);
         if (hit == null) {
-            load(v.getContext(), t, px, b -> {
+            load(v.getContext(), t, px, () -> k.equals(v.getTag()), b -> {
                 if (k.equals(v.getTag())) {
                     v.setImageBitmap(b);
+                    v.setAlpha(0f);
+                    v.animate().alpha(1f).setDuration(160).start();
                 }
             });
         }
     }
 
-    static void load(Context c, Track t, int px, Done done) {
+    private interface Wanted { boolean still(); }
+
+    static void load(Context c, Track t, int px, Done done) { load(c, t, px, () -> true, done); }
+
+    // ---------- ফোনে জমা রাখা ছবি, যাতে প্রতিবার আবার নামাতে বা ফাইল থেকে বের করতে না হয় ----------
+
+    private static final long DISK_MAX = 60L << 20;
+
+    private static java.io.File file(Context c, Track t, int px) throws Exception {
+        java.io.File d = new java.io.File(c.getCacheDir(), "art");
+        d.mkdirs();
+        StringBuilder n = new StringBuilder();
+        for (byte b : java.security.MessageDigest.getInstance("SHA-1")
+                .digest((t.key() + "@" + px + "@" + t.added + "@" + t.thumb).getBytes("UTF-8"))) n.append(String.format("%02x", b));
+        return new java.io.File(d, n.toString());
+    }
+
+    private static void keep(java.io.File f, Bitmap b) {
+        java.io.File tmp = new java.io.File(f.getPath() + "." + Thread.currentThread().getId());
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+            if (b != null) b.compress(Bitmap.CompressFormat.JPEG, 88, o);   // ছবি না থাকলে খালি ফাইল, মানে আর খুঁজতে হবে না
+        } catch (java.io.IOException e) {
+            tmp.delete();
+            return;
+        }
+        if (!tmp.renameTo(f)) tmp.delete();
+    }
+
+    /** জায়গা বেশি হয়ে গেলে পুরোনোগুলো মোছা; অ্যাপ খোলার পর একবার। */
+    static void trim(Context c) {
+        java.io.File[] l = new java.io.File(c.getCacheDir(), "art").listFiles();
+        if (l == null) return;
+        long all = 0;
+        for (java.io.File f : l) all += f.length();
+        if (all < DISK_MAX) return;
+        java.util.Map<java.io.File, Long> age = new java.util.HashMap<>();
+        for (java.io.File f : l) age.put(f, f.lastModified());
+        java.util.Arrays.sort(l, (x, y) -> Long.compare(age.get(x), age.get(y)));
+        for (java.io.File f : l) {
+            if (all < DISK_MAX * 2 / 3) return;
+            all -= f.length();
+            f.delete();
+        }
+    }
+
+    private static void load(Context c, Track t, int px, Wanted wanted, Done done) {
         String k = t.key() + "@" + px;
         Bitmap hit = cache.get(k);
         if (hit != null) {
@@ -61,10 +116,22 @@ final class Art {
         }
         Context app = c.getApplicationContext();
         pool.execute(() -> {
+            if (!wanted.still()) return;
             Bitmap b = null;
+            java.io.File f = null;
+            boolean known = false;
             boolean retry = false;
             try {
-                b = t.radio() ? (t.thumb.isEmpty() ? null : plate(fetch(t.thumb))) : t.online() ? fetch(t.thumb) : embedded(app, t, px);
+                f = file(app, t, px);
+                known = f.exists();
+                if (known && f.length() > 0) {
+                    b = BitmapFactory.decodeFile(f.getPath());
+                    known = b != null;
+                }
+                if (!known) {
+                    b = t.radio() ? (t.thumb.isEmpty() ? null : plate(fetch(t.thumb))) : t.online() ? fetch(t.thumb) : embedded(app, t, px);
+                    if (b != null || !t.online() && !t.radio()) keep(f, b);
+                }
             } catch (Exception | OutOfMemoryError e) {
                 retry = t.online();   // নেটওয়ার্ক ফিরলে আবার চেষ্টা হবে
             }

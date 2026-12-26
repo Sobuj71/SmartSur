@@ -31,7 +31,9 @@ final class Home {
         final LinearLayout box = Ui.col(a);
         final int kind;
         final Runnable build;   // ফোনের তথ্যের অংশ হলে
-        boolean has = false, busy = false;
+        boolean has = false, busy = false, wait = false;
+        java.util.function.Supplier<String> mark;   // এটা না বদলালে অংশটা নতুন করে বানানোর দরকার নেই
+        String made;
 
         Section(int kind, Runnable build) {
             this.kind = kind;
@@ -68,18 +70,22 @@ final class Home {
         body.addView(hs);
         chips();
 
-        section(ALL, this::quick);
-        section(ALL, this::again);
-        section(PHONE, this::mixes);
+        section(ALL, () -> {
+            StringBuilder m = new StringBuilder().append(Library.version).append('|').append(Store.favs(a).size()).append('|').append(recent(6));
+            for (String n : Store.playlistNames(a)) m.append('|').append(n).append(Store.playlistKeys(a, n));
+            return m.toString();
+        }, this::quick);
+        section(ALL, () -> Library.version + recent(12), this::again);
+        section(PHONE, () -> Library.version + "|" + Store.today() + Store.favs(a).hashCode(), this::mixes);
         tracksOnline(TUBE, L.s("Popular in Bangladesh", "বাংলাদেশে এখন জনপ্রিয়"), () -> YouTube.popular(app(), "BD", "").tracks);
         tracksOnline(RADIO, L.s("Live radio", "লাইভ রেডিও"), () -> Radio.stations("countrycode=BD").tracks);
         lists(L.s("Bangla hits", "বাংলা হিট"), () -> YouTube.playlists(app(), "bangla hit songs playlist"));
-        section(PHONE, this::most);
-        section(PHONE, this::fresh);
+        section(PHONE, () -> Library.version + playing() + Store.top(a, 2), this::most);
+        section(PHONE, () -> "" + Library.version, this::fresh);
         if (Account.on(a)) lists(L.s("My YouTube playlists", "আমার YouTube প্লেলিস্ট"), () -> YouTube.myPlaylists(app()));
         lists(L.s("90s Hindi", "নব্বইয়ের হিন্দি"), () -> YouTube.playlists(app(), "90s bollywood hits playlist"));
         tracksOnline(RADIO, L.s("Bollywood radio", "বলিউড রেডিও"), () -> Radio.stations("countrycode=IN&tag=bollywood").tracks);
-        section(ALL, this::week);
+        section(ALL, () -> Store.today() + java.util.Arrays.toString(Store.week(a)), this::week);
 
         none = Ui.text(a, "", 15, Ui.SUB, false);
         none.setGravity(Gravity.CENTER);
@@ -99,6 +105,9 @@ final class Home {
     void refresh() {
         for (Section s : sections) {
             if (s.build == null) continue;
+            String m = s.mark.get();
+            if (m.equals(s.made)) continue;
+            s.made = m;
             s.box.removeAllViews();
             s.has = false;
             s.build.run();
@@ -127,7 +136,7 @@ final class Home {
     private void apply() {
         boolean any = false, busy = false;
         for (Section s : sections) {
-            boolean on = s.has && (filter == ALL || filter == s.kind);
+            boolean on = (s.has || s.wait) && (filter == ALL || filter == s.kind);
             s.box.setVisibility(on ? View.VISIBLE : View.GONE);
             any |= on;
             busy |= s.busy;
@@ -153,9 +162,15 @@ final class Home {
 
     private Section now;   // এখন যে অংশ বানানো হচ্ছে
 
-    private void section(int kind, Runnable build) {
+    private String recent(int n) {
+        List<String> l = Store.recent(a);
+        return l.subList(0, Math.min(n, l.size())).toString();
+    }
+
+    private void section(int kind, java.util.function.Supplier<String> mark, Runnable build) {
         Section[] s = new Section[1];
         s[0] = new Section(kind, () -> { now = s[0]; build.run(); });
+        s[0].mark = mark;
     }
 
     // ---------- ফোনের তথ্যের অংশ ----------
@@ -367,6 +382,10 @@ final class Home {
         online.add(() -> {
             if (s.busy || s.has) return;
             s.busy = true;
+            s.wait = true;   // আসার আগেই জায়গা ধরে রাখা, পরে যেন পাতা লাফ না দেয়
+            s.box.removeAllViews();
+            head(s, name, null);
+            s.box.addView(Ui.skeleton(a, true, 3));
             new Thread(() -> {
                 List<T> l = new ArrayList<>();
                 try {
@@ -376,6 +395,8 @@ final class Home {
                 }
                 ui.post(() -> {
                     s.busy = false;
+                    s.wait = false;
+                    s.box.removeAllViews();
                     if (!l.isEmpty()) {
                         head(s, name, all == null ? null : () -> all.at(l));
                         row(s, l, 12, card);

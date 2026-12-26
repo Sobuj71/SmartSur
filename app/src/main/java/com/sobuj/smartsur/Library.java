@@ -73,7 +73,20 @@ final class Library {
         return out;
     }
 
+    static int version = 0;   // গানের তালিকা সত্যি বদলালে বাড়ে
+
+    static boolean same(List<Track> l) {
+        if (l.size() != all.size()) return false;
+        for (int i = 0; i < l.size(); i++) {
+            Track x = l.get(i), y = all.get(i);
+            if (!x.key().equals(y.key()) || x.added != y.added || !x.title.equals(y.title) || !x.artist.equals(y.artist)
+                    || !x.album.equals(y.album) || x.duration != y.duration) return false;
+        }
+        return true;
+    }
+
     static void apply(List<Track> list, int hiddenCount) {
+        version++;
         all.clear();
         all.addAll(list);
         hidden = hiddenCount;

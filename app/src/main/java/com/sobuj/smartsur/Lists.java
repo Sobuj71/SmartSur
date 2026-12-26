@@ -11,7 +11,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -78,7 +77,10 @@ final class Lists {
             } else {
                 r.sub.setText(t.line());
             }
-            Ui.card(v, cur);
+            if (r.on == null || r.on != cur) {   // পটভূমি শুধু অবস্থা বদলালে নতুন করে
+                Ui.card(v, cur);
+                r.on = cur;
+            }
             v.setOnClickListener(x -> a.playFrom(items, i, false));
             v.setOnLongClickListener(x -> { a.trackMenu(t, playlist); return true; });
             r.more.setOnClickListener(x -> a.trackMenu(t, playlist));
@@ -90,6 +92,7 @@ final class Lists {
         final LinearLayout root;
         final ImageView art, more;
         final TextView title, sub, time;
+        Boolean on;
 
         Row(MainActivity a, boolean wide) {
             root = Ui.row(a);
@@ -141,7 +144,11 @@ final class Lists {
                 r.sub.setText(t.artist + (t.radio() ? " • " + L.s("Live", "লাইভ") : t.duration > 0 ? " • " + Ui.time(t.duration) : ""));
                 Art.into(r.art, t, 160);
                 r.bars.setVisibility(cur ? View.VISIBLE : View.GONE);
-                r.root.setBackground(Ui.ripple(cur || i == drag ? Ui.round(Ui.alpha(Ui.TEXT, i == drag ? 46 : 24), 0) : null, 0));
+                int look = i == drag ? 2 : cur ? 1 : 0;
+                if (r.look != look) {
+                    r.look = look;
+                    r.root.setBackground(Ui.ripple(look > 0 ? Ui.round(Ui.alpha(Ui.TEXT, look == 2 ? 46 : 24), 0) : null, 0));
+                }
                 r.root.setOnClickListener(x -> pick(i));
                 r.remove.setVisibility(cur ? View.INVISIBLE : View.VISIBLE);
                 r.remove.setOnClickListener(x -> remove(i));
@@ -201,6 +208,7 @@ final class Lists {
         final LinearLayout root;
         final ImageView art, bars, handle, remove;
         final TextView title, sub;
+        int look = -1;
 
         QRow(MainActivity a) {
             root = Ui.row(a);
@@ -288,11 +296,7 @@ final class Lists {
     static void playlists(MainActivity a, LinearLayout box, java.util.concurrent.Callable<List<YouTube.Playlist>> src,
                           int first, String none) {
         box.removeAllViews();
-        ProgressBar p = new ProgressBar(a);
-        p.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
-        LinearLayout.LayoutParams pp = Ui.lp(Ui.dp(36), Ui.dp(36), 0, 24, 0, 24);
-        pp.gravity = Gravity.CENTER_HORIZONTAL;
-        box.addView(p, pp);
+        box.addView(Ui.skeleton(a, false, Math.min(first, 6)));
         Handler ui = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             List<YouTube.Playlist> l = new ArrayList<>();
@@ -378,9 +382,7 @@ final class Lists {
                 more.setVisibility(View.VISIBLE);
             } else if (token.isEmpty()) {
                 view.removeAllViews();
-                ProgressBar p = new ProgressBar(a);
-                p.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
-                view.addView(p, Ui.frame(Ui.dp(44), Ui.dp(44), Gravity.CENTER));
+                view.addView(Ui.skeleton(a, false, 9), Ui.frame(-1, -1, Gravity.TOP));
             } else {
                 more.setText(L.s("Loading…", "আনা হচ্ছে…"));
             }

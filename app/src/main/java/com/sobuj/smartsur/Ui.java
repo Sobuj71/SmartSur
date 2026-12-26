@@ -348,6 +348,9 @@ final class Ui {
     /** পুরো পর্দার পটভূমি: গাঢ় রঙে দুই কোণে হালকা আভা। যে পাতাতেই বসুক, আভা এক জায়গায় থাকে। */
     static final class Backdrop extends Drawable {
         private final View v;   // null হলে পুরো window
+        private static android.graphics.Bitmap ready;
+        private static String readyFor;
+        private final Paint soft = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
         private final Paint p = new Paint(Paint.DITHER_FLAG);
         private final int[] at = new int[2];
 
@@ -362,9 +365,24 @@ final class Ui {
                 h = v.getRootView().getHeight();
                 c.translate(0, -at[1]);
             }
-            glow(c, w, h * .12f, w * .95f, light ? 34 : 62, w, h);
-            glow(c, 0, h * .84f, w * .9f, light ? 26 : 48, w, h);
+            if (w >= 1 && h >= 1) c.drawBitmap(picture((int) w, (int) h), null, new android.graphics.RectF(0, 0, w, h), soft);
             c.restore();
+        }
+
+        /** আভা একবারই আঁকা হয় ছোট ছবিতে; প্রতি ফ্রেমে শুধু বড় করে বসানো। */
+        private android.graphics.Bitmap picture(int w, int h) {
+            String k = w + "x" + h + ":" + BG + ":" + ACCENT;
+            if (ready == null || !k.equals(readyFor)) {
+                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.max(1, w / 6), Math.max(1, h / 6), android.graphics.Bitmap.Config.ARGB_8888);
+                Canvas c = new Canvas(b);
+                c.drawColor(BG);
+                c.scale(b.getWidth() / (float) w, b.getHeight() / (float) h);
+                glow(c, w, h * .12f, w * .95f, light ? 34 : 62, w, h);
+                glow(c, 0, h * .84f, w * .9f, light ? 26 : 48, w, h);
+                ready = b;
+                readyFor = k;
+            }
+            return ready;
         }
 
         private void glow(Canvas c, float x, float y, float r, int a, float w, float h) {
@@ -514,6 +532,34 @@ final class Ui {
         clip(sc, 22);
         box.addView(sc, lp(-1, -2, 12, 4, 12, 6));
         return box;
+    }
+
+    /** তথ্য আসার আগে সেই আকারের হালকা দপদপে খসড়া। wide: পাশাপাশি কার্ড, নাহলে সারি। */
+    static View skeleton(Context c, boolean cards, int n) {
+        View v = new View(c) {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final android.animation.ObjectAnimator beat = android.animation.ObjectAnimator.ofFloat(this, "alpha", 1f, .45f);
+            { p.setColor(alpha(TEXT, light ? 22 : 26)); beat.setDuration(750); beat.setRepeatMode(android.animation.ValueAnimator.REVERSE); beat.setRepeatCount(-1); }
+            @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); beat.start(); }
+            @Override protected void onDetachedFromWindow() { beat.cancel(); super.onDetachedFromWindow(); }
+            private void box(Canvas k, float x, float y, float w, float h, float r) { k.drawRoundRect(dp(x), dp(y), dp(x + w), dp(y + h), dp(r), dp(r), p); }
+            @Override protected void onDraw(Canvas k) {
+                for (int i = 0; i < n; i++) {
+                    if (cards) {
+                        box(k, 16 + i * 208, 4, 196, 110, 16);
+                        box(k, 18 + i * 208, 124, 150, 12, 6);
+                        box(k, 18 + i * 208, 143, 90, 10, 5);
+                    } else {
+                        box(k, 22, 13 + i * 96, 128, 74, 12);
+                        box(k, 166, 26 + i * 96, 170, 13, 6);
+                        box(k, 166, 49 + i * 96, 100, 11, 5);
+                    }
+                }
+            }
+        };
+        v.setLayoutParams(lp(-1, dp(cards ? 160 : 96 * n)));
+        v.setContentDescription(L.s("Loading…", "আনা হচ্ছে…"));
+        return v;
     }
 
     /** ফাঁকা পাতার বার্তা, দরকারে একটা বোতামসহ। */
