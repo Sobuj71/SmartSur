@@ -51,7 +51,7 @@ final class VideoPage {
     private WebChromeClient.CustomViewCallback fullDone;
     private int index = -1, loop = PlayerService.REPEAT_OFF;
     private boolean active = false, big = false, ready = false, playing = false, dragging = false;
-    private boolean hidden = false, audioOnly = false;
+    private boolean hidden = false, audioOnly = false, inPip = false;
     private float pos = 0, dur = 0;
     private String asked = "", shownArt = "";
 
