@@ -491,7 +491,7 @@ final class VideoPage {
         @JavascriptInterface public void state(int s) {
             ui(() -> {
                 boolean p = s == 1 || s == 3;
-                if (p && hidden) {
+                if (p && hidden && !audioOnly) {
                     js("pl.pauseVideo()");
                     return;
                 }
@@ -541,7 +541,7 @@ final class VideoPage {
 
     void pause() { js("pl.pauseVideo()"); }
 
-    void hide() {
+    void hide() { if (audioOnly) return;
         hidden = true;
         pause();
         if (web != null) web.postDelayed(() -> { if (hidden && web != null) web.onPause(); }, 400);
