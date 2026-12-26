@@ -127,10 +127,10 @@ public class PlayerService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String a = intent == null ? null : intent.getAction();
-        if (ACTION_PREV.equals(a)) prev();
-        else if (ACTION_TOGGLE.equals(a)) toggle();
-        else if (ACTION_NEXT.equals(a)) next();
-        else if (ACTION_CLOSE.equals(a)) close();
+        if (ACTION_PREV.equals(a)) { if (extActive && extPrev != null) extPrev.run(); else prev(); }
+        else if (ACTION_TOGGLE.equals(a)) { if (extActive && extToggle != null) extToggle.run(); else toggle(); }
+        else if (ACTION_NEXT.equals(a)) { if (extActive && extNext != null) extNext.run(); else next(); }
+        else if (ACTION_CLOSE.equals(a)) { if (extActive && extClose != null) extClose.run(); else close(); }
         return START_NOT_STICKY;
     }
 
@@ -138,7 +138,7 @@ public class PlayerService extends Service {
 
     @Override
     public void onTaskRemoved(Intent root) {
-        if (!isPlaying()) close();
+        if (!isPlaying() && !(extActive && extPlaying)) close();
     }
 
     public void setListener(Listener l) { listener = l; }
@@ -604,11 +604,11 @@ public class PlayerService extends Service {
                 .setContentTitle(t.title)
                 .setContentText(t.artist)
                 .setContentIntent(open)
-                .setOngoing(isPlaying())
+                .setOngoing(extActive ? extPlaying : isPlaying())
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(action(R.drawable.ic_prev, "আগের", ACTION_PREV, 1))
-                .addAction(isPlaying() ? action(R.drawable.ic_pause, "থামান", ACTION_TOGGLE, 2)
+                .addAction((extActive ? extPlaying : isPlaying()) ? action(R.drawable.ic_pause, "থামান", ACTION_TOGGLE, 2)
                         : action(R.drawable.ic_play, "চালান", ACTION_TOGGLE, 2))
                 .addAction(action(R.drawable.ic_next, "পরের", ACTION_NEXT, 3))
                 .addAction(action(R.drawable.ic_close, "বন্ধ", ACTION_CLOSE, 4))
