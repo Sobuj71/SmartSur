@@ -1373,7 +1373,31 @@ public class MainActivity extends Activity {
         super.onStop();
     }
 
-    @Override protected void onPause() { video.hide(); super.onPause(); }
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (android.os.Build.VERSION.SDK_INT >= 26 && video.active() && video.playing() && !video.audioOnly()) {
+            android.app.PictureInPictureParams params = new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(16, 9))
+                    .build();
+            enterPictureInPictureMode(params);
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPip, android.content.res.Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPip, newConfig);
+        video.setPip(isInPip);
+    }
+
+    @Override
+    protected void onPause() {
+        boolean inPip = android.os.Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode();
+        if (!inPip && !video.audioOnly()) {
+            video.hide();
+        }
+        super.onPause();
+    }
 
     @Override
     protected void onDestroy() {

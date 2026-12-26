@@ -247,6 +247,7 @@ final class VideoPage {
 
     boolean active() { return active; }
     boolean playing() { return playing; }
+    boolean audioOnly() { return audioOnly; }
     boolean isCurrent(Track t) { Track c = current(); return active && c != null && t.key().equals(c.key()); }
     Track current() { return (index >= 0 && index < queue.size()) ? queue.get(index) : null; }
     float progress() { return dur > 0 ? pos / dur : 0; }
@@ -539,6 +540,33 @@ final class VideoPage {
             full = null;
             a.root.setSystemUiVisibility(0);
             a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
+    }
+
+    
+    void setPip(boolean inPip) {
+        if (!active) return;
+        if (inPip) {
+            view.setVisibility(View.GONE);
+            audioHero.setVisibility(View.GONE);
+            wave.setPlaying(false);
+            stage.setAlpha(1f);
+            stage.setVisibility(View.VISIBLE);
+            stage.setLayoutParams(Ui.frame(-1, -1, Gravity.CENTER));
+            stage.setElevation(Ui.dp(30));
+        } else if (big) {
+            FrameLayout.LayoutParams p = Ui.frame(-1, videoHeight(), Gravity.TOP);
+            p.topMargin = Ui.dp(BAR);
+            stage.setLayoutParams(p);
+            stage.setElevation(0);
+            view.setVisibility(View.VISIBLE);
+            applyStageVisibility();
+        } else {
+            FrameLayout.LayoutParams p = Ui.frame(Ui.dp(MINI_W), Ui.dp(MINI_H), Gravity.BOTTOM | Gravity.END);
+            p.setMargins(0, 0, Ui.dp(10), Ui.dp(76));
+            stage.setLayoutParams(p);
+            stage.setElevation(Ui.dp(6));
+            applyStageVisibility();
         }
     }
 
