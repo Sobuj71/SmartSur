@@ -241,7 +241,10 @@ def perf():
         out = sorted(x for x in out if 0 < x < 5000)
         if out: results.append(f"info  PERF {what}: {len(out)} frame, মাঝারি {out[len(out)//2]:.1f} ms, ৯০% {out[int(len(out)*.9)]:.1f} ms, সবচেয়ে বেশি {out[-1]:.0f} ms, মোট {sum(out):.0f} ms")
         else: results.append(f"FAIL  PERF {what}: মাপা যায়নি")
-    sh("am", "force-stop", PKG); r = sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); results.append("info  PERF খোলার সময়: " + " ".join(re.findall(r"TotalTime: \d+", r))); time.sleep(12)
+    ts = []
+    for _ in range(9):
+        sh("am", "force-stop", PKG); time.sleep(1.5); r = sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); ts += [int(v) for v in re.findall(r"TotalTime: (\d+)", r)]; time.sleep(5)
+    results.append(f"info  PERF খোলার সময়: মাঝারি {sorted(ts)[len(ts)//2]} ms, সব {ts}"); time.sleep(6)
     fling = lambda a, b: (sh("input", "swipe", "540", str(a), "540", str(b), "120"), time.sleep(1.1))
     frames("হোম সরানো", lambda: (fling(1700, 500), fling(1700, 500), fling(500, 1700), fling(500, 1700)), 3)
     menu("লাইব্রেরি"); time.sleep(2)

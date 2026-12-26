@@ -214,7 +214,7 @@ final class Home {
         Ui.clip(r, 14);
         ImageView i;
         if (t != null) {
-            i = new ImageView(a);
+            i = new Pic(a);
             i.setScaleType(ImageView.ScaleType.CENTER_CROP);
             Art.into(i, t, 160);
         } else {
@@ -271,7 +271,7 @@ final class Home {
     private View mix(String name, String sub, List<Track> l, int color) {
         List<Track> songs = new ArrayList<>(l);
         FrameLayout f = new FrameLayout(a);
-        ImageView i = new ImageView(a);
+        ImageView i = new Pic(a);
         i.setScaleType(ImageView.ScaleType.CENTER_CROP);
         Art.into(i, songs.get(0), 320);
         f.addView(i, Ui.fill());
@@ -309,7 +309,7 @@ final class Home {
             TextView n = Ui.text(a, Ui.bn(i + 1), 20, Ui.ACCENT, true);
             n.setGravity(Gravity.CENTER);
             r.addView(n, Ui.lp(Ui.dp(34), -2));
-            ImageView p = new ImageView(a);
+            ImageView p = new Pic(a);
             p.setScaleType(ImageView.ScaleType.CENTER_CROP);
             Ui.clip(p, 10);
             Art.into(p, t, 160);
@@ -464,7 +464,7 @@ final class Home {
         FrameLayout f = new FrameLayout(a);
         Ui.clip(f, 16);
         f.setBackgroundColor(Ui.SURFACE);
-        ImageView i = new ImageView(a);
+        ImageView i = new Pic(a);
         i.setScaleType(ImageView.ScaleType.CENTER_CROP);
         Art.into(i, t, 320);
         f.addView(i, Ui.fill());

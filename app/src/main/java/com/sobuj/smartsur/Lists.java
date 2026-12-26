@@ -100,7 +100,7 @@ final class Lists {
             FrameLayout box = new FrameLayout(a);
             Ui.clip(box, 12);
             box.setBackgroundColor(Ui.SURFACE);
-            art = new ImageView(a);
+            art = new Pic(a);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             box.addView(art, Ui.fill());
             time = Ui.text(a, "", 12, 0xFFFFFFFF, true);
@@ -216,7 +216,7 @@ final class Lists {
             root.setPadding(Ui.dp(18), Ui.dp(8), Ui.dp(10), Ui.dp(8));
             FrameLayout f = new FrameLayout(a);
             Ui.clip(f, 5);
-            art = new ImageView(a);
+            art = new Pic(a);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             f.addView(art, Ui.fill());
             bars = Ui.icon(a, R.drawable.ic_bars, 0xFFFFFFFF, null, null);
@@ -259,7 +259,7 @@ final class Lists {
         FrameLayout box = new FrameLayout(a);
         Ui.clip(box, 9);
         box.setBackgroundColor(Ui.SURFACE);
-        ImageView art = new ImageView(a);
+        ImageView art = new Pic(a);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         Art.into(art, new Track(p.id, p.title, p.channel, p.thumb, 0, ""), 320);
         box.addView(art, Ui.fill());
