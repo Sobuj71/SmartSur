@@ -79,6 +79,7 @@ final class VideoPage {
         audioBtn.setBackground(Ui.ripple(Ui.stroke(Ui.SUB, 16), 16));
         audioBtn.setOnClickListener(v -> setAudioOnly(!audioOnly));
         bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 6, 0, 6, 0));
+        audioOnly = Store.flag(a, "audio_only", false);
 
         bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "ভিডিওর মেনু", v -> a.trackMenu(current(), null)), sq(42));
         view.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
@@ -202,10 +203,12 @@ final class VideoPage {
         stage = new FrameLayout(a);
         stage.setBackgroundColor(0xFF000000);
         stage.setVisibility(View.GONE);
+        setAudioOnly(audioOnly);
     }
 
     private void setAudioOnly(boolean on) {
         audioOnly = on;
+        Store.setFlag(a, "audio_only", on);
         audioBtn.setTextColor(on ? 0xFF1A1A1A : Ui.TEXT);
         audioBtn.setBackground(Ui.ripple(on ? Ui.round(0xFFF2F2F2, 16) : Ui.stroke(Ui.SUB, 16), 16));
         applyStageVisibility();
