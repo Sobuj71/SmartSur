@@ -31,6 +31,17 @@ jobs:
           powershell -NoProfile -Command "(Get-FileHash ([Environment]::GetFolderPath('MyDocuments')+'\SmartSur-key\smartsur.p12')).Hash" > h2.txt
           fc h1.txt h2.txt
           powershell -NoProfile -Command "if (Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=SmartSur') { exit 1 }"
+      - name: GitHub অংশ (token-এর secret অনুমতি নেই, তাই পরিষ্কার বার্তা দিয়ে থামার কথা)
+        shell: cmd
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set SMARTSUR_TEST=
+          call tools\SmartSur-secret-setup.bat < nul > out.txt 2>&1
+          type out.txt
+          findstr /C:"permission nei" out.txt
+          set GH_TOKEN=
+          powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $gh=(Get-Command gh.exe).Source; $t=[IO.File]::ReadAllText('tools\SmartSur-secret-setup.bat'); $i=$t.IndexOf('function Logged-In'); Invoke-Expression $t.Substring($i, $t.IndexOf('function Find-Gh')-$i); if (Logged-In) { exit 1 } else { 'LOGGEDOUT ok'; exit 0 }"
       - name: এই key দিয়ে release APK সাইন
         shell: bash
         run: |

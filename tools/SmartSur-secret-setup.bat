@@ -17,7 +17,11 @@ $p12  = Join-Path $dir 'smartsur.p12'
 $pwf  = Join-Path $dir 'password.txt'
 
 function Step($s) { Write-Host ''; Write-Host "== $s" -ForegroundColor Cyan }
-function Quiet($c) { cmd /c "$c >nul 2>&1"; return ($LASTEXITCODE -eq 0) }
+function Logged-In {
+    $ErrorActionPreference = 'Continue'
+    & $script:gh auth status --hostname github.com 2>$null | Out-Null
+    return ($LASTEXITCODE -eq 0)
+}
 function Find-Gh {
     $c = Get-Command gh.exe -ErrorAction SilentlyContinue
     if ($c) { return $c.Source }
@@ -46,7 +50,7 @@ try {
         Write-Host 'Thik ache.'
 
         Step '2/4  GitHub login'
-        if (-not (Quiet "`"`"$gh`" auth status --hostname github.com`"")) {
+        if (-not (Logged-In)) {
             Write-Host 'Ekta code dekhabe. Enter chapun, browser khulbe, sekhane code ta likhe Authorize korun.'
             & $gh auth login --hostname github.com --git-protocol https --web
             if ($LASTEXITCODE -ne 0) { throw 'GitHub login hoyni.' }
