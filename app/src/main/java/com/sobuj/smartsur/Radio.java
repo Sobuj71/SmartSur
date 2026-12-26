@@ -10,6 +10,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -39,13 +40,17 @@ final class Radio {
             if (!url.startsWith("https://") || name.isEmpty() || !seen.add(name.toLowerCase())) continue;
             String pic = o.optString("favicon");
             int kb = o.optInt("bitrate");
-            p.tracks.add(Track.radio(o.optString("stationuuid"), name, o.optString("country", ""),
+            p.tracks.add(Track.radio(o.optString("stationuuid"), name, country(o.optString("countrycode")),
                     url, pic.startsWith("https://") ? pic : "", kb > 0 ? kb + " kbps" : ""));
         }
         synchronized (cache) {
             cache.put(filter, p);
         }
         return p;
+    }
+
+    private static String country(String code) {
+        return code.length() == 2 ? new Locale("", code).getDisplayCountry(new Locale("bn")) : "";
     }
 
     /** তালিকা চালানো স্বেচ্ছাসেবকদের অনুরোধ: কোন স্টেশন শোনা হলো সেটার গণনা। */

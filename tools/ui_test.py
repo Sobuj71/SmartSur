@@ -98,8 +98,9 @@ def radio():
             x, y = center(rows[i]); sh("input", "tap", str(x), str(y)); time.sleep(9)
             state = sh("dumpsys", "audio")
             # আসল শব্দ বের হচ্ছে কি না: Android-এর নিজের audio player তালিকা
-            uid = re.search(r"userId=(\d+)|uid=(\d+)", sh("dumpsys", "package", PKG))
+            uid = re.search(r"appId=(\d+)|userId=(\d+)", sh("dumpsys", "package", PKG))
             u = next((g for g in uid.groups() if g), "0") if uid else "0"
+            open(f"{OUT}/audio.txt", "a").write("\n".join(z for z in state.splitlines() if "u/pid" in z)[-1500:] + "\n--\n")
             good += bool(re.search(rf"u/pid:{u}/\d+ .*?state:started", state))
         results.append(f"{'ok  ' if good else 'FAIL'}  {tab}: {min(5, len(rows))}টির মধ্যে {good}টি বেজেছে")
         shot("41_radio_" + str(["বাংলাদেশ", "বাংলা", "হিন্দি", "বলিউড", "ইংরেজি"].index(tab)))
@@ -108,7 +109,7 @@ def radio():
         x, y = center(rows[0]); sh("input", "tap", str(x), str(y)); time.sleep(8)
     tap("player খুলুন", 2, True); shot("42_radio_player")
     sh("input", "keyevent", "223"); time.sleep(45)
-    check("পর্দা বন্ধ রেখেও রেডিও চলে", playing())
+    check("পর্দা বন্ধ রেখেও রেডিও চলে", playing() and "state:started" in sh("dumpsys", "audio"))
     sh("input", "keyevent", "224"); sh("wm", "dismiss-keyguard"); time.sleep(2)
     sh("cmd", "media_session", "dispatch", "pause"); time.sleep(1); check("থামে", not playing())
     sh("cmd", "media_session", "dispatch", "play"); time.sleep(8); check("আবার চলে", playing())

@@ -64,7 +64,7 @@ final class Art {
             Bitmap b = null;
             boolean retry = false;
             try {
-                b = t.radio() ? (t.thumb.isEmpty() ? null : fetch(t.thumb)) : t.online() ? fetch(t.thumb) : embedded(app, t, px);
+                b = t.radio() ? (t.thumb.isEmpty() ? null : plate(fetch(t.thumb))) : t.online() ? fetch(t.thumb) : embedded(app, t, px);
             } catch (Exception | OutOfMemoryError e) {
                 retry = t.online();   // নেটওয়ার্ক ফিরলে আবার চেষ্টা হবে
             }
@@ -77,6 +77,20 @@ final class Art {
             Bitmap out = b;
             ui.post(() -> done.got(out));
         });
+    }
+
+    /** স্টেশনের স্বচ্ছ বা লম্বাটে লোগো চৌকো পটভূমিতে বসানো। */
+    private static Bitmap plate(Bitmap b) {
+        if (b == null) return null;
+        int s = 320;
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        c.drawColor(b.hasAlpha() ? 0xFFE9ECF6 : 0xFF20264A);
+        float k = Math.min(s / (float) b.getWidth(), s / (float) b.getHeight());
+        float w = b.getWidth() * k, h = b.getHeight() * k;
+        c.drawBitmap(b, null, new android.graphics.RectF((s - w) / 2, (s - h) / 2, (s + w) / 2, (s + h) / 2),
+                new Paint(Paint.FILTER_BITMAP_FLAG));
+        return out;
     }
 
     private static Bitmap embedded(Context c, Track t, int px) throws Exception {

@@ -225,7 +225,8 @@ final class Ui {
     static View tabs(Context c, String[] names, int selected, Pick pick) {
         HorizontalScrollView sc = new HorizontalScrollView(c);
         sc.setHorizontalScrollBarEnabled(false);
-        sc.setFillViewport(true);
+        boolean few = names.length < 5;   // বেশি ট্যাব হলে পাশে সরানো যায়
+        sc.setFillViewport(few);
         LinearLayout row = row(c);
         List<LinearLayout> cells = new ArrayList<>();
         Pick mark = i -> {
@@ -245,12 +246,13 @@ final class Ui {
             cell.setBackground(ripple(null, 0));
             TextView t = text(c, names[i], 15, SUB, true);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(16), dp(13), dp(16), dp(10));
+            t.setSingleLine(true);
+            t.setPadding(dp(few ? 12 : 16), dp(13), dp(few ? 12 : 16), dp(10));
             cell.addView(t, lp(-1, -2));
             cell.addView(new View(c), lp(-1, dp(3), 8, 0, 8, 0));
             cell.setOnClickListener(v -> { mark.at(at); pick.at(at); });
             cells.add(cell);
-            row.addView(cell, new LinearLayout.LayoutParams(-2, -2, 1f));
+            row.addView(cell, new LinearLayout.LayoutParams(-2, -2, few ? 1f : 0f));
         }
         mark.at(selected);
         sc.addView(row);

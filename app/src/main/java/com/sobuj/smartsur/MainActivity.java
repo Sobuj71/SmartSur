@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
                 c.drawColor(Ui.LINE);
                 if (service == null) return;
                 boolean v = video.active();
-                float part = v ? video.progress()
+                float part = v ? video.progress() : service.live() ? 0
                         : service.getPosition() / (float) Math.max(1, service.getDuration());
                 paint.setColor(Ui.ACCENT);
                 c.drawRect(0, 0, getWidth() * part, getHeight(), paint);
