@@ -15,9 +15,6 @@ android {
         // YouTube Data API key: GitHub secret YOUTUBE_API_KEY থেকে আসে
         val ytKey = System.getenv("YOUTUBE_API_KEY") ?: ""
         buildConfigField("String", "YOUTUBE_API_KEY", "\"$ytKey\"")
-    }
-
-    defaultConfig {
         // আপডেট ফাইল খোলার চাবি; শুধু release workflow দেয়
         buildConfigField("String", "UPDATE_KEY", "\"${System.getenv("UPDATE_KEY") ?: ""}\"")
     }
@@ -53,13 +50,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
-}
 
-packaging {
+    packaging {
         resources {
             excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
         }
     }
+}
+
 dependencies {
     // পুরোনো kotlin-stdlib-jdk7/8 একই class দুবার না আনার জন্য
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
