@@ -1,7 +1,12 @@
 package com.sobuj.smartsur;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.pm.ActivityInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -22,8 +27,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * YouTube গানের player (YMusic-স্টাইলের UI): ভিডিও চলে YouTube-এর অফিসিয়াল embedded player-এ,
- * নিয়ন্ত্রণ ও queue অ্যাপের নিজের। নামিয়ে রাখলে কোণে ছোট হয়ে চলতে থাকে।
+ * YouTube গানের player (YMusic-স্টাইল + Audio-only টগল):
+ * ভিডিও চলে YouTube-এর অফিসিয়াল embedded player-এ, নিয়ন্ত্রণ ও queue অ্যাপের নিজের।
  */
 final class VideoPage {
 
@@ -32,8 +37,10 @@ final class VideoPage {
     final LinearLayout view;
     final FrameLayout stage;   // ভিডিওর জায়গা; পাতার উপরে ভাসে, তাই ছোট-বড় করলে ভিডিও থামে না
     private final MainActivity a;
-    private final TextView title, sub, note, now, total, count;
-    private final ImageView heart, play, repeat, shuffle;
+    private final TextView title, sub, note, now, total, count, audioBtn;
+    private final ImageView heart, play, repeat, shuffle, art, artBg;
+    private final FrameLayout audioHero;
+    private final WaveView wave;
     private final SeekBar seek;
     private final Lists.QueueList list;
     private final List<Track> queue = new ArrayList<>();
@@ -44,9 +51,9 @@ final class VideoPage {
     private WebChromeClient.CustomViewCallback fullDone;
     private int index = -1, loop = PlayerService.REPEAT_OFF;
     private boolean active = false, big = false, ready = false, playing = false, dragging = false;
-    private boolean hidden = false;
+    private boolean hidden = false, audioOnly = false;
     private float pos = 0, dur = 0;
-    private String asked = "";
+    private String asked = "", shownArt = "";
 
     VideoPage(MainActivity a) {
         this.a = a;
@@ -55,20 +62,53 @@ final class VideoPage {
         view.setClickable(true);
         view.setVisibility(View.GONE);
 
-        // Top Bar (YMusic style: minimize on left; playlist, heart, sleep, more on right)
+        // Top Bar (YMusic style: minimize on left; heart, sleep, Audio-only pill, more on right)
         LinearLayout bar = Ui.row(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "ছোট করুন", v -> minimize()), sq(48));
+        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "ছোট করুন", v -> minimize()), sq(44));
         bar.addView(new View(a), Ui.gap());
-        bar.addView(Ui.icon(a, R.drawable.ic_playlist_add, Ui.TEXT, "ভিডিও প্লেলিস্টে যোগ", v -> Dialogs.addTo(a, current())), sq(44));
+
         heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.TEXT, "ভিডিও পছন্দ", v -> a.toggleFav(current()));
-        bar.addView(heart, sq(44));
-        bar.addView(Ui.icon(a, R.drawable.ic_sleep, Ui.TEXT, "ভিডিওর sleep timer", v -> Dialogs.sleep(a)), sq(44));
-        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "ভিডিওর মেনু", v -> a.trackMenu(current(), null)), sq(44));
+        bar.addView(heart, sq(42));
+        bar.addView(Ui.icon(a, R.drawable.ic_sleep, Ui.TEXT, "ভিডিওর sleep timer", v -> Dialogs.sleep(a)), sq(42));
+
+        audioBtn = Ui.text(a, "Audio-only", 12, Ui.TEXT, true);
+        audioBtn.setGravity(Gravity.CENTER);
+        audioBtn.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
+        audioBtn.setBackground(Ui.ripple(Ui.stroke(Ui.SUB, 16), 16));
+        audioBtn.setOnClickListener(v -> setAudioOnly(!audioOnly));
+        bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 6, 0, 6, 0));
+
+        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "ভিডিওর মেনু", v -> a.trackMenu(current(), null)), sq(42));
         view.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
 
-        view.addView(new View(a), Ui.lp(-1, videoHeight()));
+        // Hero slot: video stage sits on top in Video mode; audioHero shows in Audio-only mode
+        int vh = videoHeight();
+        FrameLayout heroSlot = new FrameLayout(a);
+        audioHero = new FrameLayout(a);
+        artBg = new ImageView(a);
+        artBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        audioHero.addView(artBg, Ui.fill());
+        View shade = new View(a);
+        shade.setBackgroundColor(Ui.alpha(Ui.BG, 0x88));
+        audioHero.addView(shade, Ui.fill());
+
+        LinearLayout heroRow = Ui.row(a);
+        heroRow.setGravity(Gravity.CENTER_VERTICAL);
+        heroRow.setPadding(Ui.dp(18), Ui.dp(14), Ui.dp(18), Ui.dp(14));
+        int artSize = Math.min(Ui.dp(124), vh - Ui.dp(28));
+        art = new ImageView(a);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        Ui.clip(art, 12);
+        art.setElevation(Ui.dp(8));
+        heroRow.addView(art, Ui.lp(artSize, artSize, 0, 0, 16, 0));
+        wave = new WaveView(a);
+        heroRow.addView(wave, new LinearLayout.LayoutParams(0, Ui.dp(84), 1f));
+        audioHero.addView(heroRow, Ui.fill());
+        audioHero.setVisibility(View.GONE);
+        heroSlot.addView(audioHero, Ui.fill());
+        view.addView(heroSlot, Ui.lp(-1, vh));
 
         note = Ui.text(a, "এই ভিডিও এখানে চলছে না। YouTube অ্যাপে খুলতে এখানে চাপুন।", 14, Ui.ON_ACCENT, true);
         note.setBackgroundColor(Ui.ACCENT);
@@ -164,6 +204,36 @@ final class VideoPage {
         stage.setVisibility(View.GONE);
     }
 
+    private void setAudioOnly(boolean on) {
+        audioOnly = on;
+        audioBtn.setTextColor(on ? 0xFF1A1A1A : Ui.TEXT);
+        audioBtn.setBackground(Ui.ripple(on ? Ui.round(0xFFF2F2F2, 16) : Ui.stroke(Ui.SUB, 16), 16));
+        applyStageVisibility();
+    }
+
+    private void applyStageVisibility() {
+        if (!active) {
+            stage.setVisibility(View.GONE);
+            audioHero.setVisibility(View.GONE);
+            wave.setPlaying(false);
+            return;
+        }
+        if (big && audioOnly) {
+            // Audio-only: keep WebView running at 1% alpha so audio never stops, show audioHero
+            stage.setAlpha(0f);
+            stage.setClickable(false);
+            stage.setVisibility(View.INVISIBLE);
+            audioHero.setVisibility(View.VISIBLE);
+            wave.setPlaying(playing);
+        } else {
+            stage.setAlpha(1f);
+            stage.setClickable(true);
+            stage.setVisibility(View.VISIBLE);
+            audioHero.setVisibility(View.GONE);
+            wave.setPlaying(false);
+        }
+    }
+
     private static LinearLayout.LayoutParams sq(int d) { return Ui.lp(Ui.dp(d), Ui.dp(d)); }
     private static LinearLayout.LayoutParams cell() { return new LinearLayout.LayoutParams(0, Ui.dp(54), 1f); }
 
@@ -234,6 +304,15 @@ final class VideoPage {
         Track t = current();
         title.setText(t.title);
         sub.setText(t.artist);
+        if (!shownArt.equals(t.key())) {
+            shownArt = t.key();
+            Art.load(a, t, 512, b -> {
+                if (!shownArt.equals(t.key())) return;
+                art.setImageBitmap(b);
+                Bitmap soft = Art.blur(b);
+                artBg.setImageBitmap(soft);
+            });
+        }
         note.setVisibility(View.GONE);
         pos = 0;
         dur = t.duration / 1000f;
@@ -252,7 +331,7 @@ final class VideoPage {
         stage.setLayoutParams(Ui.frame(-1, videoHeight(), Gravity.TOP));
         ((FrameLayout.LayoutParams) stage.getLayoutParams()).topMargin = Ui.dp(BAR);
         stage.setElevation(0);
-        stage.setVisibility(View.VISIBLE);
+        applyStageVisibility();
         view.setVisibility(View.VISIBLE);
         for (View v : new View[]{view, stage}) {
             v.setTranslationY(a.root.getHeight());
@@ -270,6 +349,7 @@ final class VideoPage {
         stage.setTranslationY(0);
         stage.setLayoutParams(p);
         stage.setElevation(Ui.dp(6));
+        applyStageVisibility();
         slideAway();
         a.refreshPage();
         a.refreshPlayer();
@@ -286,7 +366,7 @@ final class VideoPage {
         playing = false;
         if (big) slideAway();
         big = false;
-        stage.setVisibility(View.GONE);
+        applyStageVisibility();
         destroy();
         a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         a.refreshPlayer();
@@ -314,6 +394,7 @@ final class VideoPage {
         boolean f = Store.isFav(a, current().key());
         Ui.tint(heart, f ? R.drawable.ic_heart : R.drawable.ic_heart_off, f ? Ui.ACCENT : Ui.TEXT);
         Ui.tint(play, playing ? R.drawable.ic_pause : R.drawable.ic_play, 0xFF1A1A1A);
+        wave.setPlaying(big && audioOnly && playing);
         Ui.tint(repeat, loop == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
                 loop == PlayerService.REPEAT_OFF ? Ui.SUB : Ui.ACCENT);
         Ui.tint(shuffle, R.drawable.ic_shuffle, unshuffled != null ? Ui.ACCENT : Ui.SUB);
@@ -350,7 +431,7 @@ final class VideoPage {
         if (!id.matches("[A-Za-z0-9_-]{5,20}")) return;
         asked = id;
         if (web != null) {
-            js("pl.loadVideoById('" + id + "')");   // তৈরি না হলে ready() নিজেই সঠিকটা চালায়
+            js("pl.loadVideoById('" + id + "')");
             return;
         }
         try {
@@ -375,7 +456,6 @@ final class VideoPage {
         });
         web.setWebChromeClient(chrome);
         stage.addView(web, Ui.fill());
-        // YouTube-এর শর্ত: embed করা অ্যাপ নিজের পরিচয় (origin) জানায়
         String origin = "https://" + a.getPackageName();
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<meta name='referrer' content='strict-origin-when-cross-origin'>"
@@ -461,7 +541,6 @@ final class VideoPage {
 
     void pause() { js("pl.pauseVideo()"); }
 
-    /** অ্যাপ আড়ালে গেলে ভিডিও থামে (YouTube-এর নিয়ম)। */
     void hide() {
         hidden = true;
         pause();
@@ -479,6 +558,52 @@ final class VideoPage {
             stage.removeView(web);
             web.destroy();
             web = null;
+        }
+    }
+
+    /** হালকা অ্যানিমেটেড ওয়েভফর্ম ভিজ্যুয়ালাইজার (YMusic Audio-only স্টাইল)। */
+    private static final class WaveView extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+        private final float[] seeds = {0.25f, 0.55f, 0.35f, 0.80f, 0.45f, 0.95f, 0.60f, 0.30f, 0.85f, 0.50f,
+                0.70f, 0.40f, 0.90f, 0.32f, 0.68f, 0.48f, 0.78f, 0.28f, 0.58f, 0.36f, 0.44f, 0.22f};
+        private boolean playing = false;
+        private float phase = 0f;
+
+        WaveView(Context c) {
+            super(c);
+            p.setColor(0xE6FFFFFF);
+        }
+
+        void setPlaying(boolean active) {
+            if (playing == active) return;
+            playing = active;
+            if (playing) postInvalidateOnAnimation();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            int n = seeds.length;
+            float gap = w / (float) n;
+            float bw = Math.max(Ui.dp(2), gap * 0.48f);
+            float cy = h / 2f;
+            float maxH = h * 0.82f;
+
+            for (int i = 0; i < n; i++) {
+                float base = seeds[i];
+                float wave = playing ? (float) (0.35 + 0.65 * Math.abs(Math.sin(phase + i * 0.55f))) : 0.22f;
+                float bh = Math.max(Ui.dp(4), maxH * base * wave);
+                float left = i * gap + (gap - bw) / 2f;
+                r.set(left, cy - bh / 2f, left + bw, cy + bh / 2f);
+                c.drawRoundRect(r, bw / 2f, bw / 2f, p);
+            }
+            if (playing) {
+                phase += 0.14f;
+                postInvalidateOnAnimation();
+            }
         }
     }
 }
