@@ -219,7 +219,7 @@ def smooth_video():
     move(x, y, x, h * .4); shot("91_video_list"); check("ভিডিওর তালিকা ওঠে, ভিডিও থাকে", center(find("এরপর"))[1] < y - h * .1)
     back(); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None and abs(center(find("এরপর"))[1] - y) < 20)
     tap("ভিডিওর quality"); shot("92_quality"); check("quality-র নির্দেশনা", find("Auto") is not None); back()
-    n = find("ভিডিও পছন্দ"); x2, y2 = center(n); move(w * .3, y2, w * .3, h * .95, 250); shot("93_video_mini"); check("টেনে ভিডিও পাতা নামে", find("ভিডিও বন্ধ করুন") is not None)
+    n = find("ভিডিও পছন্দ"); x2, y2 = center(n); move(w * .3, y2 - h * .07, w * .3, h * .95, 250); shot("93_video_mini"); check("টেনে ভিডিও পাতা নামে", find("ভিডিও বন্ধ করুন") is not None)
     tap("ভিডিও বন্ধ করুন", 2)
 
 def main():

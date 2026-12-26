@@ -32,9 +32,14 @@ import java.util.Locale;
  */
 final class VideoPage {
 
-    private static final int BAR = 56, MINI_W = 240, MINI_H = 200;   // YouTube-এর ন্যূনতম মাপ ২০০×২০০
+    private static final int BAR = 56, PEEK = 60, MINI_W = 240, MINI_H = 200;   // YouTube-এর ন্যূনতম মাপ ২০০×২০০
 
-    final LinearLayout view;
+    final FrameLayout view;
+    private final FrameLayout heroSlot;
+    private final LinearLayout up;
+    private final TextView peek;
+    private final android.graphics.drawable.GradientDrawable sheet = new android.graphics.drawable.GradientDrawable();
+    private float pageY = 0;
     private final Ui.Tint tint;
     private final LinearLayout mid, panel;
     private float listAt = 0;   // তালিকা নিয়ন্ত্রণের ওপর কতটা উঠেছে
@@ -61,7 +66,10 @@ final class VideoPage {
 
     VideoPage(MainActivity a) {
         this.a = a;
-        view = Ui.col(a);
+        view = new FrameLayout(a);
+        LinearLayout page = Ui.col(a);
+        page.setPadding(0, 0, 0, Ui.dp(PEEK));
+        view.addView(page, Ui.fill());
         tint = new Ui.Tint(this::tinted);
         view.setBackground(tint);
         view.setClickable(true);
@@ -70,14 +78,9 @@ final class VideoPage {
         // Top Bar (YMusic style: minimize on left; heart, sleep, Audio-only pill, more on right)
         LinearLayout bar = Ui.row(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(14), Ui.dp(6));
-        bar.addView(Ui.circle(a, R.drawable.ic_down, L.s("Minimize video", "ছোট করুন"), v -> minimize()), sq(44));
+        bar.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(6));
+        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize video", "ছোট করুন"), v -> minimize()), sq(44));
         bar.addView(new View(a), Ui.gap());
-
-        heart = Ui.circle(a, R.drawable.ic_heart_off, L.s("Favorite video", "ভিডিও পছন্দ"), v -> a.toggleFav(current()));
-        bar.addView(Ui.circle(a, R.drawable.ic_sleep, L.s("Video sleep timer", "ভিডিওর sleep timer"), v -> Dialogs.sleep(a)), sq(42));
-
-        bar.addView(Ui.circle(a, R.drawable.ic_tune, L.s("Video quality", "ভিডিওর quality"), v -> quality()), Ui.lp(Ui.dp(42), Ui.dp(42), 6, 0, 0, 0));
 
         audioBtn = Ui.text(a, "Audio-only", 12, Ui.TEXT, true);
         audioBtn.setGravity(Gravity.CENTER);
@@ -87,15 +90,14 @@ final class VideoPage {
         bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 6, 0, 6, 0));
         audioOnly = Store.flag(a, "audio_only", false);
 
-        bar.addView(Ui.circle(a, R.drawable.ic_more, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(42));
-        view.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
+        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(42));
+        page.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
         bar.setOnTouchListener(new Hold());
         mid = Ui.col(a);
-        FrameLayout below = new FrameLayout(a);
 
         // Hero slot: video stage sits on top in Video mode; audioHero shows in Audio-only mode
         int vh = videoHeight();
-        FrameLayout heroSlot = new FrameLayout(a);
+        heroSlot = new FrameLayout(a);
         audioHero = new FrameLayout(a);
         artBg = new ImageView(a);
         artBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -118,40 +120,52 @@ final class VideoPage {
         audioHero.addView(heroRow, Ui.fill());
         audioHero.setVisibility(View.GONE);
         heroSlot.addView(audioHero, Ui.fill());
-        view.addView(heroSlot, Ui.lp(-1, vh));
+        page.addView(heroSlot, new LinearLayout.LayoutParams(-1, 0, 1f));
+        heroSlot.setOnTouchListener(new Hold());
+        heroSlot.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
 
         note = Ui.text(a, L.s("This video can't play here. Tap to open it in the YouTube app.", "এই ভিডিও এখানে চলছে না। YouTube অ্যাপে খুলতে এখানে চাপুন।"), 14, Ui.ON_ACCENT, true);
         note.setBackgroundColor(Ui.ACCENT);
         note.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
         note.setOnClickListener(v -> a.openUrl(current().uri));
         note.setVisibility(View.GONE);
-        view.addView(note);
+        page.addView(note);
 
-        // Centered Title & Channel (YMusic clean look)
         LinearLayout nr = Ui.row(a);
-        nr.setPadding(Ui.dp(22), Ui.dp(14), Ui.dp(18), Ui.dp(4));
+        nr.setPadding(Ui.dp(24), Ui.dp(6), Ui.dp(20), Ui.dp(14));
         LinearLayout names = Ui.col(a);
-        title = Ui.oneLine(Ui.text(a, "", 19, Ui.TEXT, true));
-        title.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
-        title.setMarqueeRepeatLimit(-1);
-        title.setSelected(true);
-        sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
+        title = Ui.big(a);
+        sub = Ui.oneLine(Ui.text(a, "", 16, Ui.SUB, false));
         names.addView(title, Ui.lp(-1, -2));
-        names.addView(sub, Ui.lp(-1, -2, 0, 4, 0, 0));
+        names.addView(sub, Ui.lp(-1, -2, 0, 2, 0, 0));
         nr.addView(names, Ui.grow());
-        nr.addView(heart, Ui.lp(Ui.dp(44), Ui.dp(44), 12, 0, 0, 0));
         nr.setOnTouchListener(new Hold());
         mid.addView(nr);
 
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout acts = Ui.row(a);
+        acts.setPadding(Ui.dp(24), 0, Ui.dp(14), 0);
+        LinearLayout like = Ui.chip(a, R.drawable.ic_heart_off, null, L.s("Favorite video", "ভিডিও পছন্দ"), v -> a.toggleFav(current()));
+        heart = (ImageView) like.getChildAt(0);
+        acts.addView(like);
+        acts.addView(Ui.chip(a, R.drawable.ic_playlist_add, L.s("Save", "রাখুন"), L.s("Save video to playlist", "ভিডিও প্লেলিস্টে রাখুন"), v -> Dialogs.addTo(a, current())));
+        acts.addView(Ui.chip(a, R.drawable.ic_tune, "Quality", L.s("Video quality", "ভিডিওর quality"), v -> quality()));
+        acts.addView(Ui.chip(a, R.drawable.ic_share, L.s("Share", "শেয়ার"), L.s("Share video", "ভিডিও শেয়ার"), v -> Dialogs.share(a, current())));
+        acts.addView(Ui.chip(a, R.drawable.ic_sleep, null, L.s("Video sleep timer", "ভিডিওর sleep timer"), v -> Dialogs.sleep(a)));
+        acts.addView(Ui.chip(a, R.drawable.ic_back10, null, L.s("Video back 10 seconds", "ভিডিও ১০ সেকেন্ড পেছনে"), v -> seekTo(pos - 10)));
+        acts.addView(Ui.chip(a, R.drawable.ic_fwd10, null, L.s("Video forward 10 seconds", "ভিডিও ১০ সেকেন্ড সামনে"), v -> seekTo(pos + 10)));
+        hs.addView(acts);
+        mid.addView(hs, Ui.lp(-1, -2));
+
         // Seekbar & Time labels
         seek = new SeekBar(a);
-        Ui.style(seek);
-        seek.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(4));
-        mid.addView(seek, Ui.lp(-1, -2));
+        Ui.slim(seek);
+        mid.addView(seek, Ui.lp(-1, -2, 0, 12, 0, 0));
         LinearLayout times = Ui.row(a);
-        times.setPadding(Ui.dp(20), 0, Ui.dp(20), 0);
-        now = Ui.text(a, "0:00", 12, Ui.SUB, false);
-        total = Ui.text(a, "0:00", 12, Ui.SUB, false);
+        times.setPadding(Ui.dp(24), 0, Ui.dp(24), 0);
+        now = Ui.text(a, "0:00", 13, Ui.SUB, false);
+        total = Ui.text(a, "0:00", 13, Ui.SUB, false);
         times.addView(now, Ui.grow());
         times.addView(total);
         mid.addView(times);
@@ -164,40 +178,49 @@ final class VideoPage {
         // Playback Controls (YMusic large white play/pause circle)
         LinearLayout ctl = Ui.row(a);
         ctl.setGravity(Gravity.CENTER);
-        ctl.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(2));
+        ctl.setPadding(Ui.dp(10), Ui.dp(4), Ui.dp(10), Ui.dp(12));
         repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, L.s("Repeat video", "ভিডিও বারবার"), v -> { loop = (loop + 1) % 3; refresh(); });
         shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, L.s("Shuffle videos", "ভিডিও এলোমেলো"), v -> toggleShuffle());
         ctl.addView(shuffle, cell());
-        ctl.addView(Ui.icon(a, R.drawable.ic_prev, Ui.TEXT, L.s("Previous video", "আগের ভিডিও"), v -> { if (pos > 3) seekTo(0); else go(index - 1); }), cell());
-        ctl.addView(Ui.icon(a, R.drawable.ic_back10, Ui.TEXT, L.s("Video back 10 seconds", "ভিডিও ১০ সেকেন্ড পেছনে"), v -> seekTo(pos - 10)), cell());
-        play = Ui.playButton(a, L.s("Play or pause video", "ভিডিও চালান বা থামান"), v -> toggle());
-        ctl.addView(play, sq(92));
-        ctl.addView(Ui.icon(a, R.drawable.ic_fwd10, Ui.TEXT, L.s("Video forward 10 seconds", "ভিডিও ১০ সেকেন্ড সামনে"), v -> seekTo(pos + 10)), cell());
-        ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, L.s("Next video", "পরের ভিডিও"), v -> next()), cell());
+        ctl.addView(skip(R.drawable.ic_prev, L.s("Previous video", "আগের ভিডিও"), v -> { if (pos > 3) seekTo(0); else go(index - 1); }), cell());
+        play = Ui.playDisc(a, L.s("Play or pause video", "ভিডিও চালান বা থামান"), v -> toggle());
+        ctl.addView(play, sq(76));
+        ctl.addView(skip(R.drawable.ic_next, L.s("Next video", "পরের ভিডিও"), v -> next()), cell());
         ctl.addView(repeat, cell());
         mid.addView(ctl);
-        below.addView(mid, Ui.frame(-1, -2, Gravity.TOP));
-        view.addView(below, new LinearLayout.LayoutParams(-1, 0, 1f));
+        page.addView(mid, Ui.lp(-1, -2));
 
         panel = Ui.col(a);
-        below.addView(panel, Ui.fill());
-        mid.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
+        panel.setClickable(true);
+        FrameLayout.LayoutParams pp = Ui.frame(-1, -1, Gravity.TOP);
+        pp.topMargin = Ui.dp(BAR) + vh;   // তালিকা ভিডিওর নিচেই থামে, ভিডিও ঢাকে না
+        view.addView(panel, pp);
+        view.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
+        LinearLayout head = Ui.col(a);
+        head.setOnTouchListener(new Hold());
+        head.setOnClickListener(v -> listTo(listAt > .5f ? 0 : 1, 0));
+        head.setContentDescription(L.s("Video queue", "ভিডিওর তালিকা"));
+        panel.addView(head);
         View grab = new View(a);
         grab.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 90), 2));
         LinearLayout.LayoutParams gp = Ui.lp(Ui.dp(40), Ui.dp(4), 0, 9, 0, 0);
         gp.gravity = Gravity.CENTER_HORIZONTAL;
-        panel.addView(grab, gp);
+        head.addView(grab, gp);
 
         // Queue Header
-        LinearLayout up = Ui.row(a);
+        FrameLayout hf = new FrameLayout(a);
+        peek = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
+        peek.setGravity(Gravity.CENTER);
+        peek.setPadding(Ui.dp(28), 0, Ui.dp(28), Ui.dp(4));
+        hf.addView(peek, Ui.fill());
+        up = Ui.row(a);
         up.setGravity(Gravity.CENTER_VERTICAL);
-        up.setPadding(Ui.dp(20), Ui.dp(8), Ui.dp(12), Ui.dp(10));
-        up.setOnTouchListener(new Hold());
-        up.setOnClickListener(v -> listTo(listAt > .5f ? 0 : 1, 0));
+        up.setPadding(Ui.dp(20), 0, Ui.dp(12), 0);
         up.addView(Ui.text(a, L.s("Up Next", "এরপর"), 17, Ui.TEXT, true));
         count = Ui.text(a, "", 13, Ui.SUB, false);
         up.addView(count, Ui.lp(-2, -2, 10, 0, 0, 0));
-        panel.addView(up);
+        hf.addView(up, Ui.fill());
+        head.addView(hf, Ui.lp(-1, Ui.dp(47)));
 
         list = new Lists.QueueList(a) {
             @Override List<Track> q() { return queue; }
@@ -228,28 +251,40 @@ final class VideoPage {
     // ---------- আঙুলের সাথে নড়া ----------
 
     private void tinted() {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+        android.graphics.drawable.GradientDrawable g = sheet;
+        g.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
+        g.setColors(
                 new int[]{Ui.mix(tint.at(.5f), Ui.light ? 0xFFFFFFFF : Ui.SURFACE, .35f), Ui.mix(tint.at(.75f), Ui.BAR, .4f)});
-        float r = Ui.dp(24);
+        float r = Ui.dp(18);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        panel.setBackground(g);
+        if (panel.getBackground() != g) panel.setBackground(g);
         if (big) a.bars(1 - view.getTranslationY() / Math.max(1, a.root.getHeight()), tint.top);
     }
 
+    private float travel() { return Math.max(1, view.getHeight() - Ui.dp(BAR + PEEK) - videoHeight()); }
+
+    /** ভিডিও মাঝখান থেকে ওপরে সরে, তালিকা তার নিচ পর্যন্ত ওঠে। */
     private void place() {
-        float h = mid.getHeight();
-        panel.setTranslationY(h * (1 - listAt));
-        int layer = listAt > 0 && listAt < 1 ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
+        float p = listAt;
+        panel.setTranslationY(travel() * (1 - p));
+        sheet.setAlpha((int) (255 * Math.min(1, p * 4)));
+        peek.setAlpha(Math.max(0, 1 - p * 5));
+        up.setAlpha(Math.min(1, Math.max(0, p * 4 - .4f)));
+        up.setVisibility(p < .1f ? View.INVISIBLE : View.VISIBLE);
+        float out = Math.max(0, 1 - p * 2.2f);
+        int layer = out > 0 && out < 1 ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
         if (mid.getLayerType() != layer) mid.setLayerType(layer, null);
-        mid.setAlpha(Math.max(0, 1 - listAt * 1.5f));
-        mid.setTranslationY(-h * .25f * listAt);
-        mid.setVisibility(listAt == 1 ? View.INVISIBLE : View.VISIBLE);
-        int under = listAt == 0 ? (int) h : 0;   // নামানো অবস্থায় তালিকার শেষটাও যেন দেখা যায়
-        if ((listAt == 0 || listAt == 1) && list.getPaddingBottom() != under) {
-            list.setClipToPadding(false);
-            list.setPadding(0, 0, 0, under);
-        }
+        mid.setAlpha(out);
+        mid.setTranslationY(-travel() * .3f * p);
+        mid.setVisibility(out == 0 ? View.INVISIBLE : View.VISIBLE);
+        if (big && !inPip) stage.setTranslationY(pageY + Math.max(0, heroSlot.getHeight() - videoHeight()) / 2f * (1 - p));
+    }
+
+    private ImageView skip(int res, String label, View.OnClickListener l) {
+        ImageView v = Ui.icon(a, res, Ui.TEXT, label, l);
+        v.setPadding(Ui.dp(7), Ui.dp(7), Ui.dp(7), Ui.dp(7));
+        Ui.press(v);
+        return v;
     }
 
     private static android.animation.ValueAnimator slide(android.animation.ValueAnimator old, float from, float to, float px, float speed,
@@ -264,12 +299,13 @@ final class VideoPage {
     }
 
     private void listTo(float to, float speed) {
-        listAnim = slide(listAnim, listAt, to, Math.abs(to - listAt) * mid.getHeight(), speed, v -> { listAt = v; place(); });
+        listAnim = slide(listAnim, listAt, to, Math.abs(to - listAt) * travel(), speed, v -> { listAt = v; place(); });
     }
 
     private void shift(float y) {
         view.setTranslationY(y);
-        stage.setTranslationY(y);
+        pageY = y;
+        place();
         a.bars(1 - y / Math.max(1, a.root.getHeight()), tint.top);
     }
 
@@ -282,7 +318,6 @@ final class VideoPage {
             if (listAnim != null) listAnim.cancel();
             if (moveAnim != null) moveAnim.cancel();
             view.animate().cancel();
-            stage.animate().cancel();
             from = listAt;
             down = false;
         }
@@ -294,7 +329,7 @@ final class VideoPage {
                 shift(d);
             } else {
                 if (view.getTranslationY() > 0) shift(0);
-                listAt = Math.max(0, Math.min(1, from - d / Math.max(1, mid.getHeight())));
+                listAt = Math.max(0, Math.min(1, from - d / travel()));
                 place();
             }
         }
@@ -540,12 +575,14 @@ final class VideoPage {
         if (!active || index < 0) return;
         boolean f = Store.isFav(a, current().key());
         Ui.tint(heart, f ? R.drawable.ic_heart : R.drawable.ic_heart_off, f ? Ui.HEART : Ui.TEXT);
-        Ui.tint(play, playing ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
+        Ui.tint(play, playing ? R.drawable.ic_pause : R.drawable.ic_play, Ui.BG);
         wave.setPlaying(big && audioOnly && playing);
         Ui.tint(repeat, loop == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
                 loop == PlayerService.REPEAT_OFF ? Ui.SUB : Ui.ACCENT);
         Ui.tint(shuffle, R.drawable.ic_shuffle, unshuffled != null ? Ui.ACCENT : Ui.SUB);
         count.setText(Ui.bn("(" + (index + 1) + " / " + queue.size() + ")"));
+        Track nx = index + 1 < queue.size() ? queue.get(index + 1) : null;
+        peek.setText(nx == null ? L.s("Up Next", "এরপর") : L.s("Up next: ", "এরপর: ") + nx.title);
         list.changed();
         a.refreshPlayer();
     }
@@ -698,6 +735,8 @@ final class VideoPage {
     
     void setPip(boolean inPip) {
         this.inPip = inPip;
+        if (inPip) stage.setTranslationY(0);
+        else view.post(this::place);
         if (!active) return;
         if (inPip) {
             view.setVisibility(View.GONE);

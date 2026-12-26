@@ -189,6 +189,64 @@ final class Ui {
         return v;
     }
 
+    /** বড় ভরাট গোল বোতাম: গাঢ় থিমে সাদা, হালকায় কালো। */
+    static ImageView playDisc(Context c, String label, View.OnClickListener l) {
+        ImageView v = icon(c, R.drawable.ic_play, BG, label, l);
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(BG, 50)), round(light ? TEXT : 0xFFFFFFFF, 40), null));
+        v.setPadding(dp(20), dp(20), dp(20), dp(20));
+        press(v);
+        return v;
+    }
+
+    /** ছবি ও লেখাসহ ছোট বোতাম; লেখা null হলে শুধু ছবি। ছবি প্রথম সন্তান, লেখা দ্বিতীয়। */
+    static LinearLayout chip(Context c, int res, String s, String label, View.OnClickListener l) {
+        LinearLayout r = row(c);
+        r.setGravity(Gravity.CENTER);
+        r.setPadding(dp(15), 0, dp(15), 0);
+        r.setBackground(ripple(round(alpha(TEXT, light ? 20 : 30), 20), 20));
+        if (res != 0) {
+            ImageView i = icon(c, res, TEXT, null, null);
+            i.setPadding(0, 0, 0, 0);
+            r.addView(i, lp(dp(21), dp(21)));
+        }
+        if (s != null) r.addView(text(c, s, 14, TEXT, true), lp(-2, -2, res == 0 ? 0 : 8, 0, 0, 0));
+        r.setContentDescription(label);
+        r.setOnClickListener(l);
+        press(r);
+        LinearLayout.LayoutParams p = lp(-2, dp(40));
+        p.setMarginEnd(dp(9));
+        r.setLayoutParams(p);
+        return r;
+    }
+
+    /** সরু গোল কিনারার দাগ, ছোট মাথা। */
+    static void slim(SeekBar s) {
+        GradientDrawable dot = round(TEXT, 6);
+        dot.setSize(dp(12), dp(12));
+        LayerDrawable d = new LayerDrawable(new Drawable[]{round(alpha(TEXT, 52), 2),
+                new android.graphics.drawable.ClipDrawable(round(TEXT, 2), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)});
+        d.setId(0, android.R.id.background);
+        d.setId(1, android.R.id.progress);
+        for (int i = 0; i < 2; i++) {
+            d.setLayerHeight(i, dp(4));
+            d.setLayerGravity(i, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL);
+        }
+        s.setProgressDrawable(d);
+        s.setThumb(dot);
+        s.setSplitTrack(false);
+        s.setPadding(dp(24), dp(10), dp(24), dp(6));
+    }
+
+    static TextView big(Context c) {
+        TextView t = oneLine(text(c, "", 25, TEXT, true));
+        t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        t.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+        t.setMarqueeRepeatLimit(-1);
+        t.setSelected(true);
+        t.setHorizontalFadingEdgeEnabled(true);
+        return t;
+    }
+
     /** আভাসহ বড় গোল বোতাম; ৯২dp জায়গায় বসে। */
     static ImageView playButton(Context c, String label, View.OnClickListener l) {
         ImageView v = icon(c, R.drawable.ic_play, TEXT, label, l);

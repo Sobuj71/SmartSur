@@ -138,11 +138,10 @@ final class Lists {
                 Track t = q().get(i);
                 boolean cur = i == cur();
                 r.title.setText(t.title);
-                r.sub.setText(t.artist);
-                r.time.setText(t.radio() ? L.s("Live", "লাইভ") : t.duration > 0 ? Ui.time(t.duration) : "");
+                r.sub.setText(t.artist + (t.radio() ? " • " + L.s("Live", "লাইভ") : t.duration > 0 ? " • " + Ui.time(t.duration) : ""));
                 Art.into(r.art, t, 160);
                 r.bars.setVisibility(cur ? View.VISIBLE : View.GONE);
-                Ui.card(r.root, cur || i == drag);
+                r.root.setBackground(Ui.ripple(cur || i == drag ? Ui.round(Ui.alpha(Ui.TEXT, i == drag ? 46 : 24), 0) : null, 0));
                 r.root.setOnClickListener(x -> pick(i));
                 r.remove.setVisibility(cur ? View.INVISIBLE : View.VISIBLE);
                 r.remove.setOnClickListener(x -> remove(i));
@@ -201,14 +200,14 @@ final class Lists {
     private static final class QRow {
         final LinearLayout root;
         final ImageView art, bars, handle, remove;
-        final TextView title, sub, time;
+        final TextView title, sub;
 
         QRow(MainActivity a) {
             root = Ui.row(a);
             root.setTag(this);
-            root.setPadding(Ui.dp(20), Ui.dp(11), Ui.dp(16), Ui.dp(11));
+            root.setPadding(Ui.dp(18), Ui.dp(8), Ui.dp(10), Ui.dp(8));
             FrameLayout f = new FrameLayout(a);
-            Ui.clip(f, 10);
+            Ui.clip(f, 5);
             art = new ImageView(a);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             f.addView(art, Ui.fill());
@@ -216,17 +215,15 @@ final class Lists {
             bars.setBackgroundColor(0x8C000000);
             bars.setPadding(Ui.dp(11), Ui.dp(11), Ui.dp(11), Ui.dp(11));
             f.addView(bars, Ui.fill());
-            root.addView(f, Ui.lp(Ui.dp(44), Ui.dp(44)));
+            root.addView(f, Ui.lp(Ui.dp(50), Ui.dp(50)));
             LinearLayout c = Ui.col(a);
             title = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
             sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
             c.addView(title);
             c.addView(sub, Ui.lp(-1, -2, 0, 2, 0, 0));
             LinearLayout.LayoutParams p = Ui.grow();
-            p.setMarginStart(Ui.dp(12));
+            p.setMarginStart(Ui.dp(15));
             root.addView(c, p);
-            time = Ui.text(a, "", 13, Ui.SUB, false);
-            root.addView(time, Ui.lp(-2, -2, 8, 0, 0, 0));
             remove = Ui.icon(a, R.drawable.ic_close, Ui.SUB, L.s("Remove from queue", "queue থেকে সরান"), x -> { });
             remove.setPadding(Ui.dp(11), Ui.dp(12), Ui.dp(11), Ui.dp(12));
             root.addView(remove, Ui.lp(Ui.dp(40), Ui.dp(42)));
