@@ -51,7 +51,7 @@ final class VideoPage {
     private WebChromeClient.CustomViewCallback fullDone;
     private int index = -1, loop = PlayerService.REPEAT_OFF;
     private boolean active = false, big = false, ready = false, playing = false, dragging = false;
-    private boolean hidden = false, audioOnly = false, inPip = false;
+    private boolean hidden = false, audioOnly = false, inPip = false, userPaused = false;
     private float pos = 0, dur = 0;
     private String asked = "", shownArt = "";
 
@@ -422,7 +422,7 @@ final class VideoPage {
         if (web != null && ready) web.evaluateJavascript(code, null);
     }
 
-    void toggle() { js(playing ? "pl.pauseVideo()" : "pl.playVideo()"); }
+    void toggle() { userPaused = playing; js(playing ? "pl.pauseVideo()" : "pl.playVideo()"); }
 
     private void seekTo(float s) {
         pos = Math.max(0, dur > 0 ? Math.min(s, dur) : s);
@@ -465,7 +465,7 @@ final class VideoPage {
                 + "<meta name='referrer' content='strict-origin-when-cross-origin'>"
                 + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
                 + "</head><body><div id='p'></div><script>"
-                + "function onYouTubeIframeAPIReady(){window.pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'" + id
+                + "Object.defineProperty(document,'hidden',{get:function(){return false;}});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';}});document.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation();},true);function onYouTubeIframeAPIReady(){window.pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'" + id
                 + "',playerVars:{autoplay:1,playsinline:1,rel:0,fs:1,origin:'" + origin + "'},events:{"
                 + "onReady:function(){App.ready();setInterval(function(){"
                 + "App.time(pl.getCurrentTime()||0,pl.getDuration()||0)},1000)},"
@@ -506,6 +506,7 @@ final class VideoPage {
                     else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                     refresh();
                 }
+                if (s == 2 && (inPip || audioOnly) && !userPaused) { js("pl.playVideo()"); }
                 if (s == 0) ended();
             });
         }
