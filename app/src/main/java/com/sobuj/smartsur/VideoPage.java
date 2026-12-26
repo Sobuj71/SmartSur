@@ -585,12 +585,26 @@ final class VideoPage {
             stage.setLayoutParams(Ui.frame(-1, -1, Gravity.CENTER));
             stage.setElevation(Ui.dp(30));
         } else if (big) {
+            view.setVisibility(View.VISIBLE);
             FrameLayout.LayoutParams p = Ui.frame(-1, videoHeight(), Gravity.TOP);
             p.topMargin = Ui.dp(BAR);
             stage.setLayoutParams(p);
             stage.setElevation(0);
-            view.setVisibility(View.VISIBLE);
+            stage.requestLayout();
             applyStageVisibility();
+            stage.postDelayed(() -> {
+                if (!this.inPip && active && big) {
+                    FrameLayout.LayoutParams np = Ui.frame(-1, videoHeight(), Gravity.TOP);
+                    np.topMargin = Ui.dp(BAR);
+                    stage.setLayoutParams(np);
+                    stage.requestLayout();
+                    if (web != null) {
+                        web.requestLayout();
+                        web.invalidate();
+                    }
+                    view.requestLayout();
+                }
+            }, 250);
         } else {
             FrameLayout.LayoutParams p = Ui.frame(Ui.dp(MINI_W), Ui.dp(MINI_H), Gravity.BOTTOM | Gravity.END);
             p.setMargins(0, 0, Ui.dp(10), Ui.dp(76));
