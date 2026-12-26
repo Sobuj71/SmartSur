@@ -89,7 +89,7 @@ final class Account {
         if (code == CommonStatusCodes.DEVELOPER_ERROR || code == CommonStatusCodes.INTERNAL_ERROR) {
             return "Google এই অ্যাপটা চিনতে পারছে না (code " + code + ")। Google Cloud-এর Clients পাতায় Android client-এর "
                     + "package ও SHA-1 মিলিয়ে দেখুন। সবে বানালে ১০-১৫ মিনিট পর আবার চেষ্টা করুন।\n\nPackage: "
-                    + BuildConfig.APPLICATION_ID + "\nSHA-1: " + sha;
+                    + BuildConfig.APPLICATION_ID + "\nSHA-1: " + (sha.isEmpty() ? "unknown" : sha);
         }
         return "Sign in হয়নি (code " + code + ")";
     }

@@ -313,6 +313,7 @@ final class YouTube {
             PackageInfo i = c.getPackageManager()
                     .getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNATURES);
             StringBuilder s = new StringBuilder();
+            if (i.signatures == null || i.signatures.length == 0) return "";
             for (byte b : MessageDigest.getInstance("SHA-1").digest(i.signatures[0].toByteArray())) {
                 s.append(String.format("%02X", b));
             }

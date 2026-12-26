@@ -134,6 +134,16 @@ public class PlayerService extends Service {
     @Override public IBinder onBind(Intent intent) { return binder; }
 
     @Override
+    public void onDestroy() {
+        release();
+        clearSleep();
+        try { unregisterReceiver(noisy); } catch (Exception ignored) { }
+        if (session != null) session.release();
+        if (fx != null) fx.release();
+        super.onDestroy();
+    }
+
+    @Override
     public void onTaskRemoved(Intent root) {
         if (!isPlaying()) close();
     }
@@ -329,12 +339,14 @@ public class PlayerService extends Service {
     }
 
     public void next() {
+        failures = 0;
         if (index + 1 < queue.size()) play(index + 1);
         else if ((repeat == REPEAT_ALL || live()) && !queue.isEmpty()) play(0);
         else { seekTo(0); pause(); }
     }
 
     public void prev() {
+        failures = 0;
         // তিন সেকেন্ডের বেশি চললে শুরু থেকে, নাহলে আগের গান
         if (live()) play(index > 0 ? index - 1 : queue.size() - 1);
         else if (getPosition() > 3000 || index <= 0) seekTo(0);
@@ -467,6 +479,7 @@ public class PlayerService extends Service {
     }
 
     private void saveState() {
+        if (queue.isEmpty() || index < 0) return;
         List<String> keys = new ArrayList<>();
         int from = Math.max(0, index - 100);
         for (int i = from; i < Math.min(queue.size(), from + 400); i++) {

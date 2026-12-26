@@ -161,8 +161,8 @@ final class VideoPage {
 
     boolean active() { return active; }
     boolean playing() { return playing; }
-    boolean isCurrent(Track t) { return active && t.key().equals(current().key()); }
-    Track current() { return queue.get(index); }
+    boolean isCurrent(Track t) { Track c = current(); return active && c != null && t.key().equals(c.key()); }
+    Track current() { return (index >= 0 && index < queue.size()) ? queue.get(index) : null; }
     float progress() { return dur > 0 ? pos / dur : 0; }
 
     // ---------- queue ----------
@@ -175,6 +175,7 @@ final class VideoPage {
         if (a.service != null && a.service.isPlaying()) a.service.pause();
         index = i;
         active = true;
+        hidden = false;
         expand();
         go(i);
         list.setSelection(Math.max(0, i - 1));
@@ -283,7 +284,7 @@ final class VideoPage {
         if (full != null) {
             WebChromeClient.CustomViewCallback cb = fullDone;
             chrome.onHideCustomView();
-            cb.onCustomViewHidden();
+            if (cb != null) cb.onCustomViewHidden();
             return true;
         }
         if (big) {
