@@ -367,7 +367,7 @@ final class Ui {
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
             t.setPadding(dp(few ? 8 : 16), dp(10), dp(few ? 8 : 16), dp(6));
-            cell.addView(t, lp(-1, -2));
+            cell.addView(t, lp(few ? -1 : -2, -2));
             LinearLayout.LayoutParams under = lp(dp(26), dp(3), 0, 0, 0, 2);
             under.gravity = Gravity.CENTER_HORIZONTAL;
             cell.addView(new View(c), under);
