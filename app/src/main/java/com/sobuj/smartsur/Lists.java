@@ -277,6 +277,11 @@ final class Lists {
 
     /** খোঁজা প্লেলিস্টগুলো box-এ বসায়; প্রথমে first-টি, বাকিটা বোতামে। */
     static void playlists(MainActivity a, LinearLayout box, String q, int first) {
+        playlists(a, box, () -> YouTube.playlists(a, q), first, "এই নামে প্লেলিস্ট পাওয়া যায়নি");
+    }
+
+    static void playlists(MainActivity a, LinearLayout box, java.util.concurrent.Callable<List<YouTube.Playlist>> src,
+                          int first, String none) {
         box.removeAllViews();
         ProgressBar p = new ProgressBar(a);
         p.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
@@ -286,9 +291,9 @@ final class Lists {
         Handler ui = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             List<YouTube.Playlist> l = new ArrayList<>();
-            String err = "এই নামে প্লেলিস্ট পাওয়া যায়নি";
+            String err = none;
             try {
-                l = YouTube.playlists(a, q);
+                l = src.call();
             } catch (YouTube.ApiError e) {
                 err = e.getMessage();
             } catch (Exception e) {
@@ -301,7 +306,7 @@ final class Lists {
                 if (got.isEmpty()) {
                     TextView t = Ui.text(a, msg, 14, Ui.SUB, false);
                     box.addView(t, Ui.lp(-1, -2, 16, 8, 16, 8));
-                    box.addView(Ui.pill(a, "আবার চেষ্টা করুন", false, v -> playlists(a, box, q, first)),
+                    box.addView(Ui.pill(a, "আবার চেষ্টা করুন", false, v -> playlists(a, box, src, first, none)),
                             Ui.lp(-2, -2, 16, 0, 16, 12));
                     return;
                 }

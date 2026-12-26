@@ -48,8 +48,14 @@ final class YouTube {
     static final class Playlist {
         final String id, title, channel, thumb;
         final int count;
+        final boolean mine;   // নিজের account দিয়ে খুলতে হয়
 
         Playlist(String id, String title, String channel, String thumb, int count) {
+            this(id, title, channel, thumb, count, false);
+        }
+
+        Playlist(String id, String title, String channel, String thumb, int count, boolean mine) {
+            this.mine = mine;
             this.id = id;
             this.title = title;
             this.channel = channel;
@@ -62,7 +68,7 @@ final class YouTube {
         String json() {
             try {
                 return new JSONObject().put("id", id).put("t", title).put("c", channel)
-                        .put("i", thumb).put("n", count).toString();
+                        .put("i", thumb).put("n", count).put("m", mine).toString();
             } catch (org.json.JSONException e) {
                 return "{}";
             }
@@ -72,7 +78,7 @@ final class YouTube {
             try {
                 JSONObject o = new JSONObject(j);
                 return new Playlist(o.getString("id"), o.optString("t"), o.optString("c"),
-                        o.optString("i"), o.optInt("n"));
+                        o.optString("i"), o.optInt("n"), o.optBoolean("m"));
             } catch (org.json.JSONException e) {
                 return null;
             }
@@ -94,9 +100,57 @@ final class YouTube {
                 + URLEncoder.encode(q, "UTF-8") + page(token), 12 * HOUR), "id");
     }
 
-    static Page playlist(Context c, String id, String token) throws Exception {
-        return videos(c, cached(c, API + "playlistItems?part=contentDetails&maxResults=50&playlistId="
-                + URLEncoder.encode(id, "UTF-8") + page(token), 12 * HOUR), "contentDetails");
+    static Page playlist(Context c, Playlist p, String token) throws Exception {
+        String url = API + "playlistItems?part=contentDetails&maxResults=50&playlistId="
+                + URLEncoder.encode(p.id, "UTF-8") + page(token);
+        return videos(c, p.mine ? own(c, url) : cached(c, url, 12 * HOUR), "contentDetails");
+    }
+
+    // ---------- sign in করা account ----------
+
+    /** নিজের account-এর তথ্য; ফোনে জমা রাখা হয় না। */
+    private static JSONObject own(Context c, String url) throws Exception {
+        try {
+            return get(c, url, Account.token(c));
+        } catch (Unauthorized e) {
+            Account.expire(c);
+            return get(c, url, Account.token(c));
+        }
+    }
+
+    /** নাম ও ছবি। account-এ YouTube channel না থাকলে নাম খালি থাকে। */
+    static void loadProfile(Context c) throws Exception {
+        JSONArray it = own(c, API + "channels?part=snippet&mine=true").optJSONArray("items");
+        if (it != null && it.length() > 0) {
+            JSONObject sn = it.getJSONObject(0).getJSONObject("snippet");
+            Store.setStr(c, "yt_name", plain(sn.optString("title")));
+            Store.setStr(c, "yt_pic", thumb(sn));
+        }
+    }
+
+    static List<Playlist> myPlaylists(Context c) throws Exception {
+        List<Playlist> out = new ArrayList<>();
+        JSONArray it = own(c, API + "playlists?part=snippet,contentDetails&mine=true&maxResults=50").optJSONArray("items");
+        for (int i = 0; it != null && i < it.length(); i++) {
+            JSONObject o = it.getJSONObject(i), sn = o.getJSONObject("snippet");
+            out.add(new Playlist(o.getString("id"), plain(sn.optString("title")), "আমার প্লেলিস্ট", thumb(sn),
+                    o.getJSONObject("contentDetails").optInt("itemCount"), true));
+        }
+        return out;
+    }
+
+    /** subscribe করা channel; প্রতিটির সব ভিডিও "UU…" নামের প্লেলিস্টে থাকে। */
+    static List<Playlist> subscriptions(Context c) throws Exception {
+        List<Playlist> out = new ArrayList<>();
+        JSONArray it = own(c, API + "subscriptions?part=snippet&mine=true&order=relevance&maxResults=50").optJSONArray("items");
+        for (int i = 0; it != null && i < it.length(); i++) {
+            JSONObject sn = it.getJSONObject(i).getJSONObject("snippet");
+            String id = sn.getJSONObject("resourceId").optString("channelId");
+            if (id.startsWith("UC")) {
+                out.add(new Playlist("UU" + id.substring(2), plain(sn.optString("title")), "নতুন ভিডিও", thumb(sn), 0));
+            }
+        }
+        return out;
     }
 
     /** search খরচে বেশি (১০০ unit), তাই ফল এক দিন ফোনে রাখা হয়। */
@@ -181,23 +235,41 @@ final class YouTube {
         return m == null ? "" : m.optString("url");
     }
 
-    private static JSONObject get(Context c, String url) throws Exception {
+    private static final class Unauthorized extends IOException { }
+
+    private static JSONObject get(Context c, String url) throws Exception { return get(c, url, null); }
+
+    /** token থাকলে নিজের account দিয়ে, নাহলে API key দিয়ে। */
+    private static JSONObject get(Context c, String url, String token) throws Exception {
         String key = BuildConfig.YOUTUBE_API_KEY;
-        if (key.isEmpty()) {
+        if (token == null && key.isEmpty()) {
             throw new ApiError("এই build-এ YouTube API key নেই");
         }
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(10000);
         h.setReadTimeout(15000);
-        h.setRequestProperty("X-Goog-Api-Key", key);
-        // key Android অ্যাপে সীমাবদ্ধ থাকলে Google এই দুটো দেখে অ্যাপ চেনে
-        h.setRequestProperty("X-Android-Package", c.getPackageName());
-        h.setRequestProperty("X-Android-Cert", certSha1(c));
+        if (token != null) {
+            h.setRequestProperty("Authorization", "Bearer " + token);
+        } else {
+            h.setRequestProperty("X-Goog-Api-Key", key);
+            // key Android অ্যাপে সীমাবদ্ধ থাকলে Google এই দুটো দেখে অ্যাপ চেনে
+            h.setRequestProperty("X-Android-Package", c.getPackageName());
+            h.setRequestProperty("X-Android-Cert", certSha1(c));
+        }
         try {
             int code = h.getResponseCode();
             String body = read(code == 200 ? h.getInputStream() : h.getErrorStream());
             if (code == 200) {
                 return new JSONObject(body);
+            }
+            if (token != null && code == 401) {
+                throw new Unauthorized();
+            }
+            if (token != null && code == 404) {
+                return new JSONObject();
+            }
+            if (token != null && code == 403 && !body.contains("quotaExceeded")) {
+                throw new ApiError("YouTube এই account-এর তথ্য দেয়নি (" + reason(body, code) + ")");
             }
             if (body.contains("quotaExceeded") || body.contains("rateLimitExceeded")) {
                 throw new ApiError("আজকের YouTube খোঁজার সীমা শেষ। কাল আবার চালু হবে।");

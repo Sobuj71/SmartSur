@@ -48,3 +48,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // পুরোনো kotlin-stdlib-jdk7/8 একই class দুবার না আনার জন্য
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
+    // Google sign in (YouTube account)
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+}
