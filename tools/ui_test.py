@@ -189,11 +189,14 @@ def smooth():
     move(x, y, x, h * .2, 350); check("mini টেনে player খোলে", find("তালিকা খুলুন") is not None); shot("80_player")
     p = subprocess.Popen(["adb", "shell", "input", "swipe", str(w // 2), str(int(h * .95)), str(w // 2), str(int(h * .45)), "2500"]); time.sleep(1.9); shot("81_half"); p.wait(); time.sleep(1)
     shot("82_list"); check("তালিকা ওপরে ওঠে", find("তালিকা বন্ধ করুন") is not None)
+    names = lambda: [n.get("text") for n in nodes() if n.get("text") in ("Evening Loop", "Night Drive", "Slow River", "নদীর ধারে", "বৃষ্টির শব্দ")]
+    one = names(); sh("input", "draganddrop", str(w - 70), str(int(h * .62)), str(w - 70), str(int(h * .41)), "1500"); time.sleep(1.5); two = names()
+    check("queue টেনে সাজানো", one != two and sorted(one) == sorted(two), f"{one} → {two}"); shot("82b_moved")
     back(); check("Back-এ তালিকা নামে", find("তালিকা খুলুন") is not None)
     tap("তালিকা খুলুন"); move(w / 2, h * .11, w / 2, h * .7); check("টেনে তালিকা নামে", find("তালিকা খুলুন") is not None)
     sh("input", "tap", str(w // 2), str(int(h * .3))); time.sleep(1); shot("83_zoom")
     sh("input", "tap", str(w // 2), str(int(h * .3))); time.sleep(1); shot("84_zoom_back")
-    a = title(); move(w * .8, h * .3, w * .15, h * .3, 250, 2.5); b = title(); check("পাশে টানলে পরের গান", a != b, f"{a} → {b}"); shot("85_next")
+    sh("cmd", "media_session", "dispatch", "play"); a = title(); move(w * .8, h * .3, w * .15, h * .3, 250, 2.5); b = title(); check("পাশে টানলে পরের গান", a != b, f"{a} → {b}"); shot("85_next")
     move(w * .2, h * .3, w * .85, h * .3, 250, 2.5); check("উল্টো টানলে আগের গান", title() == a, str(title()))
     move(w / 2, h * .3, w / 2, h * .33, 200); check("অল্প টানলে player থাকে", find("তালিকা খুলুন") is not None)
     move(w / 2, h * .25, w / 2, h * .8, 300); check("নিচে টানলে player নামে", find("তালিকা খুলুন") is None and playing()); shot("86_closed")
@@ -265,7 +268,7 @@ def everything():
     size = re.findall(r"\d+", sh("wm", "size"))
     w, h = int(size[0]), int(size[1])
     before = [x.get("text") for x in nodes()]
-    sh("input", "draganddrop", str(w - 70), str(int(h * .86)), str(w - 70), str(int(h * .70)), "1500"); time.sleep(1.5)
+    sh("input", "draganddrop", str(w - 70), str(int(h * .62)), str(w - 70), str(int(h * .41)), "1500"); time.sleep(1.5)
     after = [x.get("text") for x in nodes()]
     check("queue টেনে সাজানো", before != after); shot("09c_queue_moved"); back(); check("Back-এ শুধু তালিকা নামে", find("তালিকা খুলুন") is not None)
     tap("গানের কথা", 2); shot("09d_lyrics"); tap("গান", 1, True)
