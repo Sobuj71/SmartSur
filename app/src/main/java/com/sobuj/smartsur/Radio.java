@@ -27,7 +27,7 @@ final class Radio {
     /** filter যেমন "countrycode=BD" বা "language=hindi"। শুধু চালু ও নিরাপদ (https) স্টেশন। */
     static YouTube.Page stations(String filter) throws Exception {
         synchronized (cache) {
-            YouTube.Page hit = cache.get(filter);
+            YouTube.Page hit = cache.get(L.bn + filter);
             if (hit != null) return hit;
         }
         JSONArray a = new JSONArray(get("/json/stations/search?" + filter
@@ -44,13 +44,13 @@ final class Radio {
                     url, pic.startsWith("https://") ? pic : "", kb > 0 ? kb + " kbps" : ""));
         }
         synchronized (cache) {
-            cache.put(filter, p);
+            cache.put(L.bn + filter, p);
         }
         return p;
     }
 
     private static String country(String code) {
-        return code.length() == 2 ? new Locale("", code).getDisplayCountry(new Locale("bn")) : "";
+        return code.length() == 2 ? new Locale("", code).getDisplayCountry(new Locale(L.bn ? "bn" : "en")) : "";
     }
 
     /** তালিকা চালানো স্বেচ্ছাসেবকদের অনুরোধ: কোন স্টেশন শোনা হলো সেটার গণনা। */

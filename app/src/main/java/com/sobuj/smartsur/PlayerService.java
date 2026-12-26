@@ -103,15 +103,12 @@ public class PlayerService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        L.init(this);
         audio = getSystemService(AudioManager.class);
         sessionId = audio.generateAudioSessionId();
         fx = new Fx(this, sessionId);
         repeat = (int) Store.num(this, "repeat", REPEAT_OFF);
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(
-                    CHANNEL, "গান চালানো", NotificationManager.IMPORTANCE_LOW);
-            getSystemService(NotificationManager.class).createNotificationChannel(ch);
-        }
+        channel();
         session = new MediaSession(this, "SmartSur");
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { if (extActive && extToggle != null) extToggle.run(); else resume(); }
@@ -122,6 +119,20 @@ public class PlayerService extends Service {
             @Override public void onSeekTo(long pos) { seekTo((int) pos); }
         });
         registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+    }
+
+    private void channel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(
+                    CHANNEL, L.s("Playback", "গান চালানো"), NotificationManager.IMPORTANCE_LOW);
+            getSystemService(NotificationManager.class).createNotificationChannel(ch);
+        }
+    }
+
+    /** ভাষা বদলালে নোটিফিকেশনের লেখাও বদলানো। */
+    void languageChanged() {
+        channel();
+        if (!extActive) publish();
     }
 
     @Override
@@ -269,7 +280,7 @@ public class PlayerService extends Service {
         release();
         startAt = 0;
         if (listener != null) {
-            listener.onError(t.radio() ? "এই স্টেশন এখন বন্ধ, অন্যটা চালান" : "চালানো গেল না: " + t.title);
+            listener.onError(t.radio() ? L.s("This station is off air, try another", "এই স্টেশন এখন বন্ধ, অন্যটা চালান") : L.s("Couldn't play: ", "চালানো গেল না: ") + t.title);
         }
         // পরপর ভাঙা ফাইলে আটকে না থাকতে কয়েকটার পর থামা
         if (!t.radio() && ++failures < 4 && index + 1 < queue.size()) {
@@ -611,11 +622,11 @@ public class PlayerService extends Service {
                 .setOngoing(extActive ? extPlaying : isPlaying())
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .addAction(action(R.drawable.ic_prev, "আগের", ACTION_PREV, 1))
-                .addAction((extActive ? extPlaying : isPlaying()) ? action(R.drawable.ic_pause, "থামান", ACTION_TOGGLE, 2)
-                        : action(R.drawable.ic_play, "চালান", ACTION_TOGGLE, 2))
-                .addAction(action(R.drawable.ic_next, "পরের", ACTION_NEXT, 3))
-                .addAction(action(R.drawable.ic_close, "বন্ধ", ACTION_CLOSE, 4))
+                .addAction(action(R.drawable.ic_prev, L.s("Previous", "আগের"), ACTION_PREV, 1))
+                .addAction((extActive ? extPlaying : isPlaying()) ? action(R.drawable.ic_pause, L.s("Pause", "থামান"), ACTION_TOGGLE, 2)
+                        : action(R.drawable.ic_play, L.s("Play", "চালান"), ACTION_TOGGLE, 2))
+                .addAction(action(R.drawable.ic_next, L.s("Next", "পরের"), ACTION_NEXT, 3))
+                .addAction(action(R.drawable.ic_close, L.s("Close", "বন্ধ"), ACTION_CLOSE, 4))
                 .setStyle(new Notification.MediaStyle()
                         .setMediaSession(session.getSessionToken())
                         .setShowActionsInCompactView(0, 1, 2))

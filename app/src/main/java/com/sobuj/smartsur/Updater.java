@@ -82,20 +82,20 @@ final class Updater {
                     return;
                 }
                 version = j.getString("version");
-                notes = j.optString("notes");
+                notes = L.bn && j.has("notes_bn") ? j.optString("notes_bn") : j.optString("notes");
                 set(DOWNLOADING);
                 File f = new File(app.getCacheDir(), "update.apk");
                 if (!j.getString("sha256").equals(sha(f))) {
                     download(BASE + "download/v" + version + "/SmartSur.bin", f, j.getString("iv"));
-                    if (!j.getString("sha256").equals(sha(f))) throw new IOException("ফাইল ঠিকমতো নামেনি");
+                    if (!j.getString("sha256").equals(sha(f))) throw new IOException(L.s("The file didn't download correctly", "ফাইল ঠিকমতো নামেনি"));
                 }
                 PackageInfo p = app.getPackageManager().getPackageArchiveInfo(f.getPath(), 0);
-                if (p == null || !app.getPackageName().equals(p.packageName)) throw new IOException("ফাইলটা SmartSur নয়");
+                if (p == null || !app.getPackageName().equals(p.packageName)) throw new IOException(L.s("This file isn't SmartSur", "ফাইলটা SmartSur নয়"));
                 apk = f;
                 set(READY);
             } catch (Exception e) {
                 error = e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException
-                        ? "ইন্টারনেট সংযোগ নেই" : "আপডেট আনা যায়নি";
+                        ? L.s("No internet connection", "ইন্টারনেট সংযোগ নেই") : L.s("Couldn't get the update", "আপডেট আনা যায়নি");
                 set(FAILED);
             }
         }).start();
@@ -228,7 +228,7 @@ final class Updater {
                 if (id >= 0) {
                     try { pi.abandonSession(id); } catch (RuntimeException x) { /* আগেই শেষ */ }
                 }
-                error = "আপডেট বসানো যায়নি";
+                error = L.s("Couldn't install the update", "আপডেট বসানো যায়নি");
                 set(FAILED);
             }
         }).start();
@@ -248,8 +248,8 @@ final class Updater {
             } else if (s != PackageInstaller.STATUS_SUCCESS) {
                 state = FAILED;
                 error = s == PackageInstaller.STATUS_FAILURE_CONFLICT || s == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE
-                        ? "এই আপডেট আগেরটার ওপর বসছে না" : s == PackageInstaller.STATUS_FAILURE_STORAGE
-                        ? "ফোনে জায়গা কম" : "আপডেট বসানো যায়নি (" + s + ")";
+                        ? L.s("This update can't install over the current version", "এই আপডেট আগেরটার ওপর বসছে না") : s == PackageInstaller.STATUS_FAILURE_STORAGE
+                        ? L.s("Not enough space on the phone", "ফোনে জায়গা কম") : L.s("Couldn't install the update (", "আপডেট বসানো যায়নি (") + s + ")";
             }
             if (listener != null) listener.onUpdate();
         }

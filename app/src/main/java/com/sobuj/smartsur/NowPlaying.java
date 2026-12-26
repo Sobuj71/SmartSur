@@ -41,10 +41,10 @@ final class NowPlaying {
         LinearLayout bar = Ui.row(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "নামান", v -> close()), sq(48));
+        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize", "নামান"), v -> close()), sq(48));
         bar.addView(new View(a), Ui.gap());
 
-        heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.SUB, "পছন্দ", v -> {
+        heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.SUB, L.s("Favorite", "পছন্দ"), v -> {
             Track t = a.current();
             if (t != null) a.toggleFav(t);
         });
@@ -56,13 +56,13 @@ final class NowPlaying {
         speed = Ui.text(a, "1×", 13, Ui.TEXT, true);
         speed.setGravity(Gravity.CENTER);
         speed.setBackground(Ui.ripple(Ui.stroke(Ui.SUB, 16), 16));
-        speed.setContentDescription("গতি ও পিচ");
+        speed.setContentDescription(L.s("Speed & pitch", "গতি ও পিচ"));
         speed.setOnClickListener(v -> {
-            if (a.service != null && a.service.live()) a.toast("লাইভ রেডিওর গতি বদলানো যায় না");
+            if (a.service != null && a.service.live()) a.toast(L.s("Speed can't be changed for live radio", "লাইভ রেডিওর গতি বদলানো যায় না"));
             else Dialogs.speed(a);
         });
         bar.addView(speed, Ui.lp(Ui.dp(56), Ui.dp(30), 6, 0, 6, 0));
-        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "আরও", v -> Dialogs.player(a)), sq(44));
+        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("More", "আরও"), v -> Dialogs.player(a)), sq(44));
         view.addView(bar);
 
         // Hero Area: Blurred BG + Left Square Art + Right Waveform Visualizer
@@ -141,17 +141,17 @@ final class NowPlaying {
         LinearLayout ctl = Ui.row(a);
         ctl.setGravity(Gravity.CENTER);
         ctl.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(14));
-        ctl.addView(Ui.icon(a, R.drawable.ic_rewind, Ui.TEXT, "১০ সেকেন্ড পেছনে", v -> with(s -> s.skip(-10000))), cell());
-        ctl.addView(Ui.icon(a, R.drawable.ic_prev, Ui.TEXT, "আগের গান", v -> with(PlayerService::prev)), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_rewind, Ui.TEXT, L.s("Back 10 seconds", "১০ সেকেন্ড পেছনে"), v -> with(s -> s.skip(-10000))), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_prev, Ui.TEXT, L.s("Previous track", "আগের গান"), v -> with(PlayerService::prev)), cell());
 
-        play = Ui.icon(a, R.drawable.ic_play, 0xFF1A1A1A, "চালান বা থামান", v -> with(PlayerService::toggle));
+        play = Ui.icon(a, R.drawable.ic_play, 0xFF1A1A1A, L.s("Play or pause", "চালান বা থামান"), v -> with(PlayerService::toggle));
         play.setBackground(Ui.ripple(Ui.round(0xFFF2F2F2, 34), 34));
         play.setPadding(Ui.dp(18), Ui.dp(18), Ui.dp(18), Ui.dp(18));
         play.setScaleType(ImageView.ScaleType.FIT_CENTER);
         ctl.addView(play, Ui.lp(Ui.dp(68), Ui.dp(68), 8, 0, 8, 0));
 
-        ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, "পরের গান", v -> with(PlayerService::next)), cell());
-        ctl.addView(Ui.icon(a, R.drawable.ic_forward, Ui.TEXT, "১০ সেকেন্ড সামনে", v -> with(s -> s.skip(10000))), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, L.s("Next track", "পরের গান"), v -> with(PlayerService::next)), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_forward, Ui.TEXT, L.s("Forward 10 seconds", "১০ সেকেন্ড সামনে"), v -> with(s -> s.skip(10000))), cell());
         view.addView(ctl);
 
         // Queue Header
@@ -159,12 +159,12 @@ final class NowPlaying {
         LinearLayout up = Ui.row(a);
         up.setGravity(Gravity.CENTER_VERTICAL);
         up.setPadding(Ui.dp(20), 0, Ui.dp(8), 0);
-        up.addView(Ui.text(a, "এরপর", 15, Ui.TEXT, true));
+        up.addView(Ui.text(a, L.s("Up next", "এরপর"), 15, Ui.TEXT, true));
         count = Ui.text(a, "", 13, Ui.SUB, false);
         up.addView(count, Ui.lp(-2, -2, 10, 0, 0, 0));
         up.addView(new View(a), Ui.gap());
-        repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, "বারবার", v -> with(PlayerService::cycleRepeat));
-        shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, "এলোমেলো", v -> with(PlayerService::toggleShuffle));
+        repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, L.s("Repeat", "বারবার"), v -> with(PlayerService::cycleRepeat));
+        shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, L.s("Shuffle", "এলোমেলো"), v -> with(PlayerService::toggleShuffle));
         up.addView(repeat, sq(46));
         up.addView(shuffle, sq(46));
         view.addView(up);
@@ -265,8 +265,8 @@ final class NowPlaying {
         seek.setEnabled(!s.live());
         if (s.live()) {
             seek.setProgress(0);
-            now.setText(s.loading() ? "সংযোগ হচ্ছে…" : s.isPlaying() ? "লাইভ চলছে" : "থামানো");
-            total.setText("লাইভ");
+            now.setText(s.loading() ? L.s("Connecting…", "সংযোগ হচ্ছে…") : s.isPlaying() ? L.s("Live now", "লাইভ চলছে") : L.s("Paused", "থামানো"));
+            total.setText(L.s("Live", "লাইভ"));
             return;
         }
         seek.setMax(Math.max(1, s.getDuration()));

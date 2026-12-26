@@ -38,9 +38,9 @@ final class Dialogs {
         List<TextView> chips = new ArrayList<>();
         SeekBar[] bar = new SeekBar[1];
         Runnable show = () -> {
-            big.setText(end[0] ? "এই গান শেষে" : Ui.bn(min[0]) + " মিনিট");
-            at.setText(end[0] ? "এই গান শেষ হলে থামবে" : "থামবে " + Ui.bn(new SimpleDateFormat("h:mm", Locale.US)
-                    .format(new Date(System.currentTimeMillis() + min[0] * 60000L))) + " টায়");
+            big.setText(end[0] ? L.s("End of track", "এই গান শেষে") : L.n(min[0], "minute", " মিনিট"));
+            at.setText(end[0] ? L.s("Stops when this track ends", "এই গান শেষ হলে থামবে") : L.s("Stops at ", "থামবে ") + Ui.bn(new SimpleDateFormat("h:mm", Locale.US)
+                    .format(new Date(System.currentTimeMillis() + min[0] * 60000L))) + L.s("", " টায়"));
             for (int i = 0; i < chips.size(); i++) {
                 boolean on = i < opts.length ? !end[0] && opts[i] == min[0] : end[0];
                 chips.get(i).setBackground(Ui.ripple(on ? Ui.round(Ui.ACCENT, 20) : Ui.stroke(Ui.LINE, 20), 20));
@@ -56,7 +56,7 @@ final class Dialogs {
                 c.addView(r, Ui.lp(-1, -2, 0, 0, 0, 8));
             }
             int k = i;
-            TextView p = Ui.pill(a, i < opts.length ? Ui.bn(opts[i]) + " মিনিট" : "গান শেষে", false, v -> {
+            TextView p = Ui.pill(a, i < opts.length ? L.s(opts[i] + " min", Ui.bn(opts[i]) + " মিনিট") : L.s("End of track", "গান শেষে"), false, v -> {
                 end[0] = k == opts.length;
                 if (!end[0]) {
                     min[0] = opts[k];
@@ -71,19 +71,19 @@ final class Dialogs {
         }
         show.run();
         boolean active = s.sleepAt() > 0 || s.sleepAtEnd();
-        new Ui.Sheet(a, "Sleep timer", active ? "এখন চালু আছে" : null).view(c)
-                .buttons(active ? "টাইমার বন্ধ" : "বাতিল", () -> { s.clearSleep(); a.refreshPlayer(); }, "শুরু", () -> {
+        new Ui.Sheet(a, "Sleep timer", active ? L.s("Currently on", "এখন চালু আছে") : null).view(c)
+                .buttons(active ? L.s("Turn off timer", "টাইমার বন্ধ") : L.s("Cancel", "বাতিল"), () -> { s.clearSleep(); a.refreshPlayer(); }, L.s("Start", "শুরু"), () -> {
                     if (end[0]) s.setSleepAtEnd(); else s.setSleep(min[0]);
                     a.refreshPlayer();
-                    a.toast(end[0] ? "এই গান শেষে থামবে" : Ui.bn(min[0]) + " মিনিট পরে থামবে");
+                    a.toast(end[0] ? L.s("Will stop at the end of this track", "এই গান শেষে থামবে") : L.s("Will stop in " + min[0] + " min", Ui.bn(min[0]) + " মিনিট পরে থামবে"));
                 }).show();
     }
 
     static void speed(MainActivity a) {
         LinearLayout c = Ui.col(a);
         Runnable apply = () -> { if (a.service != null) a.service.applySpeed(); a.refreshPlayer(); };
-        SeekBar sp = slider(a, c, "গতি", "speed", apply);
-        SeekBar pi = slider(a, c, "পিচ (সুরের উচ্চতা)", "pitch", apply);
+        SeekBar sp = slider(a, c, L.s("Speed", "গতি"), "speed", apply);
+        SeekBar pi = slider(a, c, L.s("Pitch", "পিচ (সুরের উচ্চতা)"), "pitch", apply);
         LinearLayout r = Ui.row(a);
         for (int v : new int[]{75, 100, 125, 150}) {
             LinearLayout.LayoutParams g = Ui.grow();
@@ -91,8 +91,8 @@ final class Dialogs {
             r.addView(Ui.pill(a, Ui.times(v / 100f), false, x -> set(sp, v)), g);
         }
         c.addView(r, Ui.lp(-1, -2, 0, 6, 0, 10));
-        c.addView(Ui.pill(a, "স্বাভাবিকে ফেরান", false, v -> { set(sp, 100); set(pi, 100); }), Ui.lp(-1, -2, 4, 0, 4, 8));
-        new Ui.Sheet(a, "গতি ও পিচ", null).view(c).show();
+        c.addView(Ui.pill(a, L.s("Reset to normal", "স্বাভাবিকে ফেরান"), false, v -> { set(sp, 100); set(pi, 100); }), Ui.lp(-1, -2, 4, 0, 4, 8));
+        new Ui.Sheet(a, L.s("Speed & pitch", "গতি ও পিচ"), null).view(c).show();
     }
 
     private static void set(SeekBar b, int v) { b.setProgress((v - 50) / 5); }
@@ -124,14 +124,14 @@ final class Dialogs {
         Fx fx = a.service.fx();
         Equalizer eq = fx.eq;
         if (eq == null) {
-            a.toast("এই ফোনে ইকুয়ালাইজার নেই");
+            a.toast(L.s("This phone has no equalizer", "এই ফোনে ইকুয়ালাইজার নেই"));
             return;
         }
         LinearLayout c = Ui.col(a);
         LinearLayout top = Ui.row(a);
-        top.addView(Ui.text(a, "চালু", 16, Ui.TEXT, false), Ui.grow());
+        top.addView(Ui.text(a, L.s("On", "চালু"), 16, Ui.TEXT, false), Ui.grow());
         Switch sw = toggle(a, fx.on(), v -> { Store.setFlag(a, "eq_on", v == 1); fx.apply(); });
-        sw.setContentDescription("ইকুয়ালাইজার চালু");
+        sw.setContentDescription(L.s("Equalizer on", "ইকুয়ালাইজার চালু"));
         top.addView(sw);
         c.addView(top, Ui.lp(-1, Ui.dp(48)));
         short lo = eq.getBandLevelRange()[0], hi = eq.getBandLevelRange()[1];
@@ -141,7 +141,7 @@ final class Dialogs {
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout presets = Ui.row(a);
-        String[] names = {"সমান", "Bass", "কণ্ঠ", "Pop", "Rock", "নরম"};
+        String[] names = {L.s("Flat", "সমান"), "Bass", L.s("Vocal", "কণ্ঠ"), "Pop", "Rock", L.s("Soft", "নরম")};
         // নিচু থেকে উঁচু সুর, -1 থেকে 1
         float[][] shape = {{0, 0, 0, 0, 0}, {.6f, .4f, 0, 0, .1f}, {-.2f, .1f, .5f, .4f, 0},
                 {-.1f, .2f, .4f, .2f, -.1f}, {.45f, .2f, -.1f, .25f, .45f}, {.2f, .1f, 0, -.2f, -.35f}};
@@ -166,7 +166,7 @@ final class Dialogs {
         }
         band(a, c, "Bass", 1000, (int) Store.num(a, "bass", 0), v -> { Store.setNum(a, "bass", v); fx.apply(); });
         band(a, c, "3D", 1000, (int) Store.num(a, "virt", 0), v -> { Store.setNum(a, "virt", v); fx.apply(); });
-        new Ui.Sheet(a, "ইকুয়ালাইজার", null).view(c).show();
+        new Ui.Sheet(a, L.s("Equalizer", "ইকুয়ালাইজার"), null).view(c).show();
     }
 
     private static SeekBar band(MainActivity a, LinearLayout c, String name, int max, int val, Ui.Pick p) {
@@ -195,19 +195,19 @@ final class Dialogs {
         Track t = a.current();
         if (t == null) return;
         Ui.Sheet s = new Ui.Sheet(a, t.title, t.artist);
-        s.item(R.drawable.ic_playlist_add, "প্লেলিস্টে যোগ", null, false, () -> addTo(a, t));
-        s.item(R.drawable.ic_playlist, "queue প্লেলিস্ট হিসেবে রাখুন", null, false, () -> saveQueue(a));
+        s.item(R.drawable.ic_playlist_add, L.s("Add to playlist", "প্লেলিস্টে যোগ"), null, false, () -> addTo(a, t));
+        s.item(R.drawable.ic_playlist, L.s("Save queue as playlist", "queue প্লেলিস্ট হিসেবে রাখুন"), null, false, () -> saveQueue(a));
         if (!t.radio()) {
-            s.item(R.drawable.ic_speed, "গতি ও পিচ", Ui.times(a.service.speed()), false, () -> speed(a));
+            s.item(R.drawable.ic_speed, L.s("Speed & pitch", "গতি ও পিচ"), Ui.times(a.service.speed()), false, () -> speed(a));
         }
-        s.item(R.drawable.ic_eq, "ইকুয়ালাইজার", a.service.fx().on() ? "চালু" : "বন্ধ", false, () -> equalizer(a));
+        s.item(R.drawable.ic_eq, L.s("Equalizer", "ইকুয়ালাইজার"), a.service.fx().on() ? L.s("On", "চালু") : L.s("Off", "বন্ধ"), false, () -> equalizer(a));
         s.item(R.drawable.ic_sleep, "Sleep timer", null, false, () -> sleep(a));
         if (!t.radio()) {
-            s.item(R.drawable.ic_trending, "YouTube-এ এই গান", null, false, () -> a.openSearch(t.title, 1));
-            s.item(R.drawable.ic_album, "অ্যালবামে যান", null, false, () -> a.openGroup(0, t.album));
-            s.item(R.drawable.ic_person, "শিল্পীতে যান", null, false, () -> a.openGroup(1, t.artist));
+            s.item(R.drawable.ic_trending, L.s("Find on YouTube", "YouTube-এ এই গান"), null, false, () -> a.openSearch(t.title, 1));
+            s.item(R.drawable.ic_album, L.s("Go to album", "অ্যালবামে যান"), null, false, () -> a.openGroup(0, t.album));
+            s.item(R.drawable.ic_person, L.s("Go to artist", "শিল্পীতে যান"), null, false, () -> a.openGroup(1, t.artist));
         }
-        s.item(R.drawable.ic_share, "শেয়ার", null, false, () -> share(a, t));
+        s.item(R.drawable.ic_share, L.s("Share", "শেয়ার"), null, false, () -> share(a, t));
         s.show();
     }
 
@@ -215,36 +215,36 @@ final class Dialogs {
         boolean fav = Store.isFav(a, t.key());
         Ui.Sheet s = new Ui.Sheet(a, t.title, t.artist);
         if (t.online() && a.videoActive()) {
-            s.item(R.drawable.ic_next, "এর পরেই চালান", null, false, () -> a.queueVideo(t, true));
-            s.item(R.drawable.ic_playlist, "queue-র শেষে যোগ", null, false, () -> a.queueVideo(t, false));
+            s.item(R.drawable.ic_next, L.s("Play next", "এর পরেই চালান"), null, false, () -> a.queueVideo(t, true));
+            s.item(R.drawable.ic_playlist, L.s("Add to queue", "queue-র শেষে যোগ"), null, false, () -> a.queueVideo(t, false));
         } else if (!t.online() && !t.radio()) {
-            s.item(R.drawable.ic_next, "এর পরেই বাজান", null, false, () -> {
+            s.item(R.drawable.ic_next, L.s("Play next", "এর পরেই বাজান"), null, false, () -> {
                 if (a.service != null) a.service.playNext(t);
-                a.toast("এই গানের পরে বাজবে");
+                a.toast(L.s("Will play after this track", "এই গানের পরে বাজবে"));
             });
-            s.item(R.drawable.ic_playlist, "queue-র শেষে যোগ", null, false, () -> {
+            s.item(R.drawable.ic_playlist, L.s("Add to queue", "queue-র শেষে যোগ"), null, false, () -> {
                 if (a.service != null) a.service.enqueue(t);
-                a.toast("queue-তে যোগ হয়েছে");
+                a.toast(L.s("Added to queue", "queue-তে যোগ হয়েছে"));
             });
         }
         s.item(fav ? R.drawable.ic_heart : R.drawable.ic_heart_off,
-                fav ? "পছন্দ থেকে সরান" : "পছন্দে যোগ", null, fav, () -> a.toggleFav(t));
-        s.item(R.drawable.ic_playlist_add, "প্লেলিস্টে যোগ", null, false, () -> addTo(a, t));
+                fav ? L.s("Remove from favorites", "পছন্দ থেকে সরান") : L.s("Add to favorites", "পছন্দে যোগ"), null, fav, () -> a.toggleFav(t));
+        s.item(R.drawable.ic_playlist_add, L.s("Add to playlist", "প্লেলিস্টে যোগ"), null, false, () -> addTo(a, t));
         if (playlist != null) {
-            s.item(R.drawable.ic_delete, "এই প্লেলিস্ট থেকে সরান", null, false, () -> {
+            s.item(R.drawable.ic_delete, L.s("Remove from this playlist", "এই প্লেলিস্ট থেকে সরান"), null, false, () -> {
                 Store.removeFromPlaylist(a, playlist, t.key());
                 a.refreshPage();
             });
         }
         if (t.online()) {
-            s.item(R.drawable.ic_open, "YouTube অ্যাপে খুলুন", null, false, () -> a.openUrl(t.uri));
-            s.item(R.drawable.ic_note, "YouTube Music-এ খুলুন", null, false, () -> a.openYtMusic(t));
+            s.item(R.drawable.ic_open, L.s("Open in YouTube app", "YouTube অ্যাপে খুলুন"), null, false, () -> a.openUrl(t.uri));
+            s.item(R.drawable.ic_note, L.s("Open in YouTube Music", "YouTube Music-এ খুলুন"), null, false, () -> a.openYtMusic(t));
         } else if (!t.radio()) {
-            s.item(R.drawable.ic_trending, "YouTube-এ খুঁজুন", null, false, () -> a.openSearch(t.title, 1));
-            s.item(R.drawable.ic_album, "অ্যালবামে যান", null, false, () -> a.openGroup(0, t.album));
-            s.item(R.drawable.ic_person, "শিল্পীতে যান", null, false, () -> a.openGroup(1, t.artist));
+            s.item(R.drawable.ic_trending, L.s("Search on YouTube", "YouTube-এ খুঁজুন"), null, false, () -> a.openSearch(t.title, 1));
+            s.item(R.drawable.ic_album, L.s("Go to album", "অ্যালবামে যান"), null, false, () -> a.openGroup(0, t.album));
+            s.item(R.drawable.ic_person, L.s("Go to artist", "শিল্পীতে যান"), null, false, () -> a.openGroup(1, t.artist));
         }
-        s.item(R.drawable.ic_share, "শেয়ার", null, false, () -> share(a, t));
+        s.item(R.drawable.ic_share, L.s("Share", "শেয়ার"), null, false, () -> share(a, t));
         s.show();
     }
 
@@ -256,12 +256,12 @@ final class Dialogs {
             i.setType("audio/*").putExtra(Intent.EXTRA_STREAM, t.uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         }
-        a.startActivity(Intent.createChooser(i, "শেয়ার"));
+        a.startActivity(Intent.createChooser(i, L.s("Share", "শেয়ার")));
     }
 
     static void addTo(MainActivity a, Track t) {
-        Ui.Sheet s = new Ui.Sheet(a, "প্লেলিস্টে যোগ", t.title);
-        s.item(R.drawable.ic_add, "নতুন প্লেলিস্ট", null, true, () -> newPlaylist(a, name -> put(a, name, t)));
+        Ui.Sheet s = new Ui.Sheet(a, L.s("Add to playlist", "প্লেলিস্টে যোগ"), t.title);
+        s.item(R.drawable.ic_add, L.s("New playlist", "নতুন প্লেলিস্ট"), null, true, () -> newPlaylist(a, name -> put(a, name, t)));
         for (String name : Store.playlistNames(a)) {
             boolean has = Store.playlistKeys(a, name).contains(t.key());
             s.item(has ? R.drawable.ic_check : R.drawable.ic_playlist, name,
@@ -273,7 +273,7 @@ final class Dialogs {
     private static void put(MainActivity a, String name, Track t) {
         Store.remember(a, t);
         Store.addToPlaylist(a, name, t.key());
-        a.toast("'" + name + "'-এ যোগ হয়েছে");
+        a.toast(L.s("Added to '" + name + "'", "'" + name + "'-এ যোগ হয়েছে"));
         a.refreshPage();
     }
 
@@ -281,7 +281,7 @@ final class Dialogs {
         List<Track> q = new ArrayList<>(a.service.queue());
         newPlaylist(a, name -> {
             for (Track t : q) Store.addToPlaylist(a, name, t.key());
-            a.toast("'" + name + "' রাখা হয়েছে");
+            a.toast(L.s("Saved as '" + name + "'", "'" + name + "' রাখা হয়েছে"));
             a.refreshPage();
         });
     }
@@ -289,12 +289,12 @@ final class Dialogs {
     interface Named { void got(String name); }
 
     static void newPlaylist(MainActivity a, Named then) {
-        ask(a, "নতুন প্লেলিস্ট", "", "বানান", name -> {
+        ask(a, L.s("New playlist", "নতুন প্লেলিস্ট"), "", L.s("Create", "বানান"), name -> {
             if (Store.createPlaylist(a, name)) {
                 then.got(name);
                 a.refreshPage();
             } else {
-                a.toast("এই নামে প্লেলিস্ট আগে থেকেই আছে");
+                a.toast(L.s("A playlist with this name already exists", "এই নামে প্লেলিস্ট আগে থেকেই আছে"));
             }
         });
     }
@@ -303,14 +303,14 @@ final class Dialogs {
         EditText e = new EditText(a);
         e.setText(value);
         e.setSelection(value.length());
-        e.setHint("নাম লিখুন");
+        e.setHint(L.s("Enter a name", "নাম লিখুন"));
         e.setSingleLine(true);
         e.setTextColor(Ui.TEXT);
         e.setHintTextColor(Ui.SUB);
         e.setBackground(Ui.round(Ui.SURFACE, 12));
         e.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
         Ui.Sheet s = new Ui.Sheet(a, title, null);
-        s.view(e).buttons("বাতিল", null, ok, () -> {
+        s.view(e).buttons(L.s("Cancel", "বাতিল"), null, ok, () -> {
             String n = e.getText().toString().trim();
             if (!n.isEmpty()) then.got(n);
         });
@@ -330,6 +330,6 @@ final class Dialogs {
     }
 
     static void confirm(MainActivity a, String title, String sub, String yes, Runnable act) {
-        new Ui.Sheet(a, title, sub).buttons("বাতিল", null, yes, act).show();
+        new Ui.Sheet(a, title, sub).buttons(L.s("Cancel", "বাতিল"), null, yes, act).show();
     }
 }

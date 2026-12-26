@@ -36,8 +36,8 @@ final class Ui {
     static boolean light;
     private static float density = 1;
 
-    static final String[] THEMES = {"গাঢ় নীল", "পুরো কালো", "হালকা"};
-    static final String[] ACCENT_NAMES = {"সায়ান", "নীল", "বেগুনি", "ম্যাজেন্টা", "কমলা", "সবুজ"};
+    static String[] themes() { return new String[]{L.s("Dark blue", "গাঢ় নীল"), L.s("Pure black", "পুরো কালো"), L.s("Light", "হালকা")}; }
+    static String[] accentNames() { return new String[]{L.s("Cyan", "সায়ান"), L.s("Blue", "নীল"), L.s("Violet", "বেগুনি"), L.s("Magenta", "ম্যাজেন্টা"), L.s("Orange", "কমলা"), L.s("Green", "সবুজ")}; }
     static final int[] ACCENTS = {0xFF22D3EE, 0xFF5B9BFF, 0xFFA07BF5, 0xFFD85BEB, 0xFFF08A3C, 0xFF3DDC84};
     private static final int[] ACCENTS_LIGHT =
             {0xFF0E7490, 0xFF2563EB, 0xFF6D3FD0, 0xFFA21CAF, 0xFFB45309, 0xFF15803D};
@@ -47,6 +47,7 @@ final class Ui {
     private Ui() { }
 
     static void init(Context c) {
+        L.init(c);
         density = c.getResources().getDisplayMetrics().density;
         int theme = (int) Store.num(c, "theme", 0);
         int a = (int) Store.num(c, "accent", 0);
@@ -72,6 +73,7 @@ final class Ui {
     // ---------- লেখা ও সংখ্যা ----------
 
     static String bn(Object o) {
+        if (!L.bn) return String.valueOf(o);
         StringBuilder s = new StringBuilder(String.valueOf(o));
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
@@ -81,6 +83,11 @@ final class Ui {
     }
 
     static String count(long n) {
+        if (!L.bn) {
+            if (n >= 1000000000) return short1(n / 1e9) + "B";
+            if (n >= 1000000) return short1(n / 1e6) + "M";
+            return n >= 1000 ? short1(n / 1e3) + "K" : String.valueOf(n);
+        }
         if (n >= 10000000) return bn(short1(n / 1e7)) + " কোটি";
         if (n >= 100000) return bn(short1(n / 1e5)) + " লাখ";
         if (n >= 1000) return bn(short1(n / 1e3)) + " হাজার";

@@ -56,7 +56,7 @@ final class Account {
                     try {
                         a.startIntentSenderForResult(r.getPendingIntent().getIntentSender(), REQ, null, 0, 0, 0);
                     } catch (IntentSender.SendIntentException e) {
-                        done.result("Google-এর পর্দা খোলা গেল না");
+                        done.result(L.s("Couldn't open the Google screen", "Google-এর পর্দা খোলা গেল না"));
                     }
                 })
                 .addOnFailureListener(a, e -> done.result(why(e)));
@@ -73,7 +73,7 @@ final class Account {
 
     private static void accept(Context c, AuthorizationResult r, Done done) {
         if (r.getAccessToken() == null || !r.getGrantedScopes().contains(SCOPE)) {
-            done.result("YouTube দেখার অনুমতি দেওয়া হয়নি");
+            done.result(L.s("YouTube access wasn't allowed", "YouTube দেখার অনুমতি দেওয়া হয়নি"));
             return;
         }
         token = r.getAccessToken();
@@ -84,14 +84,14 @@ final class Account {
 
     private static String why(Exception e) {
         int code = e instanceof ApiException ? ((ApiException) e).getStatusCode() : -1;
-        if (code == CommonStatusCodes.CANCELED) return "Sign in বাতিল হয়েছে";
-        if (code == CommonStatusCodes.NETWORK_ERROR) return "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন";
+        if (code == CommonStatusCodes.CANCELED) return L.s("Sign in was cancelled", "Sign in বাতিল হয়েছে");
+        if (code == CommonStatusCodes.NETWORK_ERROR) return L.s("Check your internet connection and try again", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন");
         if (code == CommonStatusCodes.DEVELOPER_ERROR || code == CommonStatusCodes.INTERNAL_ERROR) {
-            return "Google এই অ্যাপটা চিনতে পারছে না (code " + code + ")। Google Cloud-এর Clients পাতায় Android client-এর "
-                    + "package ও SHA-1 মিলিয়ে দেখুন। সবে বানালে ১০-১৫ মিনিট পর আবার চেষ্টা করুন।\n\nPackage: "
+            return L.s("Google doesn't recognise this app (code ", "Google এই অ্যাপটা চিনতে পারছে না (code ") + code + L.s("). On the Clients page in Google Cloud, check the Android client's ", ")। Google Cloud-এর Clients পাতায় Android client-এর ")
+                    + L.s("package and SHA-1. If you just created it, try again in 10-15 minutes.\n\nPackage: ", "package ও SHA-1 মিলিয়ে দেখুন। সবে বানালে ১০-১৫ মিনিট পর আবার চেষ্টা করুন।\n\nPackage: ")
                     + BuildConfig.APPLICATION_ID + "\nSHA-1: " + (sha.isEmpty() ? "unknown" : sha);
         }
-        return "Sign in হয়নি (code " + code + ")";
+        return L.s("Sign in failed (code ", "Sign in হয়নি (code ") + code + ")";
     }
 
     /** মূল থ্রেডের বাইরে: চলতি token, দরকারে নীরবে নতুন। */
@@ -102,10 +102,10 @@ final class Account {
             r = Tasks.await(Identity.getAuthorizationClient(c.getApplicationContext())
                     .authorize(request()), 20, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
-            throw new YouTube.ApiError(e.getCause() instanceof Exception ? why((Exception) e.getCause()) : "Sign in হয়নি");
+            throw new YouTube.ApiError(e.getCause() instanceof Exception ? why((Exception) e.getCause()) : L.s("Sign in failed", "Sign in হয়নি"));
         }
         if (r.hasResolution() || r.getAccessToken() == null) {
-            throw new YouTube.ApiError("Sign in-এর মেয়াদ শেষ। Sign out করে আবার sign in করুন।");
+            throw new YouTube.ApiError(L.s("Your sign in has expired. Sign out, then sign in again.", "Sign in-এর মেয়াদ শেষ। Sign out করে আবার sign in করুন।"));
         }
         token = r.getAccessToken();
         tokenAt = System.currentTimeMillis();

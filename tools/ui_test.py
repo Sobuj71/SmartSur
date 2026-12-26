@@ -115,7 +115,40 @@ def radio():
     sh("cmd", "media_session", "dispatch", "play"); time.sleep(8); check("আবার চলে", playing())
     sh("cmd", "media_session", "dispatch", "next"); time.sleep(8); check("পরের স্টেশন", playing()); shot("43_radio_next")
 
+CONTENT = ("নদীর ধারে", "বৃষ্টির শব্দ", "শেষ বিকেল", "পরীক্ষা শিল্পী", "গ্রামের পথ", "Language / ভাষা", "বাংলা")
+
+def english_only(page):
+    left = {v for n in nodes() for v in (n.get("text", ""), n.get("content-desc", ""))
+            if re.search("[\u0980-\u09ff]", v) and not any(c in v for c in CONTENT)}
+    check(f"English: {page}", not left, str(sorted(left))[:300] if left else "")
+
+def lang(menu_name, settings, choice):
+    tap(menu_name); tap(settings, 2, True); tap("Language / ভাষা"); tap(choice, 4, True)
+
+def language():
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
+    check("প্রথমবার English", find("Discover") is not None)
+    shot("L1_discover_en")
+    for item in ["Library", "Radio", "Favorites", "Playlists", "History", "My YouTube", "Settings"]:
+        tap("Menu"); tap(item, 7 if item == "Radio" else 2, True); shot("L2_" + item.replace(" ", "_") + "_en"); english_only(item)
+    sh("input", "swipe", "500", "1900", "500", "300"); time.sleep(1.5); shot("L3_settings2_en"); english_only("Settings নিচে")
+    tap("Menu"); english_only("মেনু"); tap("Library", 2, True)
+    for t in ["Albums", "Artists", "Folders", "Songs"]:
+        tap(t); english_only(t)
+    tap("Blue Morning", 3); tap("Open player", 2, True); shot("L4_player_en"); english_only("player")
+    tap("Sleep timer"); shot("L5_sleep_en"); english_only("sleep timer"); back()
+    tap("More", 1.5); shot("L6_menu_en"); english_only("player মেনু"); tap("Equalizer"); english_only("equalizer"); back(); back()
+    lang("Menu", "Settings", "বাংলা"); shot("L7_settings_bn")
+    check("বাংলায় বদলেছে", find("চেহারা") is not None)
+    tap("মেনু"); shot("L8_drawer_bn"); check("মেনু বাংলায়", find("লাইব্রেরি") is not None); back()
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
+    check("বন্ধ করে খুললেও বাংলা", find("আবিষ্কার") is not None)
+
 def main():
+    if os.environ.get("ONLY") == "language":
+        language(); finish(); return
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
+    lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
     if os.environ.get("ONLY") == "radio":
         radio(); finish(); return
     if os.environ.get("ONLY") == "signin":

@@ -133,7 +133,7 @@ final class YouTube {
         JSONArray it = own(c, API + "playlists?part=snippet,contentDetails&mine=true&maxResults=50").optJSONArray("items");
         for (int i = 0; it != null && i < it.length(); i++) {
             JSONObject o = it.getJSONObject(i), sn = o.getJSONObject("snippet");
-            out.add(new Playlist(o.getString("id"), plain(sn.optString("title")), "আমার প্লেলিস্ট", thumb(sn),
+            out.add(new Playlist(o.getString("id"), plain(sn.optString("title")), L.s("My playlists", "আমার প্লেলিস্ট"), thumb(sn),
                     o.getJSONObject("contentDetails").optInt("itemCount"), true));
         }
         return out;
@@ -147,7 +147,7 @@ final class YouTube {
             JSONObject sn = it.getJSONObject(i).getJSONObject("snippet");
             String id = sn.getJSONObject("resourceId").optString("channelId");
             if (id.startsWith("UC")) {
-                out.add(new Playlist("UU" + id.substring(2), plain(sn.optString("title")), "নতুন ভিডিও", thumb(sn), 0));
+                out.add(new Playlist("UU" + id.substring(2), plain(sn.optString("title")), L.s("New videos", "নতুন ভিডিও"), thumb(sn), 0));
             }
         }
         return out;
@@ -243,7 +243,7 @@ final class YouTube {
     private static JSONObject get(Context c, String url, String token) throws Exception {
         String key = BuildConfig.YOUTUBE_API_KEY;
         if (token == null && key.isEmpty()) {
-            throw new ApiError("এই build-এ YouTube API key নেই");
+            throw new ApiError(L.s("This build has no YouTube API key", "এই build-এ YouTube API key নেই"));
         }
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(10000);
@@ -269,17 +269,17 @@ final class YouTube {
                 return new JSONObject();
             }
             if (token != null && code == 403 && !body.contains("quotaExceeded")) {
-                throw new ApiError("YouTube এই account-এর তথ্য দেয়নি (" + reason(body, code) + ")");
+                throw new ApiError(L.s("YouTube didn't share this account's data (", "YouTube এই account-এর তথ্য দেয়নি (") + reason(body, code) + ")");
             }
             if (body.contains("quotaExceeded") || body.contains("rateLimitExceeded")) {
-                throw new ApiError("আজকের YouTube খোঁজার সীমা শেষ। কাল আবার চালু হবে।");
+                throw new ApiError(L.s("Today's YouTube search limit is used up. It resets tomorrow.", "আজকের YouTube খোঁজার সীমা শেষ। কাল আবার চালু হবে।"));
             }
             if (body.contains("API_KEY_ANDROID_APP_BLOCKED") || body.contains("API_KEY_INVALID")
                     || body.contains("accessNotConfigured") || body.contains("SERVICE_DISABLED")
                     || code == 403) {
-                throw new ApiError("YouTube এই API key গ্রহণ করছে না (" + reason(body, code) + ")");
+                throw new ApiError(L.s("YouTube isn't accepting this API key (", "YouTube এই API key গ্রহণ করছে না (") + reason(body, code) + ")");
             }
-            throw new ApiError("YouTube সাড়া দেয়নি (" + reason(body, code) + ")");
+            throw new ApiError(L.s("YouTube didn't respond (", "YouTube সাড়া দেয়নি (") + reason(body, code) + ")");
         } finally {
             h.disconnect();
         }
@@ -336,7 +336,7 @@ final class YouTube {
             JSONObject st = it.optJSONObject("statistics");
             String stats = "";
             if (st != null && st.has("viewCount")) {
-                stats = Ui.count(st.optLong("viewCount")) + " ভিউ";
+                stats = Ui.count(st.optLong("viewCount")) + L.s(" views", " ভিউ");
             }
             String ago = ago(sn.optString("publishedAt"));
             if (!ago.isEmpty()) {
@@ -379,9 +379,9 @@ final class YouTube {
             return "";
         }
         long d = (System.currentTimeMillis() - then) / 86400000L;
-        if (d < 1) return "আজ";
-        if (d < 30) return Ui.bn(d) + " দিন আগে";
-        if (d < 365) return Ui.bn(d / 30) + " মাস আগে";
-        return Ui.bn(d / 365) + " বছর আগে";
+        if (d < 1) return L.s("today", "আজ");
+        if (d < 30) return L.n(d, "day", " দিন") + L.s(" ago", " আগে");
+        if (d < 365) return L.n(d / 30, "month", " মাস") + L.s(" ago", " আগে");
+        return L.n(d / 365, "year", " বছর") + L.s(" ago", " আগে");
     }
 }

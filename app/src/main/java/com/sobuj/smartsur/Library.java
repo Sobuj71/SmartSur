@@ -19,7 +19,7 @@ import java.util.TreeMap;
 final class Library {
 
     static final int SORT_TITLE = 0, SORT_NEW = 1, SORT_ARTIST = 2, SORT_LONG = 3;
-    static final String UNKNOWN = "অজানা শিল্পী";
+    static String unknown() { return L.s("Unknown artist", "অজানা শিল্পী"); }
 
     static final class Group {
         final String name;
@@ -62,7 +62,7 @@ final class Library {
                 }
                 String artist = q.getString(2);
                 if (artist == null || artist.equals("<unknown>")) {
-                    artist = UNKNOWN;
+                    artist = unknown();
                 }
                 String album = q.getString(3);
                 out.add(new Track(title, artist, album == null ? folder : album, folder,

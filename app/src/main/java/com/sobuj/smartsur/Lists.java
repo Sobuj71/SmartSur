@@ -120,7 +120,7 @@ final class Lists {
             LinearLayout.LayoutParams p = Ui.grow();
             p.setMarginStart(Ui.dp(14));
             root.addView(c, p);
-            more = Ui.icon(a, R.drawable.ic_more, Ui.SUB, "আরও অপশন", x -> { });
+            more = Ui.icon(a, R.drawable.ic_more, Ui.SUB, L.s("More options", "আরও অপশন"), x -> { });
             root.addView(more, Ui.lp(Ui.dp(44), Ui.dp(48)));
         }
     }
@@ -222,7 +222,7 @@ final class Lists {
             LinearLayout.LayoutParams p = Ui.grow();
             p.setMarginStart(Ui.dp(12));
             root.addView(c, p);
-            remove = Ui.icon(a, R.drawable.ic_close, Ui.SUB, "queue থেকে সরান", x -> { });
+            remove = Ui.icon(a, R.drawable.ic_close, Ui.SUB, L.s("Remove from queue", "queue থেকে সরান"), x -> { });
             remove.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
             root.addView(remove, Ui.lp(Ui.dp(46), Ui.dp(46)));
         }
@@ -251,7 +251,7 @@ final class Lists {
         Art.into(art, new Track(p.id, p.title, p.channel, p.thumb, 0, ""), 320);
         box.addView(art, Ui.fill());
         if (p.count > 0) {
-            TextView n = Ui.text(a, Ui.bn(p.count) + "টি", 12, 0xFFFFFFFF, true);
+            TextView n = Ui.text(a, Ui.bn(p.count) + L.s("", "টি"), 12, 0xFFFFFFFF, true);
             n.setPadding(Ui.dp(7), Ui.dp(2), Ui.dp(7), Ui.dp(2));
             n.setBackground(Ui.round(0xCC101010, 5));
             FrameLayout.LayoutParams np = Ui.frame(-2, -2, Gravity.BOTTOM | Gravity.END);
@@ -277,7 +277,7 @@ final class Lists {
 
     /** খোঁজা প্লেলিস্টগুলো box-এ বসায়; প্রথমে first-টি, বাকিটা বোতামে। */
     static void playlists(MainActivity a, LinearLayout box, String q, int first) {
-        playlists(a, box, () -> YouTube.playlists(a, q), first, "এই নামে প্লেলিস্ট পাওয়া যায়নি");
+        playlists(a, box, () -> YouTube.playlists(a, q), first, L.s("No playlists found", "এই নামে প্লেলিস্ট পাওয়া যায়নি"));
     }
 
     static void playlists(MainActivity a, LinearLayout box, java.util.concurrent.Callable<List<YouTube.Playlist>> src,
@@ -297,7 +297,7 @@ final class Lists {
             } catch (YouTube.ApiError e) {
                 err = e.getMessage();
             } catch (Exception e) {
-                err = "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।";
+                err = L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।");
             }
             List<YouTube.Playlist> got = l;
             String msg = err;
@@ -306,14 +306,14 @@ final class Lists {
                 if (got.isEmpty()) {
                     TextView t = Ui.text(a, msg, 14, Ui.SUB, false);
                     box.addView(t, Ui.lp(-1, -2, 16, 8, 16, 8));
-                    box.addView(Ui.pill(a, "আবার চেষ্টা করুন", false, v -> playlists(a, box, src, first, none)),
+                    box.addView(Ui.pill(a, L.s("Try again", "আবার চেষ্টা করুন"), false, v -> playlists(a, box, src, first, none)),
                             Ui.lp(-2, -2, 16, 0, 16, 12));
                     return;
                 }
                 for (int i = 0; i < Math.min(first, got.size()); i++) box.addView(playlistRow(a, got.get(i)));
                 if (got.size() > first) {
                     TextView[] m = new TextView[1];
-                    m[0] = Ui.pill(a, "আরও দেখান (" + Ui.bn(got.size() - first) + ")", false, v -> {
+                    m[0] = Ui.pill(a, L.s("Show more (", "আরও দেখান (") + Ui.bn(got.size() - first) + ")", false, v -> {
                         box.removeView(m[0]);
                         for (int i = first; i < got.size(); i++) box.addView(playlistRow(a, got.get(i)));
                     });
@@ -350,7 +350,7 @@ final class Lists {
             view = new FrameLayout(a);
             adapter = new Tracks(a, null);
             list = list(a);
-            more = Ui.pill(a, "আরও দেখান", false, v -> run(next));
+            more = Ui.pill(a, L.s("Show more", "আরও দেখান"), false, v -> run(next));
             LinearLayout foot = Ui.col(a);
             foot.addView(more, Ui.lp(-1, -2, 16, 10, 16, 10));
             if (head != null) list.addHeaderView(head, null, false);
@@ -369,7 +369,7 @@ final class Lists {
             if (token.isEmpty() && head != null) {
                 view.removeAllViews();
                 view.addView(list);
-                more.setText("আনা হচ্ছে…");
+                more.setText(L.s("Loading…", "আনা হচ্ছে…"));
                 more.setVisibility(View.VISIBLE);
             } else if (token.isEmpty()) {
                 view.removeAllViews();
@@ -377,7 +377,7 @@ final class Lists {
                 p.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
                 view.addView(p, Ui.frame(Ui.dp(44), Ui.dp(44), Gravity.CENTER));
             } else {
-                more.setText("আনা হচ্ছে…");
+                more.setText(L.s("Loading…", "আনা হচ্ছে…"));
             }
             Fetch f = fetch;
             new Thread(() -> {
@@ -387,7 +387,7 @@ final class Lists {
                 } catch (YouTube.ApiError e) {
                     ui.post(() -> { if (id == job) fail(e.getMessage(), token); });
                 } catch (Exception e) {
-                    ui.post(() -> { if (id == job) fail("ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।", token); });
+                    ui.post(() -> { if (id == job) fail(L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"), token); });
                 }
             }).start();
         }
@@ -397,26 +397,26 @@ final class Lists {
             l.addAll(pg.tracks);
             adapter.set(l);
             next = pg.next;
-            more.setText("আরও দেখান");
+            more.setText(L.s("Show more", "আরও দেখান"));
             more.setVisibility(next.isEmpty() ? View.GONE : View.VISIBLE);
             loaded.run();
             if (all && !next.isEmpty() && l.size() < 300) run(next);
             if (token.isEmpty() && head == null) {
                 view.removeAllViews();
-                view.addView(l.isEmpty() ? Ui.empty(a, R.drawable.ic_search, "কিছু পাওয়া যায়নি",
-                        "অন্য শব্দ দিয়ে খুঁজে দেখুন।", null, null) : list);
+                view.addView(l.isEmpty() ? Ui.empty(a, R.drawable.ic_search, L.s("Nothing found", "কিছু পাওয়া যায়নি"),
+                        L.s("Try different words.", "অন্য শব্দ দিয়ে খুঁজে দেখুন।"), null, null) : list);
             }
         }
 
         private void fail(String msg, String token) {
             if (!token.isEmpty() || head != null) {
-                more.setText("আবার চেষ্টা করুন");
+                more.setText(L.s("Try again", "আবার চেষ্টা করুন"));
                 a.toast(msg);
                 return;
             }
             view.removeAllViews();
-            view.addView(Ui.empty(a, R.drawable.ic_trending, "এখন আনা যাচ্ছে না", msg,
-                    "আবার চেষ্টা করুন", () -> run("")));
+            view.addView(Ui.empty(a, R.drawable.ic_trending, L.s("Couldn't load right now", "এখন আনা যাচ্ছে না"), msg,
+                    L.s("Try again", "আবার চেষ্টা করুন"), () -> run("")));
         }
     }
 }

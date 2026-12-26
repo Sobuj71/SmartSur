@@ -66,12 +66,12 @@ final class VideoPage {
         LinearLayout bar = Ui.row(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "ছোট করুন", v -> minimize()), sq(44));
+        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize video", "ছোট করুন"), v -> minimize()), sq(44));
         bar.addView(new View(a), Ui.gap());
 
-        heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.TEXT, "ভিডিও পছন্দ", v -> a.toggleFav(current()));
+        heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.TEXT, L.s("Favorite video", "ভিডিও পছন্দ"), v -> a.toggleFav(current()));
         bar.addView(heart, sq(42));
-        bar.addView(Ui.icon(a, R.drawable.ic_sleep, Ui.TEXT, "ভিডিওর sleep timer", v -> Dialogs.sleep(a)), sq(42));
+        bar.addView(Ui.icon(a, R.drawable.ic_sleep, Ui.TEXT, L.s("Video sleep timer", "ভিডিওর sleep timer"), v -> Dialogs.sleep(a)), sq(42));
 
         audioBtn = Ui.text(a, "Audio-only", 12, Ui.TEXT, true);
         audioBtn.setGravity(Gravity.CENTER);
@@ -81,7 +81,7 @@ final class VideoPage {
         bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 6, 0, 6, 0));
         audioOnly = Store.flag(a, "audio_only", false);
 
-        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "ভিডিওর মেনু", v -> a.trackMenu(current(), null)), sq(42));
+        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(42));
         view.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
 
         // Hero slot: video stage sits on top in Video mode; audioHero shows in Audio-only mode
@@ -111,7 +111,7 @@ final class VideoPage {
         heroSlot.addView(audioHero, Ui.fill());
         view.addView(heroSlot, Ui.lp(-1, vh));
 
-        note = Ui.text(a, "এই ভিডিও এখানে চলছে না। YouTube অ্যাপে খুলতে এখানে চাপুন।", 14, Ui.ON_ACCENT, true);
+        note = Ui.text(a, L.s("This video can't play here. Tap to open it in the YouTube app.", "এই ভিডিও এখানে চলছে না। YouTube অ্যাপে খুলতে এখানে চাপুন।"), 14, Ui.ON_ACCENT, true);
         note.setBackgroundColor(Ui.ACCENT);
         note.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
         note.setOnClickListener(v -> a.openUrl(current().uri));
@@ -155,15 +155,15 @@ final class VideoPage {
         LinearLayout ctl = Ui.row(a);
         ctl.setGravity(Gravity.CENTER);
         ctl.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(12));
-        ctl.addView(Ui.icon(a, R.drawable.ic_rewind, Ui.TEXT, "ভিডিও ১০ সেকেন্ড পেছনে", v -> seekTo(pos - 10)), cell());
-        ctl.addView(Ui.icon(a, R.drawable.ic_prev, Ui.TEXT, "আগের ভিডিও", v -> { if (pos > 3) seekTo(0); else go(index - 1); }), cell());
-        play = Ui.icon(a, R.drawable.ic_play, 0xFF1A1A1A, "ভিডিও চালান বা থামান", v -> toggle());
+        ctl.addView(Ui.icon(a, R.drawable.ic_rewind, Ui.TEXT, L.s("Video back 10 seconds", "ভিডিও ১০ সেকেন্ড পেছনে"), v -> seekTo(pos - 10)), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_prev, Ui.TEXT, L.s("Previous video", "আগের ভিডিও"), v -> { if (pos > 3) seekTo(0); else go(index - 1); }), cell());
+        play = Ui.icon(a, R.drawable.ic_play, 0xFF1A1A1A, L.s("Play or pause video", "ভিডিও চালান বা থামান"), v -> toggle());
         play.setBackground(Ui.ripple(Ui.round(0xFFF2F2F2, 34), 34));
         play.setPadding(Ui.dp(18), Ui.dp(18), Ui.dp(18), Ui.dp(18));
         play.setScaleType(ImageView.ScaleType.FIT_CENTER);
         ctl.addView(play, Ui.lp(Ui.dp(68), Ui.dp(68), 8, 0, 8, 0));
-        ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, "পরের ভিডিও", v -> next()), cell());
-        ctl.addView(Ui.icon(a, R.drawable.ic_forward, Ui.TEXT, "ভিডিও ১০ সেকেন্ড সামনে", v -> seekTo(pos + 10)), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, L.s("Next video", "পরের ভিডিও"), v -> next()), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_forward, Ui.TEXT, L.s("Video forward 10 seconds", "ভিডিও ১০ সেকেন্ড সামনে"), v -> seekTo(pos + 10)), cell());
         view.addView(ctl);
         view.addView(Ui.line(a));
 
@@ -171,12 +171,12 @@ final class VideoPage {
         LinearLayout up = Ui.row(a);
         up.setGravity(Gravity.CENTER_VERTICAL);
         up.setPadding(Ui.dp(20), 0, Ui.dp(8), 0);
-        up.addView(Ui.text(a, "এরপর", 15, Ui.TEXT, true));
+        up.addView(Ui.text(a, L.s("Up next", "এরপর"), 15, Ui.TEXT, true));
         count = Ui.text(a, "", 13, Ui.SUB, false);
         up.addView(count, Ui.lp(-2, -2, 10, 0, 0, 0));
         up.addView(new View(a), Ui.gap());
-        repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, "ভিডিও বারবার", v -> { loop = (loop + 1) % 3; refresh(); });
-        shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, "ভিডিও এলোমেলো", v -> toggleShuffle());
+        repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, L.s("Repeat video", "ভিডিও বারবার"), v -> { loop = (loop + 1) % 3; refresh(); });
+        shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, L.s("Shuffle videos", "ভিডিও এলোমেলো"), v -> toggleShuffle());
         up.addView(repeat, sq(46));
         up.addView(shuffle, sq(46));
         view.addView(up);
@@ -505,7 +505,7 @@ final class VideoPage {
 
     private void problem() {
         note.setVisibility(View.VISIBLE);
-        if (!big) a.toast("এই ভিডিও এখানে চলছে না");
+        if (!big) a.toast(L.s("This video can't play here", "এই ভিডিও এখানে চলছে না"));
     }
 
     private final class Bridge {

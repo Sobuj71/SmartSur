@@ -10,7 +10,10 @@ on:
         type: boolean
         default: false
       notes:
-        description: "এই আপডেটে যা নতুন"
+        description: "এই আপডেটে যা নতুন (English)"
+        default: ""
+      notes_bn:
+        description: "এই আপডেটে যা নতুন (বাংলা)"
         default: ""
 
 permissions:
@@ -88,10 +91,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
+          NOTES_BN: ${{ inputs.notes_bn }}
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           export IV=$(openssl rand -hex 16)
           openssl enc -aes-256-cbc -K "$UPDATE_KEY" -iv "$IV" -in "$APK" -out SmartSur.bin
           export SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          python3 -c 'import json,os;e=os.environ;json.dump({"code":int(e["APP_VERSION_CODE"]),"version":e["APP_VERSION_NAME"],"sha256":e["SHA"],"iv":e["IV"],"notes":e["NOTES"]},open("update.json","w"),ensure_ascii=False)'
+          python3 -c 'import json,os;e=os.environ;json.dump({"code":int(e["APP_VERSION_CODE"]),"version":e["APP_VERSION_NAME"],"sha256":e["SHA"],"iv":e["IV"],"notes":e["NOTES"],"notes_bn":e["NOTES_BN"] or e["NOTES"]},open("update.json","w"),ensure_ascii=False)'
           gh release create "v$APP_VERSION_NAME" SmartSur.bin update.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SmartSur $APP_VERSION_NAME" --notes "${NOTES:-SmartSur আপডেট}" --latest

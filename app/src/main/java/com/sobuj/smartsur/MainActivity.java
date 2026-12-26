@@ -47,8 +47,10 @@ public class MainActivity extends Activity {
     private static final int REQ = 7;
     private static final int DISCOVER = 0, LIBRARY = 1, RADIO = 2, FAV = 3, LISTS = 4, HISTORY = 5, MINE = 6,
             SETTINGS = 7;
-    private static final String[] MENU = {"আবিষ্কার", "লাইব্রেরি", "রেডিও", "পছন্দ", "প্লেলিস্ট", "আবার শুনুন", "আমার YouTube",
-            "সেটিংস"};
+    private static String[] menu() {
+        return new String[]{L.s("Discover", "আবিষ্কার"), L.s("Library", "লাইব্রেরি"), L.s("Radio", "রেডিও"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
+            L.s("Settings", "সেটিংস")};
+    }
     private static final int[] ICONS = {R.drawable.ic_trending, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
             R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune};
     private static int reopen = -1;   // থিম বদলালে একই পাতায় ফেরা
@@ -168,7 +170,7 @@ public class MainActivity extends Activity {
         LinearLayout main = Ui.col(this);
         topBar = Ui.row(this);
         topBar.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        navBtn = Ui.icon(this, R.drawable.ic_menu, Ui.TEXT, "মেনু", v -> {
+        navBtn = Ui.icon(this, R.drawable.ic_menu, Ui.TEXT, L.s("Menu", "মেনু"), v -> {
             if (stack.size() > 1) onBackPressed(); else drawer(true);
         });
         topBar.addView(navBtn, Ui.lp(Ui.dp(48), Ui.dp(48)));
@@ -176,7 +178,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tp = Ui.grow();
         tp.setMarginStart(Ui.dp(10));
         topBar.addView(barTitle, tp);
-        topBar.addView(Ui.icon(this, R.drawable.ic_search, Ui.TEXT, "খুঁজুন", v -> openSearch("", 0)),
+        topBar.addView(Ui.icon(this, R.drawable.ic_search, Ui.TEXT, L.s("Search", "খুঁজুন"), v -> openSearch("", 0)),
                 Ui.lp(Ui.dp(48), Ui.dp(48)));
         main.addView(topBar);
         content = new FrameLayout(this);
@@ -212,17 +214,17 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams cp = Ui.grow();
         cp.setMarginStart(Ui.dp(12));
         r.addView(c, cp);
-        miniPlay = Ui.icon(this, R.drawable.ic_play, Ui.TEXT, "চালান বা থামান", v -> {
+        miniPlay = Ui.icon(this, R.drawable.ic_play, Ui.TEXT, L.s("Play or pause", "চালান বা থামান"), v -> {
             if (video.active()) video.toggle(); else service.toggle();
         });
         r.addView(miniPlay, Ui.lp(Ui.dp(50), Ui.dp(50)));
-        r.addView(Ui.icon(this, R.drawable.ic_next, Ui.TEXT, "পরের গান", v -> {
+        r.addView(Ui.icon(this, R.drawable.ic_next, Ui.TEXT, L.s("Next track", "পরের গান"), v -> {
             if (video.active()) video.next(); else service.next();
         }), Ui.lp(Ui.dp(46), Ui.dp(50)));
-        miniClose = Ui.icon(this, R.drawable.ic_close, Ui.SUB, "ভিডিও বন্ধ করুন", v -> video.close());
+        miniClose = Ui.icon(this, R.drawable.ic_close, Ui.SUB, L.s("Close video", "ভিডিও বন্ধ করুন"), v -> video.close());
         r.addView(miniClose, Ui.lp(Ui.dp(46), Ui.dp(50)));
         r.setOnClickListener(v -> { if (video.active()) video.expand(); else nowPlaying.open(); });
-        r.setContentDescription("player খুলুন");
+        r.setContentDescription(L.s("Open player", "player খুলুন"));
         mini.addView(r);
         mini.setVisibility(View.GONE);
         main.addView(mini);
@@ -249,7 +251,7 @@ public class MainActivity extends Activity {
         h.addView(logo, Ui.lp(Ui.dp(56), Ui.dp(56)));
         LinearLayout hc = Ui.col(this);
         hc.addView(Ui.text(this, "SmartSur", 20, Ui.TEXT, true));
-        hc.addView(Ui.text(this, "সংস্করণ " + BuildConfig.VERSION_NAME, 13, Ui.SUB, false));
+        hc.addView(Ui.text(this, L.s("Version ", "সংস্করণ ") + BuildConfig.VERSION_NAME, 13, Ui.SUB, false));
         h.addView(hc, Ui.lp(-2, -2, 14, 0, 0, 0));
         drawer.addView(h);
         drawer.addView(Ui.line(this));
@@ -264,7 +266,7 @@ public class MainActivity extends Activity {
         if (show) {
             menuBox.removeAllViews();
             int cur = stack.get(0).root;
-            for (int i = 0; i < MENU.length; i++) {
+            for (int i = 0; i < menu().length; i++) {
                 int k = i;
                 boolean on = i == cur;
                 if (i == SETTINGS) menuBox.addView(Ui.line(this), Ui.lp(-1, 1, 0, 8, 0, 8));
@@ -275,7 +277,7 @@ public class MainActivity extends Activity {
                 r.addView(edge, Ui.lp(Ui.dp(3), Ui.dp(32)));
                 r.addView(Ui.icon(this, ICONS[i], on ? Ui.ACCENT : Ui.TEXT, null, null),
                         Ui.lp(Ui.dp(48), Ui.dp(54), 8, 0, 8, 0));
-                r.addView(Ui.text(this, MENU[i], 17, on ? Ui.ACCENT : Ui.TEXT, true));
+                r.addView(Ui.text(this, menu()[i], 17, on ? Ui.ACCENT : Ui.TEXT, true));
                 r.setOnClickListener(v -> { drawer(false); openRoot(k); });
                 menuBox.addView(r, Ui.lp(-1, Ui.dp(54)));
             }
@@ -301,11 +303,11 @@ public class MainActivity extends Activity {
         Page p = id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
                 : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
                 : id == FAV ? tracksPage(null, () -> Library.resolve(this, sortedFavs()),
-                        R.drawable.ic_heart_off, "এখনো কোনো পছন্দ নেই", "গানের পাশের হৃদয়ে চাপলে এখানে জমা হবে।")
+                        R.drawable.ic_heart_off, L.s("No favorites yet", "এখনো কোনো পছন্দ নেই"), L.s("Tap the heart on a song to add it here.", "গানের পাশের হৃদয়ে চাপলে এখানে জমা হবে।"))
                 : tracksPage(null, () -> Library.resolve(this, Store.recent(this)),
-                        R.drawable.ic_history, "এখনো কিছু শোনেননি", "যা শুনবেন, তা এখানে জমা হবে।");
+                        R.drawable.ic_history, L.s("Nothing played yet", "এখনো কিছু শোনেননি"), L.s("Songs you play will appear here.", "যা শুনবেন, তা এখানে জমা হবে।"));
         p.root = id;
-        p.title = MENU[id];
+        p.title = menu()[id];
         push(p);
     }
 
@@ -329,7 +331,7 @@ public class MainActivity extends Activity {
         topBar.setVisibility(p.ownBar ? View.GONE : View.VISIBLE);
         barTitle.setText(p.title);
         Ui.tint(navBtn, stack.size() > 1 ? R.drawable.ic_back : R.drawable.ic_menu, Ui.TEXT);
-        navBtn.setContentDescription(stack.size() > 1 ? "ফিরে যান" : "মেনু");
+        navBtn.setContentDescription(stack.size() > 1 ? L.s("Back", "ফিরে যান") : L.s("Menu", "মেনু"));
         p.refresh.run();
     }
 
@@ -367,13 +369,13 @@ public class MainActivity extends Activity {
             box.addView(i == 0 ? home : on.view);
             if (i > 0) on.load(tok -> YouTube.popular(this, region[i - 1], tok));
         };
-        v.addView(Ui.tabs(this, new String[]{"হোম", "বাংলাদেশ", "ভারত", "বিশ্ব"}, 0, load));
+        v.addView(Ui.tabs(this, new String[]{L.s("Home", "হোম"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("World", "বিশ্ব")}, 0, load));
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = Ui.row(this);
         chips.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(8), Ui.dp(6));
-        for (String s : new String[]{"নতুন বাংলা গান", "লোফি", "রোমান্টিক", "রবীন্দ্রসঙ্গীত", "নজরুলগীতি",
-                "ব্যান্ড", "ইসলামিক গজল", "হিন্দি গান", "মন খারাপের গান"}) {
+        for (String s : new String[]{L.s("New Bangla songs", "নতুন বাংলা গান"), L.s("Lofi", "লোফি"), L.s("Romantic", "রোমান্টিক"), L.s("Rabindra Sangeet", "রবীন্দ্রসঙ্গীত"), L.s("Nazrul Geeti", "নজরুলগীতি"),
+                L.s("Bangla band", "ব্যান্ড"), L.s("Islamic gojol", "ইসলামিক গজল"), L.s("Hindi songs", "হিন্দি গান"), L.s("Sad songs", "মন খারাপের গান")}) {
             chips.addView(Ui.pill(this, s, false, x -> openSearch(s, 1)), Ui.lp(-2, -2, 0, 0, 8, 0));
         }
         hs.addView(chips);
@@ -387,14 +389,14 @@ public class MainActivity extends Activity {
 
     /** সাজানো প্লেলিস্ট, শিরোনামে চাপলে খোলে। বন্ধ অংশ খোলার আগে কিছু আনে না। */
     private View home() {
-        String[][] sec = {{"বাংলা হিট", "bangla hit songs playlist"},
-                {"নব্বইয়ের হিন্দি", "90s bollywood hits playlist"},
-                {"বাংলা লোফি", "bangla lofi songs playlist"},
-                {"রোমান্টিক হিন্দি", "bollywood romantic songs playlist"},
-                {"বাংলা ব্যান্ড", "bangla band songs playlist"},
-                {"রবীন্দ্রসঙ্গীত", "rabindra sangeet playlist"},
-                {"ইসলামিক গজল", "bangla islamic gojol playlist"},
-                {"ইংরেজি হিট", "english pop hits playlist"}};
+        String[][] sec = {{L.s("Bangla hits", "বাংলা হিট"), "bangla hit songs playlist"},
+                {L.s("90s Hindi", "নব্বইয়ের হিন্দি"), "90s bollywood hits playlist"},
+                {L.s("Bangla lofi", "বাংলা লোফি"), "bangla lofi songs playlist"},
+                {L.s("Romantic Hindi", "রোমান্টিক হিন্দি"), "bollywood romantic songs playlist"},
+                {L.s("Bangla band", "বাংলা ব্যান্ড"), "bangla band songs playlist"},
+                {L.s("Rabindra Sangeet", "রবীন্দ্রসঙ্গীত"), "rabindra sangeet playlist"},
+                {L.s("Islamic gojol", "ইসলামিক গজল"), "bangla islamic gojol playlist"},
+                {L.s("English hits", "ইংরেজি হিট"), "english pop hits playlist"}};
         ScrollView sc = new ScrollView(this);
         LinearLayout v = Ui.col(this);
         v.setPadding(0, 0, 0, Ui.dp(16));
@@ -433,7 +435,7 @@ public class MainActivity extends Activity {
         String[] f = {"countrycode=BD", "language=bengali", "language=hindi", "countrycode=IN&tag=bollywood",
                 "language=english&tag=pop"};
         Ui.Pick load = i -> on.load(tok -> Radio.stations(f[i]));
-        v.addView(Ui.tabs(this, new String[]{"বাংলাদেশ", "বাংলা", "হিন্দি", "বলিউড", "ইংরেজি"}, 0, load));
+        v.addView(Ui.tabs(this, new String[]{L.s("Bangladesh", "বাংলাদেশ"), L.s("Bangla", "বাংলা"), L.s("Hindi", "হিন্দি"), L.s("Bollywood", "বলিউড"), L.s("English", "ইংরেজি")}, 0, load));
         v.addView(on.view, new LinearLayout.LayoutParams(-1, 0, 1f));
         p.view = v;
         p.player = on.adapter::notifyDataSetChanged;
@@ -477,16 +479,16 @@ public class MainActivity extends Activity {
         i.setBackground(Ui.round(Ui.ACCENT, 16));
         h.addView(i, Ui.lp(Ui.dp(60), Ui.dp(60)));
         LinearLayout c = Ui.col(this);
-        c.addView(Ui.text(this, "YouTube-এ sign in", 21, Ui.TEXT, true));
-        c.addView(Ui.text(this, "আপনার নিজের গান SmartSur-এ আনুন", 14, Ui.SUB, false), Ui.lp(-1, -2, 0, 3, 0, 0));
+        c.addView(Ui.text(this, L.s("Sign in to YouTube", "YouTube-এ sign in"), 21, Ui.TEXT, true));
+        c.addView(Ui.text(this, L.s("Bring your own music to SmartSur", "আপনার নিজের গান SmartSur-এ আনুন"), 14, Ui.SUB, false), Ui.lp(-1, -2, 0, 3, 0, 0));
         LinearLayout.LayoutParams cp = Ui.grow();
         cp.setMarginStart(Ui.dp(16));
         h.addView(c, cp);
         v.addView(h);
         v.addView(Ui.line(this), Ui.lp(-1, 1, 0, 22, 0, 18));
-        v.addView(Ui.text(this, "Sign in করলে যা পাবেন", 15, Ui.SUB, true), Ui.lp(-1, -2, 0, 0, 0, 6));
-        for (String s : new String[]{"YouTube-এ like দেওয়া ভিডিও", "আপনার সব প্লেলিস্ট, private সহ",
-                "Subscribe করা channel-এর নতুন ভিডিও"}) {
+        v.addView(Ui.text(this, L.s("Signing in gives you", "Sign in করলে যা পাবেন"), 15, Ui.SUB, true), Ui.lp(-1, -2, 0, 0, 0, 6));
+        for (String s : new String[]{L.s("Videos you liked on YouTube", "YouTube-এ like দেওয়া ভিডিও"), L.s("All your playlists, including private ones", "আপনার সব প্লেলিস্ট, private সহ"),
+                L.s("New videos from your subscriptions", "Subscribe করা channel-এর নতুন ভিডিও")}) {
             LinearLayout r = Ui.row(this);
             View dot = new View(this);
             dot.setBackground(Ui.round(Ui.ACCENT, 5));
@@ -494,22 +496,22 @@ public class MainActivity extends Activity {
             r.addView(Ui.text(this, s, 16, Ui.TEXT, false), Ui.grow());
             v.addView(r, Ui.lp(-1, -2, 0, 9, 0, 9));
         }
-        TextView b = Ui.pill(this, "Google দিয়ে sign in", true, x -> Account.signIn(this, this::signedIn));
+        TextView b = Ui.pill(this, L.s("Sign in with Google", "Google দিয়ে sign in"), true, x -> Account.signIn(this, this::signedIn));
         b.setTextSize(17);
         b.setPadding(0, Ui.dp(15), 0, Ui.dp(15));
         v.addView(b, Ui.lp(-1, -2, 0, 22, 0, 14));
-        v.addView(Ui.text(this, "Password শুধু Google-এর নিজের পর্দায় দেবেন, SmartSur সেটা পায় না। "
-                + "SmartSur শুধু দেখার অনুমতি নেয়, account-এ কিছু বদলাতে পারে না।", 13, Ui.SUB, false));
+        v.addView(Ui.text(this, L.s("You enter your password only on Google's own screen; SmartSur never sees it. ", "Password শুধু Google-এর নিজের পর্দায় দেবেন, SmartSur সেটা পায় না। ")
+                + L.s("SmartSur asks for view-only access and can't change anything in your account.", "SmartSur শুধু দেখার অনুমতি নেয়, account-এ কিছু বদলাতে পারে না।"), 13, Ui.SUB, false));
         sc.addView(v);
         return sc;
     }
 
     private void signedIn(String error) {
         if (error != null) {
-            new Ui.Sheet(this, "Sign in হয়নি", null).view(Ui.text(this, error, 15, Ui.TEXT, false)).show();
+            new Ui.Sheet(this, L.s("Sign in failed", "Sign in হয়নি"), null).view(Ui.text(this, error, 15, Ui.TEXT, false)).show();
             return;
         }
-        toast("Sign in হয়েছে");
+        toast(L.s("Signed in", "Sign in হয়েছে"));
         refreshPage();
     }
 
@@ -517,7 +519,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req != Account.REQ) return;
-        if (data == null) signedIn("Sign in বাতিল হয়েছে");
+        if (data == null) signedIn(L.s("Sign in was cancelled", "Sign in বাতিল হয়েছে"));
         else Account.returned(this, data, this::signedIn);
     }
 
@@ -555,24 +557,24 @@ public class MainActivity extends Activity {
                 // নাম না এলেও নিচের তালিকা নিজের ত্রুটি দেখাবে
             }
         }).start();
-        LinearLayout like = groupRow(R.drawable.ic_heart, "Like দেওয়া ভিডিও", "YouTube-এ যেগুলোতে like দিয়েছেন", null);
-        like.setOnClickListener(x -> openYtPlaylist(new YouTube.Playlist("LL", "Like দেওয়া ভিডিও", "আমার YouTube", "", 0, true)));
+        LinearLayout like = groupRow(R.drawable.ic_heart, L.s("Liked videos", "Like দেওয়া ভিডিও"), L.s("Videos you liked on YouTube", "YouTube-এ যেগুলোতে like দিয়েছেন"), null);
+        like.setOnClickListener(x -> openYtPlaylist(new YouTube.Playlist("LL", L.s("Liked videos", "Like দেওয়া ভিডিও"), L.s("My YouTube", "আমার YouTube"), "", 0, true)));
         v.addView(like);
         Context app = getApplicationContext();
-        v.addView(Ui.text(this, "আমার প্লেলিস্ট", 19, Ui.TEXT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
+        v.addView(Ui.text(this, L.s("My playlists", "আমার প্লেলিস্ট"), 19, Ui.TEXT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
         LinearLayout a = Ui.col(this);
         v.addView(a);
-        Lists.playlists(this, a, () -> YouTube.myPlaylists(app), 6, "এই account-এ কোনো প্লেলিস্ট নেই");
-        v.addView(Ui.text(this, "Subscribe করা channel", 19, Ui.TEXT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
+        Lists.playlists(this, a, () -> YouTube.myPlaylists(app), 6, L.s("This account has no playlists", "এই account-এ কোনো প্লেলিস্ট নেই"));
+        v.addView(Ui.text(this, L.s("Subscriptions", "Subscribe করা channel"), 19, Ui.TEXT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
         LinearLayout b = Ui.col(this);
         v.addView(b);
-        Lists.playlists(this, b, () -> YouTube.subscriptions(app), 6, "কোনো channel subscribe করা নেই");
+        Lists.playlists(this, b, () -> YouTube.subscriptions(app), 6, L.s("No subscriptions", "কোনো channel subscribe করা নেই"));
         sc.addView(v);
         return sc;
     }
 
     private void askSignOut() {
-        Dialogs.confirm(this, "Sign out করবেন?", "ফোনের গান ও অ্যাপের প্লেলিস্ট থেকে যাবে।", "Sign out", () -> {
+        Dialogs.confirm(this, L.s("Sign out?", "Sign out করবেন?"), L.s("Songs on your phone and playlists in the app will stay.", "ফোনের গান ও অ্যাপের প্লেলিস্ট থেকে যাবে।"), "Sign out", () -> {
             Account.signOut(this);
             refreshPage();
         });
@@ -581,19 +583,19 @@ public class MainActivity extends Activity {
     /** YouTube প্লেলিস্টের পাতা। */
     void openYtPlaylist(YouTube.Playlist y) {
         Page p = new Page();
-        p.title = "প্লেলিস্ট";
+        p.title = L.s("Playlist", "প্লেলিস্ট");
         LinearLayout h = Ui.col(this);
         h.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), 0);
         TextView t = Ui.text(this, y.title, 24, Ui.TEXT, true);
         t.setMaxLines(2);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         h.addView(t);
-        TextView info = Ui.text(this, (y.count > 0 ? Ui.bn(y.count) + "টি ভিডিও · " : "") + y.channel, 14, Ui.SUB, false);
+        TextView info = Ui.text(this, (y.count > 0 ? L.n(y.count, "video", "টি ভিডিও") + " · " : "") + y.channel, 14, Ui.SUB, false);
         h.addView(info, Ui.lp(-1, -2, 0, 4, 0, 6));
         LinearLayout r = Ui.row(this);
         Lists.Online[] on = new Lists.Online[1];
-        ImageView save = Ui.icon(this, R.drawable.ic_heart_off, Ui.TEXT, "প্লেলিস্ট জমা রাখুন", null);
-        save.setContentDescription("প্লেলিস্ট জমা রাখুন");
+        ImageView save = Ui.icon(this, R.drawable.ic_heart_off, Ui.TEXT, L.s("Save playlist", "প্লেলিস্ট জমা রাখুন"), null);
+        save.setContentDescription(L.s("Save playlist", "প্লেলিস্ট জমা রাখুন"));
         Runnable mark = () -> {
             boolean s = savedAt(y.id) >= 0;
             Ui.tint(save, s ? R.drawable.ic_heart : R.drawable.ic_heart_off, s ? Ui.ACCENT : Ui.TEXT);
@@ -605,11 +607,11 @@ public class MainActivity extends Activity {
             if (i >= 0) l.remove(i); else l.add(0, y.json());
             Store.setStrings(this, "yt_lists", l);
             mark.run();
-            toast(i >= 0 ? "জমা থেকে সরানো হয়েছে" : "'প্লেলিস্ট' পাতায় জমা হয়েছে");
+            toast(i >= 0 ? L.s("Removed from saved", "জমা থেকে সরানো হয়েছে") : L.s("Saved to Playlists", "'প্লেলিস্ট' পাতায় জমা হয়েছে"));
         });
         mark.run();
         r.addView(save, Ui.lp(Ui.dp(52), Ui.dp(52)));
-        r.addView(Ui.icon(this, R.drawable.ic_playlist_add, Ui.TEXT, "নিজের প্লেলিস্টে কপি", x -> {
+        r.addView(Ui.icon(this, R.drawable.ic_playlist_add, Ui.TEXT, L.s("Copy to my playlist", "নিজের প্লেলিস্টে কপি"), x -> {
             List<Track> l = new ArrayList<>(on[0].adapter.items);
             if (l.isEmpty()) return;
             Dialogs.newPlaylist(this, n -> {
@@ -617,16 +619,16 @@ public class MainActivity extends Activity {
                     Store.remember(this, k);
                     Store.addToPlaylist(this, n, k.key());
                 }
-                toast(Ui.bn(l.size()) + "টি গান '" + n + "'-এ রাখা হয়েছে");
+                toast(L.s(L.n(l.size(), "song", "") + " saved to '" + n + "'", Ui.bn(l.size()) + "টি গান '" + n + "'-এ রাখা হয়েছে"));
             });
         }), Ui.lp(Ui.dp(52), Ui.dp(52)));
-        r.addView(Ui.icon(this, R.drawable.ic_share, Ui.TEXT, "শেয়ার", x -> startActivity(Intent.createChooser(
+        r.addView(Ui.icon(this, R.drawable.ic_share, Ui.TEXT, L.s("Share", "শেয়ার"), x -> startActivity(Intent.createChooser(
                 new Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, y.title + "\n" + y.url()), "শেয়ার"))), Ui.lp(Ui.dp(52), Ui.dp(52)));
-        r.addView(Ui.icon(this, R.drawable.ic_open, Ui.TEXT, "YouTube-এ খুলুন", x -> openUrl(Uri.parse(y.url()))),
+                        .putExtra(Intent.EXTRA_TEXT, y.title + "\n" + y.url()), L.s("Share", "শেয়ার")))), Ui.lp(Ui.dp(52), Ui.dp(52)));
+        r.addView(Ui.icon(this, R.drawable.ic_open, Ui.TEXT, L.s("Open in YouTube", "YouTube-এ খুলুন"), x -> openUrl(Uri.parse(y.url()))),
                 Ui.lp(Ui.dp(52), Ui.dp(52)));
         r.addView(new View(this), Ui.gap());
-        ImageView sh = Ui.icon(this, R.drawable.ic_shuffle, Ui.ON_ACCENT, "এলোমেলো চালান", x -> playShuffled(on[0].adapter.items));
+        ImageView sh = Ui.icon(this, R.drawable.ic_shuffle, Ui.ON_ACCENT, L.s("Shuffle play", "এলোমেলো চালান"), x -> playShuffled(on[0].adapter.items));
         sh.setBackground(Ui.ripple(Ui.round(Ui.ACCENT, 30), 30));
         sh.setPadding(Ui.dp(17), Ui.dp(17), Ui.dp(17), Ui.dp(17));
         r.addView(sh, Ui.lp(Ui.dp(60), Ui.dp(60)));
@@ -660,19 +662,19 @@ public class MainActivity extends Activity {
         Runnable fill = () -> {
             box.removeAllViews();
             if (!hasAudio()) {
-                box.addView(Ui.empty(this, R.drawable.ic_library, "গান দেখতে অনুমতি লাগবে",
-                        "ফোনের গান পড়তে অডিও অনুমতি দিন।", "অনুমতি দিন", this::askAudio));
+                box.addView(Ui.empty(this, R.drawable.ic_library, L.s("Permission needed", "গান দেখতে অনুমতি লাগবে"),
+                        L.s("Allow audio access to see the songs on your phone.", "ফোনের গান পড়তে অডিও অনুমতি দিন।"), L.s("Allow", "অনুমতি দিন"), this::askAudio));
                 in[0] = null;
                 return;
             }
             in[0] = tab[0] == 0 ? tracksPage(null, () -> Library.all, R.drawable.ic_note,
-                    loaded ? "ফোনে কোনো গান নেই" : "গান খোঁজা হচ্ছে…",
-                    loaded ? "YouTube থেকে শুনতে 'আবিষ্কার' খুলুন।" : "")
+                    loaded ? L.s("No songs on this phone", "ফোনে কোনো গান নেই") : L.s("Looking for songs…", "গান খোঁজা হচ্ছে…"),
+                    loaded ? L.s("Open Discover to listen from YouTube.", "YouTube থেকে শুনতে 'আবিষ্কার' খুলুন।") : "")
                     : groups(tab[0] - 1);
             box.addView(in[0].view);
             in[0].refresh.run();
         };
-        v.addView(Ui.tabs(this, new String[]{"গান", "অ্যালবাম", "শিল্পী", "ফোল্ডার"}, 0,
+        v.addView(Ui.tabs(this, new String[]{L.s("Songs", "গান"), L.s("Albums", "অ্যালবাম"), L.s("Artists", "শিল্পী"), L.s("Folders", "ফোল্ডার")}, 0,
                 i -> { tab[0] = i; fill.run(); }));
         v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
         p.view = v;
@@ -697,7 +699,7 @@ public class MainActivity extends Activity {
                 Library.Group g = data.get(i);
                 View out = kind == 0 ? albumCard(v, g)
                         : groupRow(kind == 1 ? R.drawable.ic_person : R.drawable.ic_folder, g.name,
-                                Ui.bn(g.tracks.size()) + "টি গান", null);
+                                L.n(g.tracks.size(), "song", "টি গান"), null);
                 out.setOnClickListener(x -> openGroup(kind, g.name));
                 return out;
             }
@@ -730,7 +732,7 @@ public class MainActivity extends Activity {
     }
 
     private void withEmpty(FrameLayout box, android.widget.AdapterView<?> list) {
-        View e = Ui.empty(this, R.drawable.ic_note, loaded ? "ফোনে কোনো গান নেই" : "গান খোঁজা হচ্ছে…", "", null, null);
+        View e = Ui.empty(this, R.drawable.ic_note, loaded ? L.s("No songs on this phone", "ফোনে কোনো গান নেই") : L.s("Looking for songs…", "গান খোঁজা হচ্ছে…"), "", null, null);
         box.addView(e, Ui.fill());
         list.setEmptyView(e);
     }
@@ -750,7 +752,7 @@ public class MainActivity extends Activity {
         }
         Art.into((ImageView) c.getChildAt(0), g.tracks.get(0), 400);
         ((TextView) c.getChildAt(1)).setText(g.name);
-        ((TextView) c.getChildAt(2)).setText(Ui.bn(g.tracks.size()) + "টি গান");
+        ((TextView) c.getChildAt(2)).setText(L.n(g.tracks.size(), "song", "টি গান"));
         return c;
     }
 
@@ -768,7 +770,7 @@ public class MainActivity extends Activity {
         p.setMarginStart(Ui.dp(14));
         r.addView(c, p);
         if (more != null) {
-            r.addView(Ui.icon(this, R.drawable.ic_more, Ui.SUB, "আরও অপশন", v -> more.run()),
+            r.addView(Ui.icon(this, R.drawable.ic_more, Ui.SUB, L.s("More options", "আরও অপশন"), v -> more.run()),
                     Ui.lp(Ui.dp(44), Ui.dp(48)));
         }
         return r;
@@ -782,8 +784,8 @@ public class MainActivity extends Activity {
                 if (g.name.equalsIgnoreCase(name)) return g.tracks;
             }
             return Collections.emptyList();
-        }, R.drawable.ic_note, "এখানে কোনো গান নেই", "");
-        p.title = kind == 0 ? "অ্যালবাম" : kind == 1 ? "শিল্পী" : "ফোল্ডার";
+        }, R.drawable.ic_note, L.s("No songs here", "এখানে কোনো গান নেই"), "");
+        p.title = kind == 0 ? L.s("Album", "অ্যালবাম") : kind == 1 ? L.s("Artist", "শিল্পী") : L.s("Folder", "ফোল্ডার");
         push(p);
     }
 
@@ -798,18 +800,18 @@ public class MainActivity extends Activity {
         p.view = sc;
         p.refresh = () -> {
             v.removeAllViews();
-            LinearLayout add = groupRow(R.drawable.ic_add, "নতুন প্লেলিস্ট", "নিজের মতো গান সাজান", null);
+            LinearLayout add = groupRow(R.drawable.ic_add, L.s("New playlist", "নতুন প্লেলিস্ট"), L.s("Arrange songs your way", "নিজের মতো গান সাজান"), null);
             add.setOnClickListener(x -> Dialogs.newPlaylist(this, this::openPlaylist));
             v.addView(add);
             for (String n : Store.playlistNames(this)) {
                 LinearLayout r = groupRow(R.drawable.ic_playlist, n,
-                        Ui.bn(Store.playlistKeys(this, n).size()) + "টি গান", () -> playlistMenu(n));
+                        L.n(Store.playlistKeys(this, n).size(), "song", "টি গান"), () -> playlistMenu(n));
                 r.setOnClickListener(x -> openPlaylist(n));
                 v.addView(r);
             }
             List<String> saved = Store.strings(this, "yt_lists");
             if (!saved.isEmpty()) {
-                v.addView(Ui.text(this, "YouTube থেকে জমা রাখা", 14, Ui.ACCENT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
+                v.addView(Ui.text(this, L.s("Saved from YouTube", "YouTube থেকে জমা রাখা"), 14, Ui.ACCENT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
             }
             for (String j : saved) {
                 YouTube.Playlist y = YouTube.Playlist.from(j);
@@ -821,20 +823,20 @@ public class MainActivity extends Activity {
 
     private void openPlaylist(String name) {
         Page p = tracksPage(name, () -> Library.resolve(this, Store.playlistKeys(this, name)),
-                R.drawable.ic_playlist_add, "প্লেলিস্ট এখনো ফাঁকা",
-                "যেকোনো গানের তিন বিন্দুতে চেপে 'প্লেলিস্টে যোগ' বেছে নিন।", name);
-        p.title = "প্লেলিস্ট";
+                R.drawable.ic_playlist_add, L.s("This playlist is empty", "প্লেলিস্ট এখনো ফাঁকা"),
+                L.s("Tap the three dots on any song and choose 'Add to playlist'.", "যেকোনো গানের তিন বিন্দুতে চেপে 'প্লেলিস্টে যোগ' বেছে নিন।"), name);
+        p.title = L.s("Playlist", "প্লেলিস্ট");
         push(p);
     }
 
     private void playlistMenu(String n) {
         new Ui.Sheet(this, n, null)
-                .item(R.drawable.ic_edit, "নাম বদলান", null, false, () -> Dialogs.ask(this, "নাম বদলান", n, "রাখুন", to -> {
-                    if (!to.equals(n) && !Store.renamePlaylist(this, n, to)) toast("এই নামে প্লেলিস্ট আগে থেকেই আছে");
+                .item(R.drawable.ic_edit, L.s("Rename", "নাম বদলান"), null, false, () -> Dialogs.ask(this, L.s("Rename", "নাম বদলান"), n, L.s("Save", "রাখুন"), to -> {
+                    if (!to.equals(n) && !Store.renamePlaylist(this, n, to)) toast(L.s("A playlist with this name already exists", "এই নামে প্লেলিস্ট আগে থেকেই আছে"));
                     refreshPage();
                 }))
-                .item(R.drawable.ic_delete, "প্লেলিস্ট মুছুন", null, false, () -> Dialogs.confirm(this,
-                        "'" + n + "' মুছবেন?", "গানের ফাইল মুছবে না, শুধু এই তালিকা মুছবে।", "মুছুন", () -> {
+                .item(R.drawable.ic_delete, L.s("Delete playlist", "প্লেলিস্ট মুছুন"), null, false, () -> Dialogs.confirm(this,
+                        L.s("Delete '" + n + "'?", "'" + n + "' মুছবেন?"), L.s("Only this list is deleted, not the song files.", "গানের ফাইল মুছবে না, শুধু এই তালিকা মুছবে।"), L.s("Delete", "মুছুন"), () -> {
                             Store.deletePlaylist(this, n);
                             refreshPage();
                         }))
@@ -865,13 +867,13 @@ public class MainActivity extends Activity {
         r.addView(info, Ui.grow());
         if ("".equals(hint) || playlist == null && heading == null && icon == R.drawable.ic_note) {
             if (heading == null) {
-                r.addView(Ui.icon(this, R.drawable.ic_sort, Ui.TEXT, "সাজান", v -> sortMenu()),
+                r.addView(Ui.icon(this, R.drawable.ic_sort, Ui.TEXT, L.s("Sort", "সাজান"), v -> sortMenu()),
                         Ui.lp(Ui.dp(48), Ui.dp(48)));
             }
         }
-        r.addView(Ui.icon(this, R.drawable.ic_shuffle, Ui.TEXT, "এলোমেলো চালান", v -> playShuffled(ad.items)),
+        r.addView(Ui.icon(this, R.drawable.ic_shuffle, Ui.TEXT, L.s("Shuffle play", "এলোমেলো চালান"), v -> playShuffled(ad.items)),
                 Ui.lp(Ui.dp(48), Ui.dp(48)));
-        ImageView play = Ui.icon(this, R.drawable.ic_play, Ui.ON_ACCENT, "সব চালান", v -> playFrom(ad.items, 0, false));
+        ImageView play = Ui.icon(this, R.drawable.ic_play, Ui.ON_ACCENT, L.s("Play all", "সব চালান"), v -> playFrom(ad.items, 0, false));
         play.setBackground(Ui.ripple(Ui.round(Ui.ACCENT, 25), 25));
         r.addView(play, Ui.lp(Ui.dp(50), Ui.dp(50), 6, 0, 0, 0));
         head.addView(r);
@@ -884,8 +886,8 @@ public class MainActivity extends Activity {
             long ms = 0;
             for (Track t : data) ms += t.duration;
             long min = ms / 60000;
-            info.setText(Ui.bn(data.size()) + "টি গান · " + (min >= 60 ? Ui.bn(min / 60) + " ঘণ্টা " : "")
-                    + Ui.bn(min % 60) + " মিনিট");
+            info.setText(L.n(data.size(), "song", "টি গান") + " · " + (min >= 60 ? Ui.bn(min / 60) + L.s(" hr ", " ঘণ্টা ") : "")
+                    + Ui.bn(min % 60) + L.s(" min", " মিনিট"));
             View want = data.isEmpty() ? Ui.empty(this, icon, none, hint, null, null) : l;
             if (want != l || box.getChildCount() == 0 || box.getChildAt(0) != l) {
                 box.removeAllViews();
@@ -897,7 +899,7 @@ public class MainActivity extends Activity {
     }
 
     private void sortMenu() {
-        Dialogs.choose(this, "যেভাবে সাজাবেন", new String[]{"নাম অনুযায়ী", "নতুন আগে", "শিল্পী অনুযায়ী", "লম্বা আগে"},
+        Dialogs.choose(this, L.s("Sort by", "যেভাবে সাজাবেন"), new String[]{L.s("Name", "নাম অনুযায়ী"), L.s("Newest first", "নতুন আগে"), L.s("Artist", "শিল্পী অনুযায়ী"), L.s("Longest first", "লম্বা আগে")},
                 (int) Store.num(this, "sort", 0), i -> {
                     Store.setNum(this, "sort", i);
                     Library.sort(Library.all, i);
@@ -916,10 +918,10 @@ public class MainActivity extends Activity {
         LinearLayout v = Ui.col(this);
         LinearLayout bar = Ui.row(this);
         bar.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(12), Ui.dp(6));
-        bar.addView(Ui.icon(this, R.drawable.ic_back, Ui.TEXT, "ফিরে যান", x -> onBackPressed()),
+        bar.addView(Ui.icon(this, R.drawable.ic_back, Ui.TEXT, L.s("Back", "ফিরে যান"), x -> onBackPressed()),
                 Ui.lp(Ui.dp(48), Ui.dp(48)));
         EditText e = new EditText(this);
-        e.setHint("গান, শিল্পী বা অ্যালবাম");
+        e.setHint(L.s("Song, artist or album", "গান, শিল্পী বা অ্যালবাম"));
         e.setHintTextColor(Ui.SUB);
         e.setTextColor(Ui.TEXT);
         e.setTextSize(16);
@@ -945,8 +947,8 @@ public class MainActivity extends Activity {
             box.removeAllViews();
             if (at[0] == 0 && !s.isEmpty()) {
                 local.set(Library.search(s));
-                box.addView(local.items.isEmpty() ? Ui.empty(this, R.drawable.ic_search, "ফোনে এই গান নেই",
-                        "YouTube ট্যাবে খুঁজে দেখুন।", null, null) : ll);
+                box.addView(local.items.isEmpty() ? Ui.empty(this, R.drawable.ic_search, L.s("Not on this phone", "ফোনে এই গান নেই"),
+                        L.s("Try the YouTube tab.", "YouTube ট্যাবে খুঁজে দেখুন।"), null, null) : ll);
             } else if (at[0] == 1 && !s.isEmpty() && s.equals(sent[0])) {
                 box.addView(on.view);
             } else if (at[0] == 2 && !s.isEmpty() && s.equals(sentList[0])) {
@@ -969,7 +971,7 @@ public class MainActivity extends Activity {
             }
             update.run();
         };
-        v.addView(Ui.tabs(this, new String[]{"ফোনে", "YouTube", "প্লেলিস্ট"}, tab, i -> {
+        v.addView(Ui.tabs(this, new String[]{L.s("On phone", "ফোনে"), "YouTube", L.s("Playlists", "প্লেলিস্ট")}, tab, i -> {
             at[0] = i;
             if (i > 0) submit.run();
             update.run();
@@ -999,7 +1001,7 @@ public class MainActivity extends Activity {
     private View recentSearches(EditText e) {
         List<String> old = Store.strings(this, "searches");
         if (old.isEmpty()) {
-            return Ui.empty(this, R.drawable.ic_search, "কী শুনতে চান?", "নাম লিখে কীবোর্ডের খোঁজা বোতাম চাপুন।", null, null);
+            return Ui.empty(this, R.drawable.ic_search, L.s("What do you want to hear?", "কী শুনতে চান?"), L.s("Type a name and press search on the keyboard.", "নাম লিখে কীবোর্ডের খোঁজা বোতাম চাপুন।"), null, null);
         }
         ScrollView sc = new ScrollView(this);
         LinearLayout v = Ui.col(this);
@@ -1036,59 +1038,65 @@ public class MainActivity extends Activity {
         p.view = sc;
         p.refresh = () -> {
             v.removeAllViews();
-            LinearLayout c = section(v, "চেহারা");
+            LinearLayout c = section(v, L.s("Appearance", "চেহারা"));
+            setting(c, "Language / ভাষা", null, value(L.bn ? "বাংলা" : "English"), () -> Dialogs.choose(this,
+                    "Language / ভাষা", new String[]{"English", "বাংলা"}, L.bn ? 1 : 0, i -> {
+                        L.set(this, i == 1);
+                        if (service != null) service.languageChanged();
+                        restyle();
+                    }));
             int th = (int) Store.num(this, "theme", 0), ac = (int) Store.num(this, "accent", 0);
-            setting(c, "থিম", null, value(Ui.THEMES[th]), () -> Dialogs.choose(this, "থিম", Ui.THEMES, th,
+            setting(c, L.s("Theme", "থিম"), null, value(Ui.themes()[th]), () -> Dialogs.choose(this, L.s("Theme", "থিম"), Ui.themes(), th,
                     i -> { Store.setNum(this, "theme", i); restyle(); }));
             View dot = new View(this);
             dot.setBackground(Ui.round(Ui.ACCENT, 11));
             dot.setLayoutParams(Ui.lp(Ui.dp(22), Ui.dp(22)));
-            setting(c, "মূল রঙ", Ui.ACCENT_NAMES[ac], dot, () -> Dialogs.choose(this, "মূল রঙ", Ui.ACCENT_NAMES, ac,
+            setting(c, L.s("Accent color", "মূল রঙ"), Ui.accentNames()[ac], dot, () -> Dialogs.choose(this, L.s("Accent color", "মূল রঙ"), Ui.accentNames(), ac,
                     i -> { Store.setNum(this, "accent", i); restyle(); }));
 
-            c = section(v, "চালানো");
-            setting(c, "গতি ও পিচ", "ধীরে বা দ্রুত শুনুন", value(Ui.times(Store.num(this, "speed", 100) / 100f)),
+            c = section(v, L.s("Playback", "চালানো"));
+            setting(c, L.s("Speed & pitch", "গতি ও পিচ"), L.s("Play slower or faster", "ধীরে বা দ্রুত শুনুন"), value(Ui.times(Store.num(this, "speed", 100) / 100f)),
                     () -> Dialogs.speed(this));
-            setting(c, "ইকুয়ালাইজার", "Bass, 3D ও তৈরি করা সেটিং",
-                    value(Store.flag(this, "eq_on", false) ? "চালু" : "বন্ধ"), () -> Dialogs.equalizer(this));
-            setting(c, "Sleep timer", "নির্দিষ্ট সময় পরে গান থামবে", null, () -> Dialogs.sleep(this));
-            check(c, "অন্য শব্দে থামা", "কল এলে বা অন্য অ্যাপ বাজলে গান থামবে", "focus", true, () -> { });
+            setting(c, L.s("Equalizer", "ইকুয়ালাইজার"), L.s("Bass, 3D and presets", "Bass, 3D ও তৈরি করা সেটিং"),
+                    value(Store.flag(this, "eq_on", false) ? L.s("On", "চালু") : L.s("Off", "বন্ধ")), () -> Dialogs.equalizer(this));
+            setting(c, "Sleep timer", L.s("Stops the music after a set time", "নির্দিষ্ট সময় পরে গান থামবে"), null, () -> Dialogs.sleep(this));
+            check(c, L.s("Pause for other sounds", "অন্য শব্দে থামা"), L.s("Pauses for calls or when another app plays", "কল এলে বা অন্য অ্যাপ বাজলে গান থামবে"), "focus", true, () -> { });
 
-            c = section(v, "লাইব্রেরি");
-            check(c, "কল রেকর্ডিং লুকান", Library.hidden > 0
-                            ? Ui.bn(Library.hidden) + "টি ফাইল এখন লুকানো" : "রেকর্ডিং ও ভয়েস নোট গানের তালিকায় আসবে না",
+            c = section(v, L.s("Library", "লাইব্রেরি"));
+            check(c, L.s("Hide call recordings", "কল রেকর্ডিং লুকান"), Library.hidden > 0
+                            ? L.n(Library.hidden, "file", "টি ফাইল") + L.s(" hidden", " এখন লুকানো") : L.s("Keeps recordings and voice notes out of your songs", "রেকর্ডিং ও ভয়েস নোট গানের তালিকায় আসবে না"),
                     "hide_rec", true, this::scan);
             int[] secs = {0, 30, 60, 120};
-            String[] names = {"বন্ধ", "৩০ সেকেন্ড", "১ মিনিট", "২ মিনিট"};
+            String[] names = {L.s("Off", "বন্ধ"), L.s("30 seconds", "৩০ সেকেন্ড"), L.s("1 minute", "১ মিনিট"), L.s("2 minutes", "২ মিনিট")};
             int cur = 0;
             for (int i = 0; i < secs.length; i++) if (secs[i] == Store.num(this, "min_sec", 0)) cur = i;
             int k = cur;
-            setting(c, "ছোট ফাইল বাদ", "এর চেয়ে ছোট অডিও দেখাবে না", value(names[k]),
-                    () -> Dialogs.choose(this, "ছোট ফাইল বাদ", names, k, i -> { Store.setNum(this, "min_sec", secs[i]); scan(); }));
-            setting(c, "আবার গান খুঁজুন", Ui.bn(Library.all.size()) + "টি গান আছে", null, () -> { scan(); toast("গান খোঁজা হচ্ছে"); });
-            setting(c, "শোনার হিস্টরি মুছুন", null, null, () -> Dialogs.confirm(this, "হিস্টরি মুছবেন?",
-                    "'আবার শুনুন' তালিকা খালি হবে।", "মুছুন", () -> { Store.clearRecent(this); toast("হিস্টরি মোছা হয়েছে"); }));
+            setting(c, L.s("Skip short files", "ছোট ফাইল বাদ"), L.s("Hides audio shorter than this", "এর চেয়ে ছোট অডিও দেখাবে না"), value(names[k]),
+                    () -> Dialogs.choose(this, L.s("Skip short files", "ছোট ফাইল বাদ"), names, k, i -> { Store.setNum(this, "min_sec", secs[i]); scan(); }));
+            setting(c, L.s("Rescan songs", "আবার গান খুঁজুন"), L.n(Library.all.size(), "song", "টি গান") + L.s(" found", " আছে"), null, () -> { scan(); toast(L.s("Looking for songs", "গান খোঁজা হচ্ছে")); });
+            setting(c, L.s("Clear play history", "শোনার হিস্টরি মুছুন"), null, null, () -> Dialogs.confirm(this, L.s("Clear history?", "হিস্টরি মুছবেন?"),
+                    L.s("Your History list will be emptied.", "'আবার শুনুন' তালিকা খালি হবে।"), L.s("Delete", "মুছুন"), () -> { Store.clearRecent(this); toast(L.s("History cleared", "হিস্টরি মোছা হয়েছে")); }));
 
             c = section(v, "Account");
             boolean in = Account.on(this);
             String who = Store.str(this, "yt_name");
-            setting(c, "YouTube account", in ? (who.isEmpty() ? "Sign in করা আছে" : who) : "নিজের প্লেলিস্ট ও like আনুন",
+            setting(c, "YouTube account", in ? (who.isEmpty() ? L.s("Signed in", "Sign in করা আছে") : who) : L.s("Bring in your playlists and likes", "নিজের প্লেলিস্ট ও like আনুন"),
                     Ui.pill(this, in ? "Sign out" : "Sign in", !in, x -> { if (in) askSignOut(); else openRoot(MINE); }), null);
 
-            c = section(v, "আপডেট");
+            c = section(v, L.s("Updates", "আপডেট"));
             if (Updater.supported()) {
-                check(c, "নিজে থেকে আপডেট", "নতুন সংস্করণ এলে নিজেই নামাবে ও বসাবে", "auto_update", true, () -> {
+                check(c, L.s("Auto update", "নিজে থেকে আপডেট"), L.s("Downloads and installs new versions for you", "নতুন সংস্করণ এলে নিজেই নামাবে ও বসাবে"), "auto_update", true, () -> {
                     if (Updater.auto(this)) Updater.check(this);
                 });
-                TextView b = Ui.pill(this, Updater.state == Updater.READY ? "বসান" : "দেখুন", Updater.state == Updater.READY,
+                TextView b = Ui.pill(this, Updater.state == Updater.READY ? L.s("Install", "বসান") : L.s("Check", "দেখুন"), Updater.state == Updater.READY,
                         x -> { if (Updater.state == Updater.READY) installUpdate(); else Updater.check(this); });
-                setting(c, "সংস্করণ " + BuildConfig.VERSION_NAME, updateText(), b, null);
+                setting(c, L.s("Version ", "সংস্করণ ") + BuildConfig.VERSION_NAME, updateText(), b, null);
             } else {
-                setting(c, "সংস্করণ " + BuildConfig.VERSION_NAME, "এই পরীক্ষামূলক build-এ আপডেট নেই", null, null);
+                setting(c, L.s("Version ", "সংস্করণ ") + BuildConfig.VERSION_NAME, L.s("Updates aren't available in this test build", "এই পরীক্ষামূলক build-এ আপডেট নেই"), null, null);
             }
 
-            c = section(v, "অ্যাপ");
-            setting(c, "গোপনীয়তা", "পছন্দ, প্লেলিস্ট ও হিস্টরি শুধু এই ফোনেই থাকে। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।", null, null);
+            c = section(v, L.s("App", "অ্যাপ"));
+            setting(c, L.s("Privacy", "গোপনীয়তা"), L.s("Favorites, playlists and history stay on this phone. Videos and search run through YouTube.", "পছন্দ, প্লেলিস্ট ও হিস্টরি শুধু এই ফোনেই থাকে। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।"), null, null);
         };
         return p;
     }
@@ -1097,13 +1105,13 @@ public class MainActivity extends Activity {
 
     private String updateText() {
         switch (Updater.state) {
-            case Updater.CHECKING: return "নতুন সংস্করণ খোঁজা হচ্ছে…";
-            case Updater.LATEST: return "এটাই সবচেয়ে নতুন";
-            case Updater.DOWNLOADING: return Updater.version + " নামছে… " + (Updater.progress > 0 ? Updater.progress + "% (" + Updater.sizeText + ")" : Updater.sizeText);
-            case Updater.READY: return Updater.version + " বসানোর জন্য তৈরি";
-            case Updater.INSTALLING: return Updater.version + " বসছে…";
+            case Updater.CHECKING: return L.s("Checking for a new version…", "নতুন সংস্করণ খোঁজা হচ্ছে…");
+            case Updater.LATEST: return L.s("You have the latest version", "এটাই সবচেয়ে নতুন");
+            case Updater.DOWNLOADING: return Updater.version + L.s(" is downloading… ", " নামছে… ") + (Updater.progress > 0 ? Updater.progress + "% (" + Updater.sizeText + ")" : Updater.sizeText);
+            case Updater.READY: return Updater.version + L.s(" is ready to install", " বসানোর জন্য তৈরি");
+            case Updater.INSTALLING: return Updater.version + L.s(" is installing…", " বসছে…");
             case Updater.FAILED: return Updater.error;
-            default: return "নতুন সংস্করণ আছে কি না দেখুন";
+            default: return L.s("Check for a new version", "নতুন সংস্করণ আছে কি না দেখুন");
         }
     }
 
@@ -1122,10 +1130,10 @@ public class MainActivity extends Activity {
     }
 
     private void offerUpdate() {
-        new Ui.Sheet(this, "নতুন আপডেট " + Updater.version, null)
-                .view(Ui.text(this, Updater.notes.isEmpty() ? "আগেরটার ওপরেই বসবে, কিছু মুছবে না।"
-                        : Updater.notes + "\n\nআগেরটার ওপরেই বসবে, কিছু মুছবে না।", 15, Ui.TEXT, false))
-                .buttons("পরে", null, "বসান", this::installUpdate).show();
+        new Ui.Sheet(this, L.s("New update ", "নতুন আপডেট ") + Updater.version, null)
+                .view(Ui.text(this, Updater.notes.isEmpty() ? L.s("Installs over the current version. Nothing is deleted.", "আগেরটার ওপরেই বসবে, কিছু মুছবে না।")
+                        : Updater.notes + L.s("\n\nInstalls over the current version. Nothing is deleted.", "\n\nআগেরটার ওপরেই বসবে, কিছু মুছবে না।"), 15, Ui.TEXT, false))
+                .buttons(L.s("Later", "পরে"), null, L.s("Install", "বসান"), this::installUpdate).show();
     }
 
     private void installUpdate() {
@@ -1133,10 +1141,10 @@ public class MainActivity extends Activity {
             Updater.install(this);
             return;
         }
-        new Ui.Sheet(this, "একবার অনুমতি লাগবে", null)
-                .view(Ui.text(this, "পরের পর্দায় SmartSur-এর পাশের সুইচ চালু করে ফিরে আসুন। "
-                        + "এই অনুমতি ছাড়া Android অ্যাপকে নিজের আপডেট বসাতে দেয় না।", 15, Ui.TEXT, false))
-                .buttons("পরে", null, "খুলুন", () -> {
+        new Ui.Sheet(this, L.s("One-time permission needed", "একবার অনুমতি লাগবে"), null)
+                .view(Ui.text(this, L.s("On the next screen, turn on the switch for SmartSur and come back. ", "পরের পর্দায় SmartSur-এর পাশের সুইচ চালু করে ফিরে আসুন। ")
+                        + L.s("Android needs this before an app can install its own updates.", "এই অনুমতি ছাড়া Android অ্যাপকে নিজের আপডেট বসাতে দেয় না।"), 15, Ui.TEXT, false))
+                .buttons(L.s("Later", "পরে"), null, L.s("Open", "খুলুন"), () -> {
                     installOnReturn = true;
                     startActivity(Updater.allowScreen(this));
                 }).show();
@@ -1231,7 +1239,7 @@ public class MainActivity extends Activity {
 
     void queueVideo(Track t, boolean next) {
         video.add(t, next);
-        toast(next ? "এই ভিডিওর পরে চলবে" : "queue-তে যোগ হয়েছে");
+        toast(next ? L.s("Will play after this video", "এই ভিডিওর পরে চলবে") : L.s("Added to queue", "queue-তে যোগ হয়েছে"));
     }
 
     void miniChanged() { miniLine.invalidate(); }
@@ -1258,7 +1266,7 @@ public class MainActivity extends Activity {
         if (m != null) {
             Art.into(miniArt, m, m.online() ? 320 : 160);
             miniTitle.setText(m.title);
-            miniSub.setText(!v && service.live() ? (service.loading() ? "সংযোগ হচ্ছে…" : "লাইভ রেডিও") : m.artist);
+            miniSub.setText(!v && service.live() ? (service.loading() ? L.s("Connecting…", "সংযোগ হচ্ছে…") : L.s("Live radio", "লাইভ রেডিও")) : m.artist);
             boolean on = v ? video.playing() : service.isPlaying();
             Ui.tint(miniPlay, on ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
             miniLine.invalidate();
@@ -1284,7 +1292,7 @@ public class MainActivity extends Activity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
         } catch (ActivityNotFoundException e) {
-            toast("খোলার মতো অ্যাপ পাওয়া যায়নি");
+            toast(L.s("No app found to open this", "খোলার মতো অ্যাপ পাওয়া যায়নি"));
         }
     }
 
@@ -1349,7 +1357,7 @@ public class MainActivity extends Activity {
         long seen = Store.num(this, "seen_code", 0);
         if (seen != BuildConfig.VERSION_CODE) {
             Store.setNum(this, "seen_code", BuildConfig.VERSION_CODE);
-            if (seen > 0) toast("SmartSur " + BuildConfig.VERSION_NAME + " বসেছে");
+            if (seen > 0) toast("SmartSur " + BuildConfig.VERSION_NAME + L.s(" installed", " বসেছে"));
         }
         Updater.autoCheck(this);
     }

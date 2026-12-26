@@ -102,12 +102,15 @@ final class Store {
         }
         try {
             JSONObject o = new JSONObject(j);
+            // অন্য ভাষায় জমা হওয়া "কোটি ভিউ" জাতীয় লেখা না দেখানো
+            String st = o.optString("s"), ar = o.optString("a");
+            if (!L.fits(st)) st = "";
             if (key.startsWith("radio:")) {
-                return Track.radio(key.substring(6), o.optString("t"), o.optString("a"),
-                        o.optString("u"), o.optString("i"), o.optString("s"));
+                return Track.radio(key.substring(6), o.optString("t"), L.fits(ar) ? ar : "",
+                        o.optString("u"), o.optString("i"), st);
             }
-            return new Track(key.substring(3), o.optString("t"), o.optString("a"),
-                    o.optString("i"), o.optLong("d"), o.optString("s"));
+            return new Track(key.substring(3), o.optString("t"), ar,
+                    o.optString("i"), o.optLong("d"), st);
         } catch (JSONException e) {
             return null;
         }

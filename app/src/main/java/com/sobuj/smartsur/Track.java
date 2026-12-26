@@ -74,7 +74,7 @@ final class Track {
     /** তালিকার ছোট লেখা: সময় বা লাইভ, সাথে শিল্পী। */
     String line() {
         if (radio()) {
-            return "লাইভ" + (artist.isEmpty() ? "" : " · " + artist) + (stats.isEmpty() ? "" : " · " + stats);
+            return L.s("Live", "লাইভ") + (artist.isEmpty() ? "" : " · " + artist) + (stats.isEmpty() ? "" : " · " + stats);
         }
         return Ui.time(duration) + " · " + artist;
     }
