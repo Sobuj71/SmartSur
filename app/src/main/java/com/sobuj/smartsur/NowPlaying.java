@@ -1,17 +1,13 @@
 package com.sobuj.smartsur;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
-import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ListView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -25,8 +21,7 @@ final class NowPlaying {
     private final ImageView art, back, heart, play, shuffle, repeat, sleep;
     private final TextView title, artist, now, total, speed, count;
     private final SeekBar seek;
-    private final DragList list;
-    private final Queue adapter = new Queue();
+    private final Lists.QueueList list;
     private boolean open = false, dragging = false;
     private String shown = "";
 
@@ -135,8 +130,13 @@ final class NowPlaying {
         up.addView(shuffle, sq(48));
         view.addView(up);
 
-        list = new DragList(a);
-        list.setAdapter(adapter);
+        list = new Lists.QueueList(a) {
+            @Override List<Track> q() { return a.service == null ? java.util.Collections.emptyList() : a.service.queue(); }
+            @Override int cur() { return a.service.index(); }
+            @Override void pick(int i) { if (i == cur()) a.service.toggle(); else a.service.play(i); }
+            @Override void move(int from, int to) { a.service.move(from, to); }
+            @Override void remove(int i) { a.service.removeAt(i); }
+        };
         view.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
     }
 
@@ -213,7 +213,7 @@ final class NowPlaying {
         float sp = s.speed();
         speed.setText(Ui.times(sp));
         speed.setTextColor(sp == 1f ? Ui.TEXT : Ui.ACCENT);
-        if (open) adapter.notifyDataSetChanged();
+        if (open) list.changed();
     }
 
     void tick() {
@@ -223,108 +223,5 @@ final class NowPlaying {
         seek.setProgress(s.getPosition());
         now.setText(Ui.time(s.getPosition()));
         total.setText(Ui.time(s.getDuration()));
-    }
-
-    // ---------- queue ----------
-
-    private final class Queue extends BaseAdapter {
-        private List<Track> q() { return a.service == null ? java.util.Collections.emptyList() : a.service.queue(); }
-        @Override public int getCount() { return q().size(); }
-        @Override public Object getItem(int i) { return q().get(i); }
-        @Override public long getItemId(int i) { return i; }
-
-        @Override
-        public View getView(int i, View v, ViewGroup parent) {
-            QRow r;
-            if (v == null) {
-                r = new QRow();
-                v = r.root;
-                v.setTag(r);
-            } else {
-                r = (QRow) v.getTag();
-            }
-            Track t = q().get(i);
-            boolean cur = i == a.service.index();
-            Art.into(r.art, t, 160);
-            r.title.setText(t.title);
-            r.title.setTextColor(cur ? Ui.ACCENT : Ui.TEXT);
-            r.sub.setText(Ui.time(t.duration) + " · " + t.artist);
-            Ui.tint(r.handle, R.drawable.ic_drag, cur ? Ui.ACCENT : Ui.SUB);
-            int base = i == list.drag ? Ui.SURFACE : cur ? Ui.alpha(Ui.ACCENT, 34) : Ui.BG;
-            v.setBackground(Ui.ripple(Ui.round(base, 0), 0));
-            v.setOnClickListener(x -> { if (cur) a.service.toggle(); else a.service.play(i); });
-            r.remove.setVisibility(cur ? View.INVISIBLE : View.VISIBLE);
-            r.remove.setOnClickListener(x -> a.service.removeAt(i));
-            return v;
-        }
-    }
-
-    private final class QRow {
-        final LinearLayout root = Ui.row(a);
-        final ImageView art = new ImageView(a), handle, remove;
-        final TextView title, sub;
-
-        QRow() {
-            root.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-            handle = Ui.icon(a, R.drawable.ic_drag, Ui.SUB, null, null);
-            root.addView(handle, sq(44));
-            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            Ui.clip(art, 7);
-            root.addView(art, sq(46));
-            LinearLayout c = Ui.col(a);
-            title = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
-            sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
-            c.addView(title);
-            c.addView(sub, Ui.lp(-1, -2, 0, 2, 0, 0));
-            LinearLayout.LayoutParams p = Ui.grow();
-            p.setMarginStart(Ui.dp(12));
-            root.addView(c, p);
-            remove = Ui.icon(a, R.drawable.ic_close, Ui.SUB, "queue থেকে সরান", x -> { });
-            remove.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
-            root.addView(remove, sq(46));
-        }
-    }
-
-    /** বাঁ দিকের হাতল ধরে গান উপরে-নিচে সরানো। */
-    private final class DragList extends ListView {
-        int drag = -1;
-
-        DragList(Context c) {
-            super(c);
-            setDivider(null);
-            setSelector(android.R.color.transparent);
-        }
-
-        @Override
-        public boolean onInterceptTouchEvent(MotionEvent e) {
-            if (e.getAction() == MotionEvent.ACTION_DOWN && e.getX() < Ui.dp(50)) {
-                drag = pointToPosition((int) e.getX(), (int) e.getY());
-                if (drag >= 0) {
-                    adapter.notifyDataSetChanged();
-                    return true;
-                }
-            }
-            return super.onInterceptTouchEvent(e);
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent e) {
-            if (drag < 0) return super.onTouchEvent(e);
-            int act = e.getAction();
-            if (act == MotionEvent.ACTION_MOVE) {
-                int to = pointToPosition(getWidth() / 2, (int) e.getY());
-                if (to >= 0 && to != drag) {
-                    int from = drag;
-                    drag = to;
-                    a.service.move(from, to);
-                }
-                if (e.getY() < Ui.dp(40)) scrollListBy(-Ui.dp(10));
-                else if (e.getY() > getHeight() - Ui.dp(40)) scrollListBy(Ui.dp(10));
-            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
-                drag = -1;
-                adapter.notifyDataSetChanged();
-            }
-            return true;
-        }
     }
 }

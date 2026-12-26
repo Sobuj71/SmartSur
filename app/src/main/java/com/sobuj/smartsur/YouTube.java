@@ -9,6 +9,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -39,56 +42,143 @@ final class YouTube {
     }
 
     private static final String API = "https://www.googleapis.com/youtube/v3/";
-    private static final long CACHE_MS = 60 * 60 * 1000L;
-    private static final Map<String, Page> cache = new HashMap<>();
-    private static final Map<String, Long> cachedAt = new HashMap<>();
+    private static final long HOUR = 60 * 60 * 1000L;
+
+    /** YouTube-এর একটি পাবলিক প্লেলিস্ট। */
+    static final class Playlist {
+        final String id, title, channel, thumb;
+        final int count;
+
+        Playlist(String id, String title, String channel, String thumb, int count) {
+            this.id = id;
+            this.title = title;
+            this.channel = channel;
+            this.thumb = thumb;
+            this.count = count;
+        }
+
+        String url() { return "https://www.youtube.com/playlist?list=" + id; }
+
+        String json() {
+            try {
+                return new JSONObject().put("id", id).put("t", title).put("c", channel)
+                        .put("i", thumb).put("n", count).toString();
+            } catch (org.json.JSONException e) {
+                return "{}";
+            }
+        }
+
+        static Playlist from(String j) {
+            try {
+                JSONObject o = new JSONObject(j);
+                return new Playlist(o.getString("id"), o.optString("t"), o.optString("c"),
+                        o.optString("i"), o.optInt("n"));
+            } catch (org.json.JSONException e) {
+                return null;
+            }
+        }
+    }
 
     private YouTube() { }
 
     static Page popular(Context c, String region, String token) throws Exception {
-        String url = API + "videos?part=snippet,contentDetails,statistics&chart=mostPopular"
-                + "&videoCategoryId=10&maxResults=25&regionCode=" + region + page(token);
-        return cached(c, url, false);
+        JSONObject j = cached(c, API + "videos?part=snippet,contentDetails,statistics&chart=mostPopular"
+                + "&videoCategoryId=10&maxResults=25&regionCode=" + region + page(token), 3 * HOUR);
+        Page p = parse(j);
+        p.next = j.optString("nextPageToken", "");
+        return p;
     }
 
     static Page search(Context c, String q, String token) throws Exception {
-        String url = API + "search?part=id&type=video&videoEmbeddable=true&maxResults=20&q="
-                + URLEncoder.encode(q, "UTF-8") + page(token);
-        return cached(c, url, true);
+        return videos(c, cached(c, API + "search?part=id&type=video&videoEmbeddable=true&maxResults=20&q="
+                + URLEncoder.encode(q, "UTF-8") + page(token), 12 * HOUR), "id");
+    }
+
+    static Page playlist(Context c, String id, String token) throws Exception {
+        return videos(c, cached(c, API + "playlistItems?part=contentDetails&maxResults=50&playlistId="
+                + URLEncoder.encode(id, "UTF-8") + page(token), 12 * HOUR), "contentDetails");
+    }
+
+    /** search খরচে বেশি (১০০ unit), তাই ফল এক দিন ফোনে রাখা হয়। */
+    static List<Playlist> playlists(Context c, String q) throws Exception {
+        JSONObject found = cached(c, API + "search?part=id&type=playlist&maxResults=12&q="
+                + URLEncoder.encode(q, "UTF-8"), 24 * HOUR);
+        List<String> ids = ids(found, "id", "playlistId");
+        List<Playlist> out = new ArrayList<>();
+        if (ids.isEmpty()) {
+            return out;
+        }
+        JSONArray items = cached(c, API + "playlists?part=snippet,contentDetails&maxResults=12&id="
+                + String.join(",", ids), 24 * HOUR).optJSONArray("items");
+        Map<String, Playlist> by = new HashMap<>();
+        for (int i = 0; items != null && i < items.length(); i++) {
+            JSONObject it = items.getJSONObject(i), sn = it.getJSONObject("snippet");
+            int n = it.getJSONObject("contentDetails").optInt("itemCount");
+            if (n > 1) {
+                by.put(it.getString("id"), new Playlist(it.getString("id"), plain(sn.optString("title")),
+                        plain(sn.optString("channelTitle")), thumb(sn), n));
+            }
+        }
+        for (String id : ids) {
+            if (by.containsKey(id)) {
+                out.add(by.get(id));
+            }
+        }
+        return out;
     }
 
     private static String page(String token) {
         return token.isEmpty() ? "" : "&pageToken=" + token;
     }
 
-    private static Page cached(Context c, String url, boolean isSearch) throws Exception {
-        synchronized (cache) {
-            Long at = cachedAt.get(url);
-            if (at != null && System.currentTimeMillis() - at < CACHE_MS) {
-                return cache.get(url);
+    private static List<String> ids(JSONObject json, String part, String name) throws Exception {
+        List<String> out = new ArrayList<>();
+        JSONArray items = json.optJSONArray("items");
+        for (int i = 0; items != null && i < items.length(); i++) {
+            JSONObject o = items.getJSONObject(i).optJSONObject(part);
+            if (o != null && o.has(name)) {
+                out.add(o.getString(name));
             }
         }
-        JSONObject json = get(c, url);
-        String next = json.optString("nextPageToken", "");
-        if (isSearch) {
-            StringBuilder ids = new StringBuilder();
-            JSONArray items = json.optJSONArray("items");
-            for (int i = 0; items != null && i < items.length(); i++) {
-                JSONObject id = items.getJSONObject(i).optJSONObject("id");
-                if (id != null && id.has("videoId")) {
-                    ids.append(ids.length() == 0 ? "" : ",").append(id.getString("videoId"));
-                }
-            }
-            json = ids.length() == 0 ? new JSONObject()
-                    : get(c, API + "videos?part=snippet,contentDetails,statistics&id=" + ids);
-        }
-        Page p = parse(json);
-        p.next = next;
-        synchronized (cache) {
-            cache.put(url, p);
-            cachedAt.put(url, System.currentTimeMillis());
-        }
+        return out;
+    }
+
+    /** id-র তালিকা থেকে সময়, ভিউসহ পুরো তথ্য। */
+    private static Page videos(Context c, JSONObject list, String part) throws Exception {
+        List<String> ids = ids(list, part, "videoId");
+        Page p = ids.isEmpty() ? new Page() : parse(cached(c,
+                API + "videos?part=snippet,contentDetails,statistics&id=" + String.join(",", ids), 12 * HOUR));
+        p.next = list.optString("nextPageToken", "");
         return p;
+    }
+
+    /** ফোনের cache ফোল্ডারে উত্তর রাখা, যাতে দৈনিক সীমা কম খরচ হয়। */
+    private static JSONObject cached(Context c, String url, long ttl) throws Exception {
+        StringBuilder n = new StringBuilder("yt_");
+        for (byte b : MessageDigest.getInstance("SHA-1").digest(url.getBytes("UTF-8"))) {
+            n.append(String.format("%02x", b));
+        }
+        File f = new File(c.getCacheDir(), n.toString());
+        if (f.exists() && System.currentTimeMillis() - f.lastModified() < ttl) {
+            try (InputStream in = new FileInputStream(f)) {
+                return new JSONObject(read(in));
+            } catch (Exception e) {
+                f.delete();
+            }
+        }
+        JSONObject j = get(c, url);
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            o.write(j.toString().getBytes("UTF-8"));
+        } catch (IOException e) {
+            f.delete();
+        }
+        return j;
+    }
+
+    private static String thumb(JSONObject sn) {
+        JSONObject th = sn.optJSONObject("thumbnails");
+        JSONObject m = th == null ? null : th.optJSONObject("medium");
+        return m == null ? "" : m.optString("url");
     }
 
     private static JSONObject get(Context c, String url) throws Exception {
@@ -169,8 +259,6 @@ final class YouTube {
             if (sn == null) {
                 continue;
             }
-            JSONObject th = sn.optJSONObject("thumbnails");
-            JSONObject med = th == null ? null : th.optJSONObject("medium");
             JSONObject cd = it.optJSONObject("contentDetails");
             JSONObject st = it.optJSONObject("statistics");
             String stats = "";
@@ -183,7 +271,7 @@ final class YouTube {
             }
             p.tracks.add(new Track(it.optString("id"), plain(sn.optString("title")),
                     plain(sn.optString("channelTitle")).replace(" - Topic", ""),
-                    med == null ? "" : med.optString("url"),
+                    thumb(sn),
                     millis(cd == null ? "" : cd.optString("duration")), stats));
         }
         return p;

@@ -44,6 +44,7 @@ public class PlayerService extends Service {
     public interface Listener {
         void onChanged();
         void onError(String message);
+        void onSleep();
     }
 
     public class LocalBinder extends Binder {
@@ -69,7 +70,11 @@ public class PlayerService extends Service {
     private String artKey = "";
     private long sleepAt = 0;
     private boolean sleepAtEnd = false;
-    private final Runnable sleeper = () -> { clearSleep(); pause(); };
+    private final Runnable sleeper = () -> {
+        clearSleep();
+        pause();
+        if (listener != null) listener.onSleep();
+    };
 
     private final AudioManager.OnAudioFocusChangeListener focus = change -> {
         if (!Store.flag(this, "focus", true)) {

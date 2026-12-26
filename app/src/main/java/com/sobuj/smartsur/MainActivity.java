@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
     private LinearLayout topBar, mini, drawer, menuBox;
     private FrameLayout content;
     private View scrim, miniLine;
-    private ImageView navBtn, miniArt, miniPlay;
+    private ImageView navBtn, miniArt, miniPlay, miniClose;
     private TextView barTitle, miniTitle, miniSub;
     private NowPlaying nowPlaying;
     private VideoPage video;
@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
             service.setListener(new PlayerService.Listener() {
                 @Override public void onChanged() { refreshPlayer(); }
                 @Override public void onError(String m) { toast(m); }
+                @Override public void onSleep() { video.pause(); }
             });
             restoreQueue();
             refreshPlayer();
@@ -123,6 +124,7 @@ public class MainActivity extends Activity {
         root.addView(nowPlaying.view, Ui.fill());
         video = new VideoPage(this);
         root.addView(video.view, Ui.fill());
+        root.addView(video.stage);
         buildDrawer();
         setContentView(root);
 
@@ -183,9 +185,11 @@ public class MainActivity extends Activity {
             @Override protected void onDraw(android.graphics.Canvas c) {
                 c.drawColor(Ui.LINE);
                 if (service == null) return;
+                boolean v = video.active();
+                float part = v ? video.progress()
+                        : service.getPosition() / (float) Math.max(1, service.getDuration());
                 paint.setColor(Ui.ACCENT);
-                c.drawRect(0, 0, getWidth() * (float) service.getPosition()
-                        / Math.max(1, service.getDuration()), getHeight(), paint);
+                c.drawRect(0, 0, getWidth() * part, getHeight(), paint);
             }
         };
         mini.addView(miniLine, Ui.lp(-1, Ui.dp(2)));
@@ -204,11 +208,16 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams cp = Ui.grow();
         cp.setMarginStart(Ui.dp(12));
         r.addView(c, cp);
-        miniPlay = Ui.icon(this, R.drawable.ic_play, Ui.TEXT, "চালান বা থামান", v -> service.toggle());
+        miniPlay = Ui.icon(this, R.drawable.ic_play, Ui.TEXT, "চালান বা থামান", v -> {
+            if (video.active()) video.toggle(); else service.toggle();
+        });
         r.addView(miniPlay, Ui.lp(Ui.dp(50), Ui.dp(50)));
-        r.addView(Ui.icon(this, R.drawable.ic_next, Ui.TEXT, "পরের গান", v -> service.next()),
-                Ui.lp(Ui.dp(50), Ui.dp(50)));
-        r.setOnClickListener(v -> nowPlaying.open());
+        r.addView(Ui.icon(this, R.drawable.ic_next, Ui.TEXT, "পরের গান", v -> {
+            if (video.active()) video.next(); else service.next();
+        }), Ui.lp(Ui.dp(46), Ui.dp(50)));
+        miniClose = Ui.icon(this, R.drawable.ic_close, Ui.SUB, "ভিডিও বন্ধ করুন", v -> video.close());
+        r.addView(miniClose, Ui.lp(Ui.dp(46), Ui.dp(50)));
+        r.setOnClickListener(v -> { if (video.active()) video.expand(); else nowPlaying.open(); });
         r.setContentDescription("player খুলুন");
         mini.addView(r);
         mini.setVisibility(View.GONE);
@@ -347,8 +356,14 @@ public class MainActivity extends Activity {
         LinearLayout v = Ui.col(this);
         Lists.Online on = new Lists.Online(this);
         String[] region = {"BD", "IN", "US"};
-        Ui.Pick load = i -> on.load(tok -> YouTube.popular(this, region[i], tok));
-        v.addView(Ui.tabs(this, new String[]{"বাংলাদেশ", "ভারত", "বিশ্ব"}, 0, load));
+        FrameLayout box = new FrameLayout(this);
+        View home = home();
+        Ui.Pick load = i -> {
+            box.removeAllViews();
+            box.addView(i == 0 ? home : on.view);
+            if (i > 0) on.load(tok -> YouTube.popular(this, region[i - 1], tok));
+        };
+        v.addView(Ui.tabs(this, new String[]{"হোম", "বাংলাদেশ", "ভারত", "বিশ্ব"}, 0, load));
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = Ui.row(this);
@@ -359,11 +374,121 @@ public class MainActivity extends Activity {
         }
         hs.addView(chips);
         v.addView(hs);
-        v.addView(on.view, new LinearLayout.LayoutParams(-1, 0, 1f));
+        v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
         p.view = v;
         p.player = on.adapter::notifyDataSetChanged;
         load.at(0);
         return p;
+    }
+
+    /** সাজানো প্লেলিস্ট, শিরোনামে চাপলে খোলে। বন্ধ অংশ খোলার আগে কিছু আনে না। */
+    private View home() {
+        String[][] sec = {{"বাংলা হিট", "bangla hit songs playlist"},
+                {"নব্বইয়ের হিন্দি", "90s bollywood hits playlist"},
+                {"বাংলা লোফি", "bangla lofi songs playlist"},
+                {"রোমান্টিক হিন্দি", "bollywood romantic songs playlist"},
+                {"বাংলা ব্যান্ড", "bangla band songs playlist"},
+                {"রবীন্দ্রসঙ্গীত", "rabindra sangeet playlist"},
+                {"ইসলামিক গজল", "bangla islamic gojol playlist"},
+                {"ইংরেজি হিট", "english pop hits playlist"}};
+        ScrollView sc = new ScrollView(this);
+        LinearLayout v = Ui.col(this);
+        v.setPadding(0, 0, 0, Ui.dp(16));
+        for (int i = 0; i < sec.length; i++) {
+            String q = sec[i][1];
+            LinearLayout h = Ui.row(this);
+            h.setBackground(Ui.ripple(null, 0));
+            h.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+            View edge = new View(this);
+            edge.setBackground(Ui.round(Ui.ACCENT, 2));
+            h.addView(edge, Ui.lp(Ui.dp(4), Ui.dp(18), 0, 0, 10, 0));
+            h.addView(Ui.text(this, sec[i][0], 19, Ui.TEXT, true), Ui.grow());
+            ImageView arrow = Ui.icon(this, R.drawable.ic_down, Ui.SUB, null, null);
+            h.addView(arrow, Ui.lp(Ui.dp(48), Ui.dp(48)));
+            LinearLayout body = Ui.col(this);
+            Ui.Pick open = on -> {
+                body.setVisibility(on == 1 ? View.VISIBLE : View.GONE);
+                arrow.setRotation(on == 1 ? 180 : 0);
+                if (on == 1 && body.getChildCount() == 0) Lists.playlists(this, body, q, 4);
+            };
+            h.setOnClickListener(x -> open.at(body.getVisibility() == View.VISIBLE ? 0 : 1));
+            open.at(i < 2 ? 1 : 0);
+            v.addView(h);
+            v.addView(body);
+        }
+        sc.addView(v);
+        return sc;
+    }
+
+    /** YouTube প্লেলিস্টের পাতা। */
+    void openYtPlaylist(YouTube.Playlist y) {
+        Page p = new Page();
+        p.title = "প্লেলিস্ট";
+        LinearLayout h = Ui.col(this);
+        h.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), 0);
+        TextView t = Ui.text(this, y.title, 24, Ui.TEXT, true);
+        t.setMaxLines(2);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        h.addView(t);
+        TextView info = Ui.text(this, Ui.bn(y.count) + "টি ভিডিও · " + y.channel, 14, Ui.SUB, false);
+        h.addView(info, Ui.lp(-1, -2, 0, 4, 0, 6));
+        LinearLayout r = Ui.row(this);
+        Lists.Online[] on = new Lists.Online[1];
+        ImageView save = Ui.icon(this, R.drawable.ic_heart_off, Ui.TEXT, "প্লেলিস্ট জমা রাখুন", null);
+        save.setContentDescription("প্লেলিস্ট জমা রাখুন");
+        Runnable mark = () -> {
+            boolean s = savedAt(y.id) >= 0;
+            Ui.tint(save, s ? R.drawable.ic_heart : R.drawable.ic_heart_off, s ? Ui.ACCENT : Ui.TEXT);
+        };
+        save.setBackground(Ui.ripple(null, 24));
+        save.setOnClickListener(x -> {
+            List<String> l = Store.strings(this, "yt_lists");
+            int i = savedAt(y.id);
+            if (i >= 0) l.remove(i); else l.add(0, y.json());
+            Store.setStrings(this, "yt_lists", l);
+            mark.run();
+            toast(i >= 0 ? "জমা থেকে সরানো হয়েছে" : "'প্লেলিস্ট' পাতায় জমা হয়েছে");
+        });
+        mark.run();
+        r.addView(save, Ui.lp(Ui.dp(52), Ui.dp(52)));
+        r.addView(Ui.icon(this, R.drawable.ic_playlist_add, Ui.TEXT, "নিজের প্লেলিস্টে কপি", x -> {
+            List<Track> l = new ArrayList<>(on[0].adapter.items);
+            if (l.isEmpty()) return;
+            Dialogs.newPlaylist(this, n -> {
+                for (Track k : l) {
+                    Store.remember(this, k);
+                    Store.addToPlaylist(this, n, k.key());
+                }
+                toast(Ui.bn(l.size()) + "টি গান '" + n + "'-এ রাখা হয়েছে");
+            });
+        }), Ui.lp(Ui.dp(52), Ui.dp(52)));
+        r.addView(Ui.icon(this, R.drawable.ic_share, Ui.TEXT, "শেয়ার", x -> startActivity(Intent.createChooser(
+                new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, y.title + "\n" + y.url()), "শেয়ার"))), Ui.lp(Ui.dp(52), Ui.dp(52)));
+        r.addView(Ui.icon(this, R.drawable.ic_open, Ui.TEXT, "YouTube-এ খুলুন", x -> openUrl(Uri.parse(y.url()))),
+                Ui.lp(Ui.dp(52), Ui.dp(52)));
+        r.addView(new View(this), Ui.gap());
+        ImageView sh = Ui.icon(this, R.drawable.ic_shuffle, Ui.ON_ACCENT, "এলোমেলো চালান", x -> playShuffled(on[0].adapter.items));
+        sh.setBackground(Ui.ripple(Ui.round(Ui.ACCENT, 30), 30));
+        sh.setPadding(Ui.dp(17), Ui.dp(17), Ui.dp(17), Ui.dp(17));
+        r.addView(sh, Ui.lp(Ui.dp(60), Ui.dp(60)));
+        h.addView(r);
+        h.addView(Ui.line(this), Ui.lp(-1, Math.max(1, Ui.dp(0.7f)), 0, 10, 0, 6));
+        on[0] = new Lists.Online(this, h, true);
+        on[0].load(tok -> YouTube.playlist(this, y.id, tok));
+        p.view = on[0].view;
+        p.player = on[0].adapter::notifyDataSetChanged;
+        hideKeyboard();
+        push(p);
+    }
+
+    private int savedAt(String id) {
+        List<String> l = Store.strings(this, "yt_lists");
+        for (int i = 0; i < l.size(); i++) {
+            YouTube.Playlist p = YouTube.Playlist.from(l.get(i));
+            if (p != null && p.id.equals(id)) return i;
+        }
+        return -1;
     }
 
     // ---------- লাইব্রেরি ----------
@@ -493,6 +618,7 @@ public class MainActivity extends Activity {
 
     void openGroup(int kind, String name) {
         nowPlaying.close();
+        video.minimize();
         Page p = tracksPage(name, () -> {
             for (Library.Group g : Library.groups(kind)) {
                 if (g.name.equalsIgnoreCase(name)) return g.tracks;
@@ -522,6 +648,14 @@ public class MainActivity extends Activity {
                         Ui.bn(Store.playlistKeys(this, n).size()) + "টি গান", () -> playlistMenu(n));
                 r.setOnClickListener(x -> openPlaylist(n));
                 v.addView(r);
+            }
+            List<String> saved = Store.strings(this, "yt_lists");
+            if (!saved.isEmpty()) {
+                v.addView(Ui.text(this, "YouTube থেকে জমা রাখা", 14, Ui.ACCENT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
+            }
+            for (String j : saved) {
+                YouTube.Playlist y = YouTube.Playlist.from(j);
+                if (y != null) v.addView(Lists.playlistRow(this, y));
             }
         };
         return p;
@@ -617,7 +751,7 @@ public class MainActivity extends Activity {
 
     void openSearch(String q, int tab) {
         nowPlaying.close();
-        if (video.isOpen()) video.close();
+        video.minimize();
         if (top().ownBar) stack.remove(stack.size() - 1);
         Page p = new Page();
         p.ownBar = true;
@@ -644,6 +778,10 @@ public class MainActivity extends Activity {
         ListView ll = Lists.list(this);
         ll.setAdapter(local);
         Lists.Online on = new Lists.Online(this);
+        String[] sentList = {""};
+        LinearLayout plBox = Ui.col(this);
+        ScrollView pl = new ScrollView(this);
+        pl.addView(plBox);
         Runnable update = () -> {
             String s = e.getText().toString().trim();
             box.removeAllViews();
@@ -653,6 +791,8 @@ public class MainActivity extends Activity {
                         "YouTube ট্যাবে খুঁজে দেখুন।", null, null) : ll);
             } else if (at[0] == 1 && !s.isEmpty() && s.equals(sent[0])) {
                 box.addView(on.view);
+            } else if (at[0] == 2 && !s.isEmpty() && s.equals(sentList[0])) {
+                box.addView(pl);
             } else {
                 box.addView(recentSearches(e));
             }
@@ -665,12 +805,15 @@ public class MainActivity extends Activity {
             if (at[0] == 1 && !s.equals(sent[0])) {
                 sent[0] = s;
                 on.load(tok -> YouTube.search(this, s, tok));
+            } else if (at[0] == 2 && !s.equals(sentList[0])) {
+                sentList[0] = s;
+                Lists.playlists(this, plBox, s, 12);
             }
             update.run();
         };
-        v.addView(Ui.tabs(this, new String[]{"ফোনে", "YouTube"}, tab, i -> {
+        v.addView(Ui.tabs(this, new String[]{"ফোনে", "YouTube", "প্লেলিস্ট"}, tab, i -> {
             at[0] = i;
-            if (i == 1) submit.run();
+            if (i > 0) submit.run();
             update.run();
         }));
         v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -853,6 +996,15 @@ public class MainActivity extends Activity {
         playFrom(c, 0, false);
     }
 
+    boolean videoActive() { return video.active(); }
+
+    void queueVideo(Track t, boolean next) {
+        video.add(t, next);
+        toast(next ? "এই ভিডিওর পরে চলবে" : "queue-তে যোগ হয়েছে");
+    }
+
+    void miniChanged() { miniLine.invalidate(); }
+
     void trackMenu(Track t, String playlist) { Dialogs.track(this, t, playlist); }
 
     void toggleFav(Track t) {
@@ -864,13 +1016,23 @@ public class MainActivity extends Activity {
 
     void refreshPlayer() {
         Track t = current();
-        mini.setVisibility(t == null ? View.GONE : View.VISIBLE);
-        if (t != null) {
-            Art.into(miniArt, t, 160);
-            miniTitle.setText(t.title);
-            miniSub.setText(t.artist);
-            Ui.tint(miniPlay, service.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
+        if (video.active() && service != null && service.isPlaying()) {
+            video.close();   // ফোনের গান চালু হলে ভিডিও সরে যায়
+            return;
+        }
+        boolean v = video.active();
+        Track m = v ? video.current() : t;
+        mini.setVisibility(m == null ? View.GONE : View.VISIBLE);
+        miniClose.setVisibility(v ? View.VISIBLE : View.GONE);
+        if (m != null) {
+            Art.into(miniArt, m, m.online() ? 320 : 160);
+            miniTitle.setText(m.title);
+            miniSub.setText(m.artist);
+            boolean on = v ? video.playing() : service.isPlaying();
+            Ui.tint(miniPlay, on ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
             miniLine.invalidate();
+        }
+        if (t != null) {
             nowPlaying.refresh();
             nowPlaying.tick();
         }
@@ -949,7 +1111,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onStart() { super.onStart(); scan(); }
     @Override protected void onResume() { super.onResume(); video.resume(); }
-    @Override protected void onPause() { video.pause(); super.onPause(); }
+    @Override protected void onPause() { video.hide(); super.onPause(); }
 
     @Override
     protected void onDestroy() {

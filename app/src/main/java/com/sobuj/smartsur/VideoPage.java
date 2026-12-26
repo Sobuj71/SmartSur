@@ -2,6 +2,7 @@ package com.sobuj.smartsur;
 
 import android.annotation.SuppressLint;
 import android.content.pm.ActivityInfo;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -12,29 +13,40 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ListView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
-/** YouTube-এর অফিসিয়াল embedded player দিয়ে অ্যাপের ভেতরেই ভিডিও। */
+/**
+ * YouTube গানের player: ভিডিও চলে YouTube-এর অফিসিয়াল embedded player-এ,
+ * নিয়ন্ত্রণ ও queue অ্যাপের নিজের। নামিয়ে রাখলে কোণে ছোট হয়ে চলতে থাকে।
+ */
 final class VideoPage {
 
+    private static final int BAR = 56, MINI_W = 240, MINI_H = 200;   // YouTube-এর ন্যূনতম মাপ ২০০×২০০
+
     final LinearLayout view;
+    final FrameLayout stage;   // ভিডিওর জায়গা; পাতার উপরে ভাসে, তাই ছোট-বড় করলে ভিডিও থামে না
     private final MainActivity a;
-    private final FrameLayout stage;
-    private final TextView title, sub, note;
-    private final ImageView heart;
-    private final Lists.Tracks adapter;
-    private final ListView list;
+    private final TextView title, sub, note, now, total, count;
+    private final ImageView heart, play, repeat, shuffle;
+    private final SeekBar seek;
+    private final Lists.QueueList list;
     private final List<Track> queue = new ArrayList<>();
+    private List<Track> unshuffled;
     private final Chrome chrome = new Chrome();
     private WebView web;
     private View full;
     private WebChromeClient.CustomViewCallback fullDone;
-    private int index = -1;
-    private boolean open = false;
+    private int index = -1, loop = PlayerService.REPEAT_OFF;
+    private boolean active = false, big = false, ready = false, playing = false, dragging = false;
+    private boolean hidden = false;
+    private float pos = 0, dur = 0;
+    private String asked = "";
 
     VideoPage(MainActivity a) {
         this.a = a;
@@ -44,66 +56,163 @@ final class VideoPage {
         view.setVisibility(View.GONE);
         LinearLayout bar = Ui.row(a);
         bar.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "ভিডিও বন্ধ", v -> close()), sq());
+        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "ছোট করুন", v -> minimize()), sq());
         bar.addView(new View(a), Ui.gap());
+        bar.addView(Ui.icon(a, R.drawable.ic_sleep, Ui.TEXT, "ভিডিওর sleep timer", v -> Dialogs.sleep(a)), sq());
         bar.addView(Ui.icon(a, R.drawable.ic_open, Ui.TEXT, "YouTube-এ খুলুন", v -> a.openUrl(current().uri)), sq());
-        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "আরও", v -> a.trackMenu(current(), null)), sq());
-        view.addView(bar);
-        stage = new FrameLayout(a);
-        stage.setBackgroundColor(0xFF000000);
-        int w = Math.min(a.getResources().getDisplayMetrics().widthPixels,
-                a.getResources().getDisplayMetrics().heightPixels);
-        view.addView(stage, Ui.lp(-1, w * 9 / 16));
-        note = Ui.text(a, "", 14, Ui.ON_ACCENT, true);
+        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "ভিডিওর মেনু", v -> a.trackMenu(current(), null)), sq());
+        view.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
+        view.addView(new View(a), Ui.lp(-1, videoHeight()));
+        note = Ui.text(a, "এই ভিডিও এখানে চলছে না। YouTube অ্যাপে খুলতে এখানে চাপুন।", 14, Ui.ON_ACCENT, true);
         note.setBackgroundColor(Ui.ACCENT);
         note.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
         note.setOnClickListener(v -> a.openUrl(current().uri));
         note.setVisibility(View.GONE);
         view.addView(note);
 
-        title = Ui.text(a, "", 18, Ui.TEXT, true);
-        title.setMaxLines(2);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        view.addView(title, Ui.lp(-1, -2, 16, 14, 16, 0));
+        LinearLayout names = Ui.row(a);
+        names.setPadding(Ui.dp(20), Ui.dp(12), Ui.dp(8), 0);
+        LinearLayout nc = Ui.col(a);
+        title = Ui.oneLine(Ui.text(a, "", 19, Ui.TEXT, true));
+        title.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+        title.setMarqueeRepeatLimit(-1);
+        title.setSelected(true);
         sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
-        view.addView(sub, Ui.lp(-1, -2, 16, 4, 16, 0));
-        LinearLayout act = Ui.row(a);
-        act.setPadding(Ui.dp(6), Ui.dp(4), Ui.dp(6), Ui.dp(4));
-        act.addView(Ui.icon(a, R.drawable.ic_prev, Ui.TEXT, "আগেরটা", v -> go(index - 1)), cell());
-        act.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, "পরেরটা", v -> go(index + 1)), cell());
-        heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.TEXT, "পছন্দ", v -> a.toggleFav(current()));
-        act.addView(heart, cell());
-        act.addView(Ui.icon(a, R.drawable.ic_playlist_add, Ui.TEXT, "প্লেলিস্টে যোগ", v -> Dialogs.addTo(a, current())), cell());
-        view.addView(act);
+        nc.addView(title);
+        nc.addView(sub, Ui.lp(-1, -2, 0, 3, 0, 0));
+        names.addView(nc, Ui.grow());
+        names.addView(Ui.icon(a, R.drawable.ic_playlist_add, Ui.TEXT, "ভিডিও প্লেলিস্টে যোগ", v -> Dialogs.addTo(a, current())), sq());
+        heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.TEXT, "ভিডিও পছন্দ", v -> a.toggleFav(current()));
+        names.addView(heart, sq());
+        view.addView(names);
+
+        seek = new SeekBar(a);
+        Ui.style(seek);
+        seek.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(6));
+        view.addView(seek, Ui.lp(-1, -2));
+        LinearLayout times = Ui.row(a);
+        times.setPadding(Ui.dp(20), 0, Ui.dp(20), 0);
+        now = Ui.text(a, "0:00", 12, Ui.SUB, false);
+        total = Ui.text(a, "0:00", 12, Ui.SUB, false);
+        times.addView(now, Ui.grow());
+        times.addView(total);
+        view.addView(times);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int v, boolean user) { if (user) now.setText(Ui.time(v * 1000L)); }
+            @Override public void onStartTrackingTouch(SeekBar b) { dragging = true; }
+            @Override public void onStopTrackingTouch(SeekBar b) { dragging = false; seekTo(b.getProgress()); }
+        });
+
+        LinearLayout ctl = Ui.row(a);
+        ctl.setGravity(Gravity.CENTER);
+        ctl.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(6));
+        ctl.addView(Ui.icon(a, R.drawable.ic_rewind, Ui.TEXT, "ভিডিও ১০ সেকেন্ড পেছনে", v -> seekTo(pos - 10)), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_prev, Ui.TEXT, "আগের ভিডিও", v -> { if (pos > 3) seekTo(0); else go(index - 1); }), cell());
+        play = Ui.icon(a, R.drawable.ic_play, Ui.ON_ACCENT, "ভিডিও চালান বা থামান", v -> toggle());
+        play.setBackground(Ui.ripple(Ui.round(Ui.ACCENT, 31), 31));
+        play.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
+        ctl.addView(play, Ui.lp(Ui.dp(62), Ui.dp(62), 6, 0, 6, 0));
+        ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, "পরের ভিডিও", v -> next()), cell());
+        ctl.addView(Ui.icon(a, R.drawable.ic_forward, Ui.TEXT, "ভিডিও ১০ সেকেন্ড সামনে", v -> seekTo(pos + 10)), cell());
+        view.addView(ctl);
         view.addView(Ui.line(a));
-        view.addView(Ui.text(a, "এরপর", 16, Ui.TEXT, true), Ui.lp(-1, -2, 16, 12, 16, 4));
-        adapter = new Lists.Tracks(a, null);
-        list = Lists.list(a);
-        list.setAdapter(adapter);
+
+        LinearLayout up = Ui.row(a);
+        up.setPadding(Ui.dp(20), 0, Ui.dp(8), 0);
+        up.addView(Ui.text(a, "এরপর", 16, Ui.TEXT, true));
+        count = Ui.text(a, "", 14, Ui.SUB, false);
+        up.addView(count, Ui.lp(-2, -2, 10, 0, 0, 0));
+        up.addView(new View(a), Ui.gap());
+        repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, "ভিডিও বারবার", v -> { loop = (loop + 1) % 3; refresh(); });
+        shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, "ভিডিও এলোমেলো", v -> toggleShuffle());
+        up.addView(repeat, sq());
+        up.addView(shuffle, sq());
+        view.addView(up);
+        list = new Lists.QueueList(a) {
+            @Override List<Track> q() { return queue; }
+            @Override int cur() { return index; }
+            @Override void pick(int i) { if (i == index) toggle(); else go(i); }
+            @Override void move(int from, int to) {
+                Track c = VideoPage.this.current();
+                queue.add(to, queue.remove(from));
+                index = queue.indexOf(c);
+                VideoPage.this.refresh();
+            }
+            @Override void remove(int i) {
+                Track t = queue.remove(i);
+                if (unshuffled != null) unshuffled.remove(t);
+                if (i < index) index--;
+                VideoPage.this.refresh();
+            }
+        };
         view.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        stage = new FrameLayout(a);
+        stage.setBackgroundColor(0xFF000000);
+        stage.setVisibility(View.GONE);
     }
 
     private static LinearLayout.LayoutParams sq() { return Ui.lp(Ui.dp(48), Ui.dp(48)); }
-    private static LinearLayout.LayoutParams cell() { return new LinearLayout.LayoutParams(0, Ui.dp(50), 1f); }
+    private static LinearLayout.LayoutParams cell() { return new LinearLayout.LayoutParams(0, Ui.dp(54), 1f); }
 
-    boolean isOpen() { return open; }
-    boolean isCurrent(Track t) { return open && index >= 0 && t.key().equals(current().key()); }
-    private Track current() { return queue.get(index); }
+    private int videoHeight() {
+        android.util.DisplayMetrics m = a.getResources().getDisplayMetrics();
+        return Math.min(m.widthPixels, m.heightPixels) * 9 / 16;
+    }
+
+    boolean active() { return active; }
+    boolean playing() { return playing; }
+    boolean isCurrent(Track t) { return active && t.key().equals(current().key()); }
+    Track current() { return queue.get(index); }
+    float progress() { return dur > 0 ? pos / dur : 0; }
+
+    // ---------- queue ----------
 
     void open(List<Track> l, int i) {
         List<Track> copy = new ArrayList<>(l);
         queue.clear();
         queue.addAll(copy);
-        adapter.set(queue);
+        unshuffled = null;
         if (a.service != null && a.service.isPlaying()) a.service.pause();
-        if (!open) {
-            open = true;
-            view.setVisibility(View.VISIBLE);
-            view.setTranslationY(a.root.getHeight());
-            view.animate().translationY(0).setDuration(220).start();
-        }
+        index = i;
+        active = true;
+        expand();
         go(i);
-        list.setSelection(i);
+        list.setSelection(Math.max(0, i - 1));
+    }
+
+    void add(Track t, boolean next) {
+        queue.add(next ? index + 1 : queue.size(), t);
+        if (unshuffled != null) unshuffled.add(t);
+        refresh();
+    }
+
+    private void toggleShuffle() {
+        Track c = current();
+        if (unshuffled == null) {
+            unshuffled = new ArrayList<>(queue);
+            queue.remove(index);
+            Collections.shuffle(queue);
+            queue.add(0, c);
+        } else {
+            queue.clear();
+            queue.addAll(unshuffled);
+            unshuffled = null;
+        }
+        index = queue.indexOf(c);
+        refresh();
+        list.setSelection(Math.max(0, index - 1));
+    }
+
+    void next() {
+        if (index + 1 < queue.size()) go(index + 1);
+        else if (loop == PlayerService.REPEAT_ALL) go(0);
+    }
+
+    private void ended() {
+        if (a.service != null && a.service.sleepAtEnd()) a.service.clearSleep();
+        else if (loop == PlayerService.REPEAT_ONE) go(index);
+        else next();
     }
 
     private void go(int i) {
@@ -113,92 +222,62 @@ final class VideoPage {
         title.setText(t.title);
         sub.setText(t.stats.isEmpty() ? t.artist : t.artist + " · " + t.stats);
         note.setVisibility(View.GONE);
+        pos = 0;
+        dur = t.duration / 1000f;
         Store.remember(a, t);
         Store.addRecent(a, t.key());
-        refresh();
         load(t.videoId);
+        showTime();
+        refresh();
     }
 
-    void refresh() {
-        if (index < 0) return;
-        boolean f = Store.isFav(a, current().key());
-        Ui.tint(heart, f ? R.drawable.ic_heart : R.drawable.ic_heart_off, f ? Ui.ACCENT : Ui.TEXT);
-        adapter.notifyDataSetChanged();
-    }
+    // ---------- বড়, ছোট, বন্ধ ----------
 
-    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
-    private void load(String id) {
-        if (!id.matches("[A-Za-z0-9_-]{5,20}")) return;
-        if (web == null) {
-            try {
-                web = new WebView(a);
-            } catch (RuntimeException e) {
-                problem();
-                return;
-            }
-            web.setBackgroundColor(0xFF000000);
-            web.getSettings().setJavaScriptEnabled(true);
-            web.getSettings().setDomStorageEnabled(true);
-            web.getSettings().setMediaPlaybackRequiresUserGesture(false);
-            web.addJavascriptInterface(new Bridge(), "App");
-            web.setWebViewClient(new WebViewClient() {
-                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                    if (r.isForMainFrame()) {
-                        a.openUrl(r.getUrl());
-                        return true;
-                    }
-                    return false;
-                }
-            });
-            web.setWebChromeClient(chrome);
-            stage.addView(web, Ui.fill());
+    void expand() {
+        if (!active || big) return;
+        big = true;
+        stage.setLayoutParams(Ui.frame(-1, videoHeight(), Gravity.TOP));
+        ((FrameLayout.LayoutParams) stage.getLayoutParams()).topMargin = Ui.dp(BAR);
+        stage.setElevation(0);
+        stage.setVisibility(View.VISIBLE);
+        view.setVisibility(View.VISIBLE);
+        for (View v : new View[]{view, stage}) {
+            v.setTranslationY(a.root.getHeight());
+            v.animate().translationY(0).setDuration(230).start();
         }
-        // YouTube-এর শর্ত: embed করা অ্যাপ নিজের পরিচয় (origin) জানায়
-        String origin = "https://" + a.getPackageName();
-        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                + "<meta name='referrer' content='strict-origin-when-cross-origin'>"
-                + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
-                + "</head><body><div id='p'></div><script>"
-                + "function onYouTubeIframeAPIReady(){window.pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'" + id
-                + "',playerVars:{autoplay:1,playsinline:1,rel:0,fs:1,origin:'" + origin + "'},events:{"
-                + "onReady:function(e){App.ready();e.target.playVideo()},"
-                + "onStateChange:function(e){if(e.data===0)App.ended()},"
-                + "onError:function(e){App.error(e.data)}}})}"
-                + "</script><script src='https://www.youtube.com/iframe_api' onerror='App.error(-1)'></script></body></html>";
-        web.loadDataWithBaseURL(origin + "/", html, "text/html", "utf-8", null);
+        refresh();
     }
 
-    private void problem() {
-        note.setText("এই ভিডিও এখানে চলছে না। YouTube অ্যাপে খুলতে এখানে চাপুন।");
-        note.setVisibility(View.VISIBLE);
+    void minimize() {
+        if (!big) return;
+        big = false;
+        FrameLayout.LayoutParams p = Ui.frame(Ui.dp(MINI_W), Ui.dp(MINI_H), Gravity.BOTTOM | Gravity.END);
+        p.setMargins(0, 0, Ui.dp(10), Ui.dp(76));
+        stage.animate().cancel();
+        stage.setTranslationY(0);
+        stage.setLayoutParams(p);
+        stage.setElevation(Ui.dp(6));
+        slideAway();
+        a.refreshPage();
+        a.refreshPlayer();
     }
 
-    private final class Bridge {
-        @JavascriptInterface public void ready() { a.runOnUiThread(() -> note.setVisibility(View.GONE)); }
-        @JavascriptInterface public void ended() { a.runOnUiThread(() -> { if (open) go(index + 1); }); }
-        @JavascriptInterface public void error(int code) { a.runOnUiThread(VideoPage.this::problem); }
+    private void slideAway() {
+        view.animate().translationY(a.root.getHeight()).setDuration(200)
+                .withEndAction(() -> { if (!big) view.setVisibility(View.GONE); }).start();
     }
 
-    private final class Chrome extends WebChromeClient {
-        @Override public void onShowCustomView(View v, CustomViewCallback cb) {
-            full = v;
-            fullDone = cb;
-            v.setBackgroundColor(0xFF000000);
-            a.root.addView(v, Ui.fill());
-            a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            a.root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-            a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-        }
-
-        @Override public void onHideCustomView() {
-            if (full == null) return;
-            a.root.removeView(full);
-            full = null;
-            a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            a.root.setSystemUiVisibility(0);
-            a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        }
+    void close() {
+        if (!active) return;
+        active = false;
+        playing = false;
+        if (big) slideAway();
+        big = false;
+        stage.setVisibility(View.GONE);
+        destroy();
+        a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        a.refreshPlayer();
+        a.refreshPage();
     }
 
     boolean back() {
@@ -208,32 +287,181 @@ final class VideoPage {
             cb.onCustomViewHidden();
             return true;
         }
-        if (open) {
-            close();
+        if (big) {
+            minimize();
             return true;
         }
         return false;
     }
 
-    void close() {
-        open = false;
-        destroy();
-        view.animate().translationY(a.root.getHeight()).setDuration(200)
-                .withEndAction(() -> { if (!open) view.setVisibility(View.GONE); }).start();
-        a.refreshPage();
+    // ---------- দেখানো ----------
+
+    void refresh() {
+        if (!active || index < 0) return;
+        boolean f = Store.isFav(a, current().key());
+        Ui.tint(heart, f ? R.drawable.ic_heart : R.drawable.ic_heart_off, f ? Ui.ACCENT : Ui.TEXT);
+        Ui.tint(play, playing ? R.drawable.ic_pause : R.drawable.ic_play, Ui.ON_ACCENT);
+        Ui.tint(repeat, loop == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
+                loop == PlayerService.REPEAT_OFF ? Ui.SUB : Ui.ACCENT);
+        Ui.tint(shuffle, R.drawable.ic_shuffle, unshuffled != null ? Ui.ACCENT : Ui.SUB);
+        count.setText(Ui.bn((index + 1) + " / " + queue.size()));
+        list.changed();
+        a.refreshPlayer();
     }
 
-    /** অ্যাপ আড়ালে গেলে ভিডিও থামে (YouTube-এর নিয়ম)। */
-    void pause() {
+    private void showTime() {
+        a.miniChanged();
+        if (!big || dragging) return;
+        seek.setMax(Math.max(1, (int) dur));
+        seek.setProgress((int) pos);
+        now.setText(Ui.time((long) (pos * 1000)));
+        total.setText(Ui.time((long) (dur * 1000)));
+    }
+
+    // ---------- player ----------
+
+    private void js(String code) {
+        if (web != null && ready) web.evaluateJavascript(code, null);
+    }
+
+    void toggle() { js(playing ? "pl.pauseVideo()" : "pl.playVideo()"); }
+
+    private void seekTo(float s) {
+        pos = Math.max(0, dur > 0 ? Math.min(s, dur) : s);
+        js(String.format(Locale.US, "pl.seekTo(%.1f,true)", pos));
+        showTime();
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void load(String id) {
+        if (!id.matches("[A-Za-z0-9_-]{5,20}")) return;
+        asked = id;
         if (web != null) {
-            web.evaluateJavascript("window.pl&&pl.pauseVideo&&pl.pauseVideo()", null);
-            web.onPause();
+            js("pl.loadVideoById('" + id + "')");   // তৈরি না হলে ready() নিজেই সঠিকটা চালায়
+            return;
+        }
+        try {
+            web = new WebView(a);
+        } catch (RuntimeException e) {
+            problem();
+            return;
+        }
+        web.setBackgroundColor(0xFF000000);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Bridge(), "App");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (r.isForMainFrame()) {
+                    a.openUrl(r.getUrl());
+                    return true;
+                }
+                return false;
+            }
+        });
+        web.setWebChromeClient(chrome);
+        stage.addView(web, Ui.fill());
+        // YouTube-এর শর্ত: embed করা অ্যাপ নিজের পরিচয় (origin) জানায়
+        String origin = "https://" + a.getPackageName();
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<meta name='referrer' content='strict-origin-when-cross-origin'>"
+                + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
+                + "</head><body><div id='p'></div><script>"
+                + "function onYouTubeIframeAPIReady(){window.pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'" + id
+                + "',playerVars:{autoplay:1,playsinline:1,rel:0,fs:1,origin:'" + origin + "'},events:{"
+                + "onReady:function(){App.ready();setInterval(function(){"
+                + "App.time(pl.getCurrentTime()||0,pl.getDuration()||0)},1000)},"
+                + "onStateChange:function(e){App.state(e.data)},"
+                + "onError:function(e){App.error(e.data)}}})}"
+                + "</script><script src='https://www.youtube.com/iframe_api' onerror='App.error(-1)'></script></body></html>";
+        web.loadDataWithBaseURL(origin + "/", html, "text/html", "utf-8", null);
+    }
+
+    private void problem() {
+        note.setVisibility(View.VISIBLE);
+        if (!big) a.toast("এই ভিডিও এখানে চলছে না");
+    }
+
+    private final class Bridge {
+        private final String first = asked;
+
+        private void ui(Runnable r) { a.runOnUiThread(() -> { if (active && web != null) r.run(); }); }
+
+        @JavascriptInterface public void ready() {
+            ui(() -> {
+                ready = true;
+                js(first.equals(asked) ? "pl.playVideo()" : "pl.loadVideoById('" + asked + "')");
+            });
+        }
+
+        @JavascriptInterface public void state(int s) {
+            ui(() -> {
+                boolean p = s == 1 || s == 3;
+                if (p && hidden) {
+                    js("pl.pauseVideo()");
+                    return;
+                }
+                if (p && note.getVisibility() == View.VISIBLE) note.setVisibility(View.GONE);
+                if (p != playing) {
+                    playing = p;
+                    if (p) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    refresh();
+                }
+                if (s == 0) ended();
+            });
+        }
+
+        @JavascriptInterface public void time(float p, float d) {
+            ui(() -> {
+                if (!playing) return;
+                pos = p;
+                if (d > 0) dur = d;
+                showTime();
+            });
+        }
+
+        @JavascriptInterface public void error(int code) { ui(VideoPage.this::problem); }
+    }
+
+    private final class Chrome extends WebChromeClient {
+        @Override public void onShowCustomView(View v, CustomViewCallback cb) {
+            full = v;
+            fullDone = cb;
+            v.setBackgroundColor(0xFF000000);
+            v.setElevation(Ui.dp(20));
+            a.root.addView(v, Ui.fill());
+            a.root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }
+
+        @Override public void onHideCustomView() {
+            if (full == null) return;
+            a.root.removeView(full);
+            full = null;
+            a.root.setSystemUiVisibility(0);
+            a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         }
     }
 
-    void resume() { if (web != null) web.onResume(); }
+    void pause() { js("pl.pauseVideo()"); }
+
+    /** অ্যাপ আড়ালে গেলে ভিডিও থামে (YouTube-এর নিয়ম)। */
+    void hide() {
+        hidden = true;
+        pause();
+        if (web != null) web.postDelayed(() -> { if (hidden && web != null) web.onPause(); }, 400);
+    }
+
+    void resume() {
+        hidden = false;
+        if (web != null) web.onResume();
+    }
 
     void destroy() {
+        ready = false;
         if (web != null) {
             stage.removeView(web);
             web.destroy();

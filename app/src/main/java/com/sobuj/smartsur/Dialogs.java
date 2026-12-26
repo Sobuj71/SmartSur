@@ -210,7 +210,10 @@ final class Dialogs {
     static void track(MainActivity a, Track t, String playlist) {
         boolean fav = Store.isFav(a, t.key());
         Ui.Sheet s = new Ui.Sheet(a, t.title, t.artist);
-        if (!t.online()) {
+        if (t.online() && a.videoActive()) {
+            s.item(R.drawable.ic_next, "এর পরেই চালান", null, false, () -> a.queueVideo(t, true));
+            s.item(R.drawable.ic_playlist, "queue-র শেষে যোগ", null, false, () -> a.queueVideo(t, false));
+        } else if (!t.online()) {
             s.item(R.drawable.ic_next, "এর পরেই বাজান", null, false, () -> {
                 if (a.service != null) a.service.playNext(t);
                 a.toast("এই গানের পরে বাজবে");
