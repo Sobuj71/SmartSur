@@ -71,6 +71,9 @@ public class PlayerService extends Service {
     private String artKey = "";
     private long sleepAt = 0;
     private boolean sleepAtEnd = false;
+    private boolean extActive = false, extPlaying = false;
+    private Track extTrack = null;
+    private Runnable extPrev, extToggle, extNext, extClose;
     private final Runnable sleeper = () -> {
         clearSleep();
         pause();
@@ -111,11 +114,11 @@ public class PlayerService extends Service {
         }
         session = new MediaSession(this, "SmartSur");
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { resume(); }
-            @Override public void onPause() { pause(); }
-            @Override public void onStop() { close(); }
-            @Override public void onSkipToNext() { next(); }
-            @Override public void onSkipToPrevious() { prev(); }
+            @Override public void onPlay() { if (extActive && extToggle != null) extToggle.run(); else resume(); }
+            @Override public void onPause() { if (extActive && extToggle != null) extToggle.run(); else pause(); }
+            @Override public void onStop() { if (extActive && extClose != null) extClose.run(); else close(); }
+            @Override public void onSkipToNext() { if (extActive && extNext != null) extNext.run(); else next(); }
+            @Override public void onSkipToPrevious() { if (extActive && extPrev != null) extPrev.run(); else prev(); }
             @Override public void onSeekTo(long pos) { seekTo((int) pos); }
         });
         registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
@@ -533,6 +536,58 @@ public class PlayerService extends Service {
             }
         } else {
             getSystemService(NotificationManager.class).notify(NOTIF_ID, n);
+        }
+    }
+
+
+    void bindExternal(Runnable prev, Runnable toggle, Runnable next, Runnable close) {
+        extPrev = prev;
+        extToggle = toggle;
+        extNext = next;
+        extClose = close;
+    }
+
+    void updateExternal(Track t, boolean playing, Bitmap bmp) {
+        extActive = true;
+        extTrack = t;
+        extPlaying = playing;
+        if (bmp != null) art = bmp;
+        Notification n = notification(t);
+        if (!foreground) {
+            Intent self = new Intent(this, PlayerService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(self);
+            else startService(self);
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            } else {
+                startForeground(NOTIF_ID, n);
+            }
+            foreground = true;
+        } else {
+            getSystemService(NotificationManager.class).notify(NOTIF_ID, n);
+        }
+        MediaMetadata.Builder mm = new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, t.title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist);
+        if (art != null) mm.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+        session.setMetadata(mm.build());
+        session.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                        | PlaybackState.ACTION_STOP)
+                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 0, 1f)
+                .build());
+        session.setActive(true);
+    }
+
+    void clearExternal() {
+        if (!extActive) return;
+        extActive = false;
+        extPlaying = false;
+        extTrack = null;
+        if (foreground && !isPlaying()) {
+            stopForeground(true);
+            foreground = false;
         }
     }
 

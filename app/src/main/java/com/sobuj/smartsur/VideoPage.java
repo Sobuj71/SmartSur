@@ -356,6 +356,25 @@ final class VideoPage {
         applyStageVisibility();
         slideAway();
         a.refreshPage();
+
+        if (a.service != null) {
+            a.service.bindExternal(
+                () -> a.runOnUiThread(() -> { if (pos > 3) seekTo(0); else go(index - 1); }),
+                () -> a.runOnUiThread(this::toggle),
+                () -> a.runOnUiThread(this::next),
+                () -> a.runOnUiThread(this::close)
+            );
+            if (audioOnly && current() != null) {
+                Track t = current();
+                Art.load(a, t, 256, b -> {
+                    if (active && audioOnly && current() != null && current().key().equals(t.key())) {
+                        a.service.updateExternal(t, playing, b);
+                    }
+                });
+            } else {
+                a.service.clearExternal();
+            }
+        }
         a.refreshPlayer();
     }
 
