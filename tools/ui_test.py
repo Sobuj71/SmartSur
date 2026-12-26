@@ -159,6 +159,23 @@ def home_used():
         sh("input", "swipe", "500", "1450", "500", "750"); time.sleep(1.5)
     check("বেশি শোনা গান", "আপনার বেশি শোনা গান" in seen); check("এই সপ্তাহ", "আপনার এই সপ্তাহ" in seen)
 
+def front():
+    return PKG in "".join(l for l in sh("dumpsys", "activity", "activities").splitlines() if "topResumedActivity" in l)
+
+def back_test():
+    """Settings থেকে নানাভাবে বের হলে অ্যাপ খোলা থাকে কি না।"""
+    swipe = lambda: (sh("input", "swipe", "2", "1200", "500", "1200", "150"), time.sleep(1.8))
+    def begin():
+        sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(5)
+    begin(); menu("সেটিংস"); back(); check("সেটিংস → Back: অ্যাপ খোলা", front()); shot("70_back")
+    begin(); menu("সেটিংস"); swipe(); check("সেটিংস → পাশ থেকে টান: অ্যাপ খোলা", front()); shot("71_swipe")
+    begin(); menu("লাইব্রেরি"); menu("সেটিংস"); back()
+    check("লাইব্রেরি → সেটিংস → Back: অ্যাপ খোলা", front()); check("আগের পাতায় (লাইব্রেরি) ফেরে", find("অ্যালবাম") is not None); shot("72_library")
+    begin(); menu("সেটিংস"); tap("থিম"); tap("হালকা", 3); back(); check("থিম বদলে Back: অ্যাপ খোলা", front()); shot("73_theme")
+    begin(); menu("সেটিংস"); tap("ইকুয়ালাইজার"); back(); check("ডায়ালগ বন্ধ, অ্যাপ খোলা", front()); back(); check("তারপর Back: অ্যাপ খোলা", front())
+    begin(); menu("সেটিংস"); back(); back(); check("দুবার Back: অ্যাপ খোলা", front()); shot("74_twice")
+    sh("input", "keyevent", "4"); sh("input", "keyevent", "4"); time.sleep(2); check("হোমে পরপর দুবার Back: অ্যাপ থেকে বের হয়", not front())
+
 def main():
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
@@ -166,6 +183,8 @@ def main():
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
     if os.environ.get("ONLY") == "radio":
         radio(); finish(); return
+    if os.environ.get("ONLY") == "back":
+        back_test(); finish(); return
     if os.environ.get("ONLY") == "home":
         home_used(); finish(); return
     if os.environ.get("ONLY") == "signin":
