@@ -476,12 +476,14 @@ public class MainActivity extends Activity {
 
     private void show() {
         Page p = stack.get(stack.size() - 1);
+        boolean first = content.getChildCount() == 0;   // অ্যাপ খোলার সময় নয়, শুধু পাতা বদলে
         content.removeAllViews();
         content.addView(p.view, Ui.fill());
-        p.view.setAlpha(0);
-        p.view.setTranslationY(Ui.dp(14));
-        p.view.animate().alpha(1).translationY(0).setDuration(190)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).withLayer().start();
+        p.view.animate().cancel();
+        p.view.setAlpha(first ? 1 : 0);
+        p.view.setTranslationY(first ? 0 : Ui.dp(14));
+        if (!first) p.view.animate().alpha(1).translationY(0).setDuration(190)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
         topBar.setVisibility(p.ownBar ? View.GONE : View.VISIBLE);
         barTitle.setText(p.title);
         Ui.tint(navBtn, stack.size() > 1 ? R.drawable.ic_back : R.drawable.ic_menu, Ui.TEXT);
