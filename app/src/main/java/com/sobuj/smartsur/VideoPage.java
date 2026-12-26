@@ -442,7 +442,15 @@ final class VideoPage {
         if (web != null && ready) web.evaluateJavascript(code, null);
     }
 
-    void toggle() { userPaused = playing; js(playing ? "pl.pauseVideo()" : "pl.playVideo()"); }
+    void toggle() {
+        boolean wantPlay = !playing;
+        userPaused = !wantPlay;
+        playing = wantPlay;
+        if (web != null) {
+            web.evaluateJavascript(wantPlay ? "if(window.pl && pl.playVideo) pl.playVideo();" : "if(window.pl && pl.pauseVideo) pl.pauseVideo();", null);
+        }
+        refresh();
+    }
 
     private void seekTo(float s) {
         pos = Math.max(0, dur > 0 ? Math.min(s, dur) : s);
@@ -526,7 +534,7 @@ final class VideoPage {
                     else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                     refresh();
                 }
-                if (s == 2 && (inPip || audioOnly) && !userPaused) { js("pl.playVideo()"); }
+                if (s == 2 && (inPip || audioOnly) && !userPaused) { web.postDelayed(() -> { if (!userPaused && active && (inPip || audioOnly)) js("pl.playVideo()"); }, 400); }
                 if (s == 0) ended();
             });
         }
