@@ -1203,6 +1203,10 @@ public class MainActivity extends Activity {
             }
 
             c = section(v, L.s("App", "অ্যাপ"));
+            String cloudEmail = BackupClient.getEmail(this);
+            setting(c, L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"),
+                    cloudEmail != null ? cloudEmail : L.s("Sync, profile picture & auto-backup", "সিঙ্ক, প্রোফাইল ছবি ও অটো-ব্যাকআপ"),
+                    null, x -> startActivity(new Intent(this, CloudBackupActivity.class)));
             setting(c, L.s("Privacy", "গোপনীয়তা"), L.s("Favorites, playlists and history stay on this phone. Videos and search run through YouTube.", "পছন্দ, প্লেলিস্ট ও হিস্টরি শুধু এই ফোনেই থাকে। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।"), null, null);
         };
         return p;
