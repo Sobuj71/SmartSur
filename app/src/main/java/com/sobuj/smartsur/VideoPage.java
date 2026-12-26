@@ -584,8 +584,8 @@ final class VideoPage {
                 stage.setClipToOutline(true);
             }
             if (web != null) {
-                web.setScaleX(1.32f);
-                web.setScaleY(1.32f);
+                web.setScaleX(1.55f);
+                web.setScaleY(1.55f);
             }
             wave.setPlaying(false);
             stage.setAlpha(1f);
