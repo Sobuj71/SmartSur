@@ -199,7 +199,14 @@ def smooth():
     sh("cmd", "media_session", "dispatch", "play"); a = title(); move(w * .8, h * .3, w * .15, h * .3, 250, 2.5); b = title(); check("পাশে টানলে পরের গান", a != b, f"{a} → {b}"); shot("85_next")
     move(w * .2, h * .3, w * .85, h * .3, 250, 2.5); check("উল্টো টানলে আগের গান", title() == a, str(title()))
     move(w / 2, h * .3, w / 2, h * .33, 200); check("অল্প টানলে player থাকে", find("তালিকা খুলুন") is not None)
-    move(w / 2, h * .25, w / 2, h * .8, 300); check("নিচে টানলে player নামে", find("তালিকা খুলুন") is None and playing()); shot("86_closed")
+    good = 0
+    for i in range(8):
+        if i % 2: sh("input", "tap", str(w // 2), str(int(h * .3)))   # চাপার পরপর টান
+        move(w / 2, h * .25, w / 2, h * .8, 300)
+        if find("তালিকা খুলুন") is None: good += 1
+        else: shot(f"86_stuck_{i}")
+        tap("player খুলুন", 1.5, True) if i < 7 and find("তালিকা খুলুন") is None else None
+    check("নিচে টানলে player নামে", good == 8 and playing(), f"{good}/8"); shot("86_closed")
     sh("dumpsys", "gfxinfo", PKG, "reset"); tap("player খুলুন", 1, True)
     for _ in range(3):
         move(w / 2, h * .95, w / 2, h * .3, 400, .6); move(w / 2, h * .11, w / 2, h * .8, 400, .6)
@@ -282,7 +289,7 @@ def everything():
     shot("00_home"); check("হোমে মিক্স", find("আজকের মিক্স") is not None)
     for i in range(4):
         sh("input", "swipe", "500", "1700", "500", "500"); time.sleep(1.2); shot(f"00_home_{i}")
-    tap("রেডিও", 4, True); back(); check("Back-এ হোমে ফেরে", find("সব") is not None)
+    tap("রেডিও", 4, True); back(); check("Back-এ হোমে ফেরে, আগের জায়গায়", find("হোম") is not None and find("ফোনের গান") is None); tap("হোম", 2, True); check("হোম আবার চাপলে ওপরে", find("ফোনের গান") is not None)
     tap("YouTube", 4); shot("00_home_yt"); tap("সব"); tap("আজকের মিক্স", 2); shot("00_mix"); check("মিক্সের গান", find("Night Drive") is not None); back()
     menu("আবিষ্কার"); time.sleep(6); shot("01_discover")
     def playlist_node():

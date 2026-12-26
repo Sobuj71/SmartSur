@@ -472,6 +472,7 @@ final class NowPlaying {
 
         @Override boolean extra(MotionEvent e) {
             if (pinch == null) return false;
+            pinch.setQuickScaleEnabled(false);   // চাপার পরপর এক আঙুলে টানা যেন zoom না ধরে
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) pinched = false;
             pinch.onTouchEvent(e);
             return pinched || e.getPointerCount() > 1;
