@@ -15,6 +15,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -492,8 +493,8 @@ final class VideoPage {
                     if (s == Player.STATE_READY) {
                         ready = true;
                         playing = exo.isPlaying();
-                        pos = exo.getCurrentPosition() / 1000.0;
-                        dur = Math.max(0, exo.getDuration() / 1000.0);
+                        pos = exo.getCurrentPosition() / 1000.0f;
+                        dur = Math.max(0f, exo.getDuration() / 1000.0f);
                         showTime();
                     } else if (s == Player.STATE_ENDED) {
                         playing = false;
@@ -509,8 +510,8 @@ final class VideoPage {
             exoHandler.postDelayed(new Runnable() {
                 @Override public void run() {
                     if (exo != null && playing) {
-                        pos = exo.getCurrentPosition() / 1000.0;
-                        dur = Math.max(0, exo.getDuration() / 1000.0);
+                        pos = exo.getCurrentPosition() / 1000.0f;
+                        dur = Math.max(0f, exo.getDuration() / 1000.0f);
                         showTime();
                     }
                     exoHandler.postDelayed(this, 1000);
