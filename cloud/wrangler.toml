@@ -1,0 +1,8 @@
+name = "smartsur-backup-api"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "smartsur-backup-db"
+database_id = "e223393a-14c8-4cb3-a816-2ceecee4ad2b"
