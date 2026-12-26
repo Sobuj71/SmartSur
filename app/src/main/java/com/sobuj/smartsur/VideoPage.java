@@ -240,6 +240,8 @@ final class VideoPage {
     private void place() {
         float h = mid.getHeight();
         panel.setTranslationY(h * (1 - listAt));
+        int layer = listAt > 0 && listAt < 1 ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
+        if (mid.getLayerType() != layer) mid.setLayerType(layer, null);
         mid.setAlpha(Math.max(0, 1 - listAt * 1.5f));
         mid.setTranslationY(-h * .25f * listAt);
         mid.setVisibility(listAt == 1 ? View.INVISIBLE : View.VISIBLE);

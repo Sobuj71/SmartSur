@@ -200,7 +200,24 @@ def smooth():
     sh("dumpsys", "gfxinfo", PKG, "reset"); tap("player খুলুন", 1, True)
     for _ in range(3):
         move(w / 2, h * .95, w / 2, h * .3, 400, .6); move(w / 2, h * .11, w / 2, h * .8, 400, .6)
-    results.append("info  " + " | ".join(l.strip() for l in sh("dumpsys", "gfxinfo", PKG).splitlines() if re.search("Total frames|Janky frames:|50th perc|90th perc", l)))
+    results.append("info  " + " | ".join(l.strip() for l in sh("dumpsys", "gfxinfo", PKG).splitlines() if re.search("Total frames|Janky frames:|50th perc|90th perc|Slow UI thread|Slow issue draw", l)))
+
+def smooth_video():
+    size = re.findall(r"\d+", sh("wm", "size")); w, h = int(size[0]), int(size[1])
+    def move(x1, y1, x2, y2, ms=300, wait=1.5):
+        sh("input", "swipe", *[str(int(v)) for v in (x1, y1, x2, y2, ms)]); time.sleep(wait)
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(9)
+    tap("YouTube", 2); n = find("বাংলাদেশে এখন জনপ্রিয়")
+    if n is None:
+        results.append("FAIL  হোমে YouTube সারি আসেনি (সীমা শেষ হতে পারে)"); shot("90_none"); return
+    y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .08))); time.sleep(12); shot("90_video")
+    check("ভিডিও পাতা", find("পরের ভিডিও") is not None)
+    n = find("এরপর"); x, y = center(n)
+    move(x, y, x, h * .4); shot("91_video_list"); check("ভিডিওর তালিকা ওঠে, ভিডিও থাকে", center(find("এরপর"))[1] < y - h * .1)
+    back(); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None and abs(center(find("এরপর"))[1] - y) < 20)
+    tap("ভিডিওর quality"); shot("92_quality"); check("quality-র নির্দেশনা", find("Auto") is not None); back()
+    n = find("ভিডিও পছন্দ"); x2, y2 = center(n); move(w * .3, y2, w * .3, h * .95, 250); shot("93_video_mini"); check("টেনে ভিডিও পাতা নামে", find("ভিডিও বন্ধ করুন") is not None)
+    tap("ভিডিও বন্ধ করুন", 2)
 
 def main():
     if os.environ.get("ONLY") == "language":
@@ -210,7 +227,7 @@ def main():
     if os.environ.get("ONLY") == "radio":
         radio(); finish(); return
     if os.environ.get("ONLY") == "smooth":
-        smooth(); finish(); return
+        smooth(); smooth_video(); finish(); return
     if os.environ.get("ONLY") == "back":
         back_test(); finish(); return
     if os.environ.get("ONLY") == "home":

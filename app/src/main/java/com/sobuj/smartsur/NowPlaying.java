@@ -128,6 +128,7 @@ final class NowPlaying {
         hero.setOnTouchListener(new Hold(true));
         hero.setOnClickListener(v -> { if (!lyricsOn && listAt == 0) zoomTo(zoom > .5f ? 0 : 1); });
         art.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> view.post(this::place));
+        rest.setPadding(0, 0, 0, Ui.dp(12));
         page.addView(rest, Ui.lp(-1, -2));
 
         // নাম ও পছন্দ
@@ -400,6 +401,12 @@ final class NowPlaying {
         float p = listAt, w = view.getWidth(), s0 = art.getWidth();
         panel.setTranslationY(travel() * (1 - p));
         float out = Math.max(0, 1 - p * 2.2f), in = Math.max(0, (p - .6f) / .4f);
+        // মিলিয়ে যাওয়ার সময় একবার আঁকা ছবিটাই সরে, তাই প্রতি ফ্রেমে কাজ কম
+        int layer = out > 0 && out < 1 ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
+        if (rest.getLayerType() != layer) {
+            rest.setLayerType(layer, null);
+            bar.setLayerType(layer, null);
+        }
         bar.setAlpha(out);
         bar.setVisibility(out == 0 ? View.INVISIBLE : View.VISIBLE);
         rest.setAlpha(out);
