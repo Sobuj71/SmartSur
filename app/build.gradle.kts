@@ -51,12 +51,26 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 }
 
+packaging {
+        resources {
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
+        }
+    }
 dependencies {
     // পুরোনো kotlin-stdlib-jdk7/8 একই class দুবার না আনার জন্য
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
     // Google sign in (YouTube account)
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+    // Native ExoPlayer (Media3) - No YouTube logo / clean PiP
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    // NewPipeExtractor to fetch direct YouTube stream URLs
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.24.4")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.2")
 }
