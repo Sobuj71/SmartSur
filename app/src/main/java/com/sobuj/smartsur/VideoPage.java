@@ -494,7 +494,7 @@ final class VideoPage {
                 + "<style>iframe{pointer-events:none !important;}html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
                 + "</head><body><div id='p'></div><script>"
                 + "Object.defineProperty(document,'hidden',{get:function(){return false;}});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';}});document.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation();},true);function onYouTubeIframeAPIReady(){window.pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'" + id
-                + "',playerVars:{controls:0,modestbranding:1,rel:0,fs:0,iv_load_policy:3,disablekb:1,autoplay:1,playsinline:1,rel:0,fs:0,origin:'" + origin + "'},events:{"
+                + "',playerVars:{controls:0,modestbranding:1,showinfo:0,rel:0,fs:0,iv_load_policy:3,disablekb:1,autoplay:1,playsinline:1,origin:'" + origin + "'},events:{"
                 + "onReady:function(){App.ready();setInterval(function(){"
                 + "App.time(pl.getCurrentTime()||0,pl.getDuration()||0)},1000)},"
                 + "onStateChange:function(e){App.state(e.data)},"
@@ -579,6 +579,14 @@ final class VideoPage {
         if (inPip) {
             view.setVisibility(View.GONE);
             audioHero.setVisibility(View.GONE);
+            if (stage != null) {
+                stage.setClipChildren(true);
+                stage.setClipToOutline(true);
+            }
+            if (web != null) {
+                web.setScaleX(1.32f);
+                web.setScaleY(1.32f);
+            }
             wave.setPlaying(false);
             stage.setAlpha(1f);
             stage.setVisibility(View.VISIBLE);
@@ -606,6 +614,10 @@ final class VideoPage {
                 }
             }, 250);
         } else {
+            if (web != null) {
+                web.setScaleX(1.0f);
+                web.setScaleY(1.0f);
+            }
             stage.setElevation(0);
             stage.setAlpha(0f);
             stage.setVisibility(View.GONE);
