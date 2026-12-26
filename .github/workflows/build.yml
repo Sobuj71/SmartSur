@@ -4,9 +4,17 @@ on:
   push:
     branches: ['main']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "ফোনে আপডেট হিসেবে ছাড়া হবে"
+        type: boolean
+        default: false
+      notes:
+        description: "এই আপডেটে যা নতুন"
+        default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -57,6 +65,10 @@ jobs:
             echo "SMARTSUR_KEY_ALIAS=$ALIAS"
             echo "SMARTSUR_KEYSTORE_PASSWORD=$KS_PASS"
           } >> "$GITHUB_ENV"
+          # আপডেট ফাইলের চাবি সাইনিং password থেকে একমুখীভাবে বানানো; এখান থেকে password ফেরানো যায় না
+          UK=$(printf 'smartsur-update-v1' | KS_PASS="$KS_PASS" python3 -c 'import hmac,os,sys;print(hmac.new(os.environ["KS_PASS"].encode(),sys.stdin.buffer.read(),"sha256").hexdigest())')
+          echo "::add-mask::$UK"
+          echo "UPDATE_KEY=$UK" >> "$GITHUB_ENV"
           echo "::notice::স্থায়ী key দিয়ে সাইন হবে ($TYPE)"
 
       - name: Release APK বানানো
@@ -69,3 +81,17 @@ jobs:
         with:
           name: SmartSur-release
           path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 3
+
+      - name: আপডেট হিসেবে ছাড়া
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          export IV=$(openssl rand -hex 16)
+          openssl enc -aes-256-cbc -K "$UPDATE_KEY" -iv "$IV" -in "$APK" -out SmartSur.bin
+          export SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          python3 -c 'import json,os;e=os.environ;json.dump({"code":int(e["APP_VERSION_CODE"]),"version":e["APP_VERSION_NAME"],"sha256":e["SHA"],"iv":e["IV"],"notes":e["NOTES"]},open("update.json","w"),ensure_ascii=False)'
+          gh release create "v$APP_VERSION_NAME" SmartSur.bin update.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SmartSur $APP_VERSION_NAME" --notes "${NOTES:-SmartSur আপডেট}" --latest

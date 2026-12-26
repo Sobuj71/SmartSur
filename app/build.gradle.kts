@@ -17,6 +17,11 @@ android {
         buildConfigField("String", "YOUTUBE_API_KEY", "\"$ytKey\"")
     }
 
+    defaultConfig {
+        // আপডেট ফাইল খোলার চাবি; শুধু release workflow দেয়
+        buildConfigField("String", "UPDATE_KEY", "\"${System.getenv("UPDATE_KEY") ?: ""}\"")
+    }
+
     buildFeatures {
         buildConfig = true
     }

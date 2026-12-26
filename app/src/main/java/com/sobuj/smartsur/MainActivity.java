@@ -80,6 +80,8 @@ public class MainActivity extends Activity {
     private NowPlaying nowPlaying;
     private VideoPage video;
     private Toast toast;
+    private boolean visible = false, installOnReturn = false;
+    private static String offered = "";
 
     private final ServiceConnection conn = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName n, IBinder b) {
@@ -1073,11 +1075,78 @@ public class MainActivity extends Activity {
             setting(c, "YouTube account", in ? (who.isEmpty() ? "Sign in করা আছে" : who) : "নিজের প্লেলিস্ট ও like আনুন",
                     Ui.pill(this, in ? "Sign out" : "Sign in", !in, x -> { if (in) askSignOut(); else openRoot(MINE); }), null);
 
+            c = section(v, "আপডেট");
+            if (Updater.supported()) {
+                check(c, "নিজে থেকে আপডেট", "নতুন সংস্করণ এলে নিজেই নামাবে ও বসাবে", "auto_update", true, () -> {
+                    if (Updater.auto(this)) Updater.check(this);
+                });
+                TextView b = Ui.pill(this, Updater.state == Updater.READY ? "বসান" : "দেখুন", Updater.state == Updater.READY,
+                        x -> { if (Updater.state == Updater.READY) installUpdate(); else Updater.check(this); });
+                setting(c, "সংস্করণ " + BuildConfig.VERSION_NAME, updateText(), b, null);
+            } else {
+                setting(c, "সংস্করণ " + BuildConfig.VERSION_NAME, "এই পরীক্ষামূলক build-এ আপডেট নেই", null, null);
+            }
+
             c = section(v, "অ্যাপ");
-            setting(c, "সংস্করণ", null, value(BuildConfig.VERSION_NAME), null);
             setting(c, "গোপনীয়তা", "পছন্দ, প্লেলিস্ট ও হিস্টরি শুধু এই ফোনেই থাকে। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।", null, null);
         };
         return p;
+    }
+
+    // ---------- আপডেট ----------
+
+    private String updateText() {
+        switch (Updater.state) {
+            case Updater.CHECKING: return "নতুন সংস্করণ খোঁজা হচ্ছে…";
+            case Updater.LATEST: return "এটাই সবচেয়ে নতুন";
+            case Updater.DOWNLOADING: return Updater.version + " নামছে…";
+            case Updater.READY: return Updater.version + " বসানোর জন্য তৈরি";
+            case Updater.INSTALLING: return Updater.version + " বসছে…";
+            case Updater.FAILED: return Updater.error;
+            default: return "নতুন সংস্করণ আছে কি না দেখুন";
+        }
+    }
+
+    private void updateChanged() {
+        if (top().root == SETTINGS) refreshPage();
+        if (Updater.confirm != null && visible) {
+            Intent i = Updater.confirm;
+            Updater.confirm = null;
+            startActivity(i);
+        } else if (Updater.state == Updater.READY && visible && Updater.auto(this)
+                && !Updater.version.equals(offered)) {
+            offered = Updater.version;
+            // নীরবে বসানো গেলে অ্যাপ থেকে বেরোলে বসবে, নাহলে একবার জিজ্ঞেস
+            if (!Updater.silent(this)) offerUpdate();
+        }
+    }
+
+    private void offerUpdate() {
+        new Ui.Sheet(this, "নতুন আপডেট " + Updater.version, null)
+                .view(Ui.text(this, Updater.notes.isEmpty() ? "আগেরটার ওপরেই বসবে, কিছু মুছবে না।"
+                        : Updater.notes + "\n\nআগেরটার ওপরেই বসবে, কিছু মুছবে না।", 15, Ui.TEXT, false))
+                .buttons("পরে", null, "বসান", this::installUpdate).show();
+    }
+
+    private void installUpdate() {
+        if (Updater.allowed(this)) {
+            Updater.install(this);
+            return;
+        }
+        new Ui.Sheet(this, "একবার অনুমতি লাগবে", null)
+                .view(Ui.text(this, "পরের পর্দায় SmartSur-এর পাশের সুইচ চালু করে ফিরে আসুন। "
+                        + "এই অনুমতি ছাড়া Android অ্যাপকে নিজের আপডেট বসাতে দেয় না।", 15, Ui.TEXT, false))
+                .buttons("পরে", null, "খুলুন", () -> {
+                    installOnReturn = true;
+                    startActivity(Updater.allowScreen(this));
+                }).show();
+    }
+
+    /** গান বা ভিডিও না চললে, অ্যাপ থেকে বেরোনোর পর চুপচাপ বসানো। */
+    private void installQuietly() {
+        if (visible || Updater.state != Updater.READY || !Updater.auto(this) || !Updater.silent(this)) return;
+        if (service != null && service.isPlaying() || video.active()) return;
+        Updater.install(this);
     }
 
     private void restyle() {
@@ -1271,13 +1340,45 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    @Override protected void onStart() { super.onStart(); scan(); }
-    @Override protected void onResume() { super.onResume(); video.resume(); }
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+        Updater.listener = this::updateChanged;
+        scan();
+        long seen = Store.num(this, "seen_code", 0);
+        if (seen != BuildConfig.VERSION_CODE) {
+            Store.setNum(this, "seen_code", BuildConfig.VERSION_CODE);
+            if (seen > 0) toast("SmartSur " + BuildConfig.VERSION_NAME + " বসেছে");
+        }
+        Updater.autoCheck(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        video.resume();
+        if (installOnReturn) {
+            installOnReturn = false;
+            if (Updater.allowed(this)) Updater.install(this);
+        } else if (Updater.confirm != null) {
+            updateChanged();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        visible = false;
+        handler.postDelayed(this::installQuietly, 3000);
+        super.onStop();
+    }
+
     @Override protected void onPause() { video.hide(); super.onPause(); }
 
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        Updater.listener = null;
         video.destroy();
         if (service != null) service.setListener(null);
         unbindService(conn);
