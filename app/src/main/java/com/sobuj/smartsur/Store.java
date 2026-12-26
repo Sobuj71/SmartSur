@@ -157,6 +157,57 @@ final class Store {
             r.remove(r.size() - 1);
         }
         prefs(c).edit().putString(RECENT, new JSONArray(r).toString()).apply();
+        count(c, key);
+    }
+
+    // ---------- কত বার শোনা হলো (শুধু এই ফোনে) ----------
+
+    /** স্থানীয় সময়ে দিনের নম্বর। */
+    static long today() {
+        long t = System.currentTimeMillis();
+        return Math.floorDiv(t + java.util.TimeZone.getDefault().getOffset(t), 86400000L);
+    }
+
+    private static JSONObject json(Context c, String k) {
+        try {
+            return new JSONObject(prefs(c).getString(k, "{}"));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    private static void count(Context c, String key) {
+        JSONObject p = json(c, "plays"), d = json(c, "days");
+        long now = today();
+        try {
+            p.put(key, p.optInt(key) + 1);
+            d.put(String.valueOf(now), d.optInt(String.valueOf(now)) + 1);
+        } catch (JSONException e) {
+            return;
+        }
+        for (java.util.Iterator<String> i = d.keys(); i.hasNext(); ) if (Long.parseLong(i.next()) < now - 30) i.remove();
+        if (p.length() > 1500) for (java.util.Iterator<String> i = p.keys(); i.hasNext(); ) if (p.optInt(i.next()) < 2) i.remove();
+        prefs(c).edit().putString("plays", p.toString()).putString("days", d.toString()).apply();
+    }
+
+    /** অন্তত min বার শোনা গান, বেশি শোনা আগে। */
+    static List<String> top(Context c, int min) {
+        JSONObject p = json(c, "plays");
+        List<String> l = new ArrayList<>();
+        for (java.util.Iterator<String> i = p.keys(); i.hasNext(); ) {
+            String k = i.next();
+            if (p.optInt(k) >= min) l.add(k);
+        }
+        Collections.sort(l, (x, y) -> p.optInt(y) - p.optInt(x));
+        return l;
+    }
+
+    /** গত ৭ দিনের গণনা; শেষেরটা আজ। */
+    static int[] week(Context c) {
+        JSONObject d = json(c, "days");
+        int[] out = new int[7];
+        for (int i = 0; i < 7; i++) out[i] = d.optInt(String.valueOf(today() - 6 + i));
+        return out;
     }
 
     // ---------- প্লেলিস্ট ----------
@@ -255,6 +306,6 @@ final class Store {
     }
 
     static void clearRecent(Context c) {
-        prefs(c).edit().remove(RECENT).apply();
+        prefs(c).edit().remove(RECENT).remove("plays").remove("days").apply();
     }
 }

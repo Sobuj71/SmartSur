@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -45,13 +44,14 @@ import java.util.Random;
 public class MainActivity extends Activity {
 
     private static final int REQ = 7;
-    private static final int DISCOVER = 0, LIBRARY = 1, RADIO = 2, FAV = 3, LISTS = 4, HISTORY = 5, MINE = 6,
-            SETTINGS = 7;
+    static final int HOME = 0, DISCOVER = 1, LIBRARY = 2, RADIO = 3, FAV = 4, LISTS = 5, HISTORY = 6, MINE = 7,
+            SETTINGS = 8;
+    private static final int[] NAV = {HOME, DISCOVER, RADIO, LIBRARY, LISTS};
     private static String[] menu() {
-        return new String[]{L.s("Discover", "আবিষ্কার"), L.s("Library", "লাইব্রেরি"), L.s("Radio", "রেডিও"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
+        return new String[]{L.s("Home", "হোম"), L.s("Discover", "আবিষ্কার"), L.s("Library", "লাইব্রেরি"), L.s("Radio", "রেডিও"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
             L.s("Settings", "সেটিংস")};
     }
-    private static final int[] ICONS = {R.drawable.ic_trending, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
+    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_trending, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
             R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune};
     private static int reopen = -1;   // থিম বদলালে একই পাতায় ফেরা
 
@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     private boolean loaded = false, restored = false;
     private Runnable onService;
 
+    private LinearLayout nav;
     private LinearLayout topBar, mini, drawer, menuBox;
     private FrameLayout content;
     private View scrim, miniLine;
@@ -137,7 +138,7 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         bindService(new Intent(this, PlayerService.class), conn, BIND_AUTO_CREATE);
-        int first = reopen >= 0 ? reopen : isOnline() ? DISCOVER : LIBRARY;
+        int first = reopen >= 0 ? reopen : HOME;
         reopen = -1;
         openRoot(first);
         if (!hasAudio()) requestPermissions(perms(), REQ);
@@ -159,11 +160,6 @@ public class MainActivity extends Activity {
     private void whenService(Runnable r) {
         if (service != null) r.run();
         else onService = r;
-    }
-
-    private boolean isOnline() {
-        ConnectivityManager m = getSystemService(ConnectivityManager.class);
-        return m != null && m.getActiveNetwork() != null;
     }
 
     // ---------- কাঠামো ----------
@@ -238,8 +234,34 @@ public class MainActivity extends Activity {
         mini.addView(r);
         mini.addView(miniLine, Ui.lp(-1, Ui.dp(2)));
         mini.setVisibility(View.GONE);
-        main.addView(mini, Ui.lp(-1, -2, 12, 4, 12, 10));
+        main.addView(mini, Ui.lp(-1, -2, 12, 4, 12, 6));
+        nav = Ui.row(this);
+        nav.setPadding(Ui.dp(8), 0, Ui.dp(8), Ui.dp(4));
+        main.addView(nav);
         root.addView(main, Ui.fill());
+    }
+
+    /** নিচের বার: সবচেয়ে লাগা পাঁচটা পাতা। */
+    private void drawNav() {
+        nav.setVisibility(top().ownBar ? View.GONE : View.VISIBLE);   // খোঁজার সময় keyboard-এর জায়গা লাগে
+        nav.removeAllViews();
+        int cur = stack.get(0).root;
+        for (int id : NAV) {
+            boolean on = id == cur;
+            LinearLayout c = Ui.col(this);
+            c.setGravity(Gravity.CENTER);
+            ImageView i = Ui.icon(this, ICONS[id], on ? Ui.ACCENT : Ui.SUB, null, null);
+            i.setPadding(Ui.dp(18), Ui.dp(4), Ui.dp(18), Ui.dp(4));
+            if (on) i.setBackground(Ui.glass(16, true));
+            c.addView(i, Ui.lp(Ui.dp(58), Ui.dp(30)));
+            TextView t = Ui.oneLine(Ui.text(this, menu()[id], 11.5f, on ? Ui.TEXT : Ui.SUB, true));
+            t.setGravity(Gravity.CENTER);
+            c.addView(t, Ui.lp(-1, -2, 0, 3, 0, 0));
+            c.setBackground(Ui.ripple(null, 18));
+            c.setSelected(on);
+            c.setOnClickListener(v -> { if (id != stack.get(0).root || stack.size() > 1) openRoot(id); });
+            nav.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(58), 1f));
+        }
     }
 
     private void buildDrawer() {
@@ -309,16 +331,37 @@ public class MainActivity extends Activity {
 
     // ---------- পাতা বদল ----------
 
+    void go(int id) { openRoot(id); }
+
+    private Page home() {
+        Page p = new Page();
+        Home h = new Home(this);
+        boolean[] first = {true};
+        p.view = h.view;
+        p.refresh = () -> { if (first[0]) first[0] = false; else h.refresh(); };
+        p.player = h::player;
+        return p;
+    }
+
+    /** হোম থেকে খোলা গানের তালিকা: মিক্স, নতুন যোগ হওয়া ইত্যাদি। */
+    void openSongs(String name, List<Track> l) {
+        Page p = tracksPage(name, () -> l, R.drawable.ic_playlist, L.s("No songs here", "এখানে কোনো গান নেই"), "");
+        p.title = "";
+        push(p);
+    }
+
+    Track playingTrack() { return video.active() ? video.current() : current(); }
+
     private void openRoot(int id) {
         stack.clear();
-        Page p = id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
+        Page p = id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
                 : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
                 : id == FAV ? tracksPage(null, () -> Library.resolve(this, sortedFavs()),
                         R.drawable.ic_heart_off, L.s("No favorites yet", "এখনো কোনো পছন্দ নেই"), L.s("Tap the heart on a song to add it here.", "গানের পাশের হৃদয়ে চাপলে এখানে জমা হবে।"))
                 : tracksPage(null, () -> Library.resolve(this, Store.recent(this)),
                         R.drawable.ic_history, L.s("Nothing played yet", "এখনো কিছু শোনেননি"), L.s("Songs you play will appear here.", "যা শুনবেন, তা এখানে জমা হবে।"));
         p.root = id;
-        p.title = menu()[id];
+        p.title = id == HOME ? Home.greeting() : menu()[id];
         push(p);
     }
 
@@ -343,6 +386,7 @@ public class MainActivity extends Activity {
         barTitle.setText(p.title);
         Ui.tint(navBtn, stack.size() > 1 ? R.drawable.ic_back : R.drawable.ic_menu, Ui.TEXT);
         navBtn.setContentDescription(stack.size() > 1 ? L.s("Back", "ফিরে যান") : L.s("Menu", "মেনু"));
+        drawNav();
         p.refresh.run();
     }
 
@@ -363,7 +407,8 @@ public class MainActivity extends Activity {
             hideKeyboard();
             stack.remove(stack.size() - 1);
             show();
-        } else moveTaskToBack(true);
+        } else if (stack.get(0).root != HOME) openRoot(HOME);
+        else moveTaskToBack(true);
     }
 
     // ---------- আবিষ্কার ----------
@@ -374,13 +419,13 @@ public class MainActivity extends Activity {
         Lists.Online on = new Lists.Online(this);
         String[] region = {"BD", "IN", "US"};
         FrameLayout box = new FrameLayout(this);
-        View home = home();
+        View home = picks();
         Ui.Pick load = i -> {
             box.removeAllViews();
             box.addView(i == 0 ? home : on.view);
             if (i > 0) on.load(tok -> YouTube.popular(this, region[i - 1], tok));
         };
-        v.addView(Ui.tabs(this, new String[]{L.s("Home", "হোম"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("World", "বিশ্ব")}, 0, load));
+        v.addView(Ui.tabs(this, new String[]{L.s("Picks", "বাছাই"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("World", "বিশ্ব")}, 0, load));
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = Ui.row(this);
@@ -399,7 +444,7 @@ public class MainActivity extends Activity {
     }
 
     /** সাজানো প্লেলিস্ট, শিরোনামে চাপলে খোলে। বন্ধ অংশ খোলার আগে কিছু আনে না। */
-    private View home() {
+    private View picks() {
         String[][] sec = {{L.s("Bangla hits", "বাংলা হিট"), "bangla hit songs playlist"},
                 {L.s("90s Hindi", "নব্বইয়ের হিন্দি"), "90s bollywood hits playlist"},
                 {L.s("Bangla lofi", "বাংলা লোফি"), "bangla lofi songs playlist"},
@@ -834,7 +879,7 @@ public class MainActivity extends Activity {
         return p;
     }
 
-    private void openPlaylist(String name) {
+    void openPlaylist(String name) {
         Page p = tracksPage(name, () -> Library.resolve(this, Store.playlistKeys(this, name)),
                 R.drawable.ic_playlist_add, L.s("This playlist is empty", "প্লেলিস্ট এখনো ফাঁকা"),
                 L.s("Tap the three dots on any song and choose 'Add to playlist'.", "যেকোনো গানের তিন বিন্দুতে চেপে 'প্লেলিস্টে যোগ' বেছে নিন।"), name);
