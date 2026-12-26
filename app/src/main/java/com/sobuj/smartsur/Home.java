@@ -116,7 +116,11 @@ final class Home {
         shown = playing();
         if (System.currentTimeMillis() - tried > 20000) {
             tried = System.currentTimeMillis();
-            for (Runnable r : online) r.run();
+            // আগে পর্দা দেখানো, তারপর ইন্টারনেটের অংশ
+            ui.postDelayed(() -> {
+                for (Runnable r : online) r.run();
+                apply();
+            }, 60);
         }
         apply();
     }

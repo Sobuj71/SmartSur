@@ -540,6 +540,7 @@ final class Ui {
             private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final android.animation.ObjectAnimator beat = android.animation.ObjectAnimator.ofFloat(this, "alpha", 1f, .45f);
             { p.setColor(alpha(TEXT, light ? 22 : 26)); beat.setDuration(750); beat.setRepeatMode(android.animation.ValueAnimator.REVERSE); beat.setRepeatCount(-1); }
+            @Override public boolean hasOverlappingRendering() { return false; }
             @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); beat.start(); }
             @Override protected void onDetachedFromWindow() { beat.cancel(); super.onDetachedFromWindow(); }
             private void box(Canvas k, float x, float y, float w, float h, float r) { k.drawRoundRect(dp(x), dp(y), dp(x + w), dp(y + h), dp(r), dp(r), p); }

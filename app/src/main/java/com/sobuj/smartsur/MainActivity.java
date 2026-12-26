@@ -118,6 +118,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        t0 = android.os.SystemClock.elapsedRealtime();
         Ui.init(this);
         getWindow().setBackgroundDrawable(new Ui.Backdrop(null));
         getWindow().setStatusBarColor(0);
@@ -130,12 +131,18 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
-        fastScreen();
-        new Thread(() -> Art.trim(getApplicationContext())).start();
+        lap("init");
+        handler.postDelayed(() -> {
+            fastScreen();
+            new Thread(() -> Art.trim(getApplicationContext())).start();
+        }, 1500);
         buildShell();
+        lap("shell");
         nowPlaying = new NowPlaying(this);
         root.addView(nowPlaying.view, Ui.fill());
+        lap("player");
         video = new VideoPage(this);
+        lap("video");
         root.addView(video.view, Ui.fill());
         root.addView(video.stage);
         buildDrawer();
@@ -145,7 +152,9 @@ public class MainActivity extends Activity {
         int first = reopen >= 0 ? reopen : HOME;
         if (reopen < 0) past.clear();
         reopen = -1;
+        lap("rest");
         showRoot(first);
+        lap("page");
         if (!hasAudio()) requestPermissions(perms(), REQ);
         openFromNotification(getIntent());
         handler.post(ticker);
@@ -168,6 +177,16 @@ public class MainActivity extends Activity {
         WindowManager.LayoutParams p = getWindow().getAttributes();
         p.preferredDisplayModeId = Store.flag(this, "fast_screen", true) ? best.getModeId() : 0;
         getWindow().setAttributes(p);
+    }
+
+    private long t0;
+
+    /** শুধু পরীক্ষার build-এ: খোলার কোন ধাপে কত সময়। */
+    private void lap(String what) {
+        if (!BuildConfig.DEBUG) return;
+        long n = android.os.SystemClock.elapsedRealtime();
+        android.util.Log.i("SmartSurPerf", what + "=" + (n - t0));
+        t0 = n;
     }
 
     private void openFromNotification(Intent i) {

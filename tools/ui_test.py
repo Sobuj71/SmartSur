@@ -244,6 +244,9 @@ def perf():
     ts = []
     for _ in range(9):
         sh("am", "force-stop", PKG); time.sleep(1.5); r = sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); ts += [int(v) for v in re.findall(r"TotalTime: (\d+)", r)]; time.sleep(5)
+    laps = {}
+    for k, v in re.findall(r"SmartSurPerf: (\w+)=(\d+)", sh("logcat", "-d", "-s", "SmartSurPerf")): laps.setdefault(k, []).append(int(v))
+    results.append("info  PERF ধাপ: " + ", ".join(f"{k} {sorted(v)[len(v)//2]}" for k, v in laps.items()))
     results.append(f"info  PERF খোলার সময়: মাঝারি {sorted(ts)[len(ts)//2]} ms, সব {ts}"); time.sleep(6)
     fling = lambda a, b: (sh("input", "swipe", "540", str(a), "540", str(b), "120"), time.sleep(1.1))
     frames("হোম সরানো", lambda: (fling(1700, 500), fling(1700, 500), fling(500, 1700), fling(500, 1700)), 3)
