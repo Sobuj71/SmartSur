@@ -134,16 +134,6 @@ public class PlayerService extends Service {
     @Override public IBinder onBind(Intent intent) { return binder; }
 
     @Override
-    public void onDestroy() {
-        release();
-        clearSleep();
-        try { unregisterReceiver(noisy); } catch (Exception ignored) { }
-        if (session != null) session.release();
-        if (fx != null) fx.release();
-        super.onDestroy();
-    }
-
-    @Override
     public void onTaskRemoved(Intent root) {
         if (!isPlaying()) close();
     }
