@@ -58,20 +58,19 @@ final class VideoPage {
     VideoPage(MainActivity a) {
         this.a = a;
         view = Ui.col(a);
-        view.setBackgroundColor(Ui.BG);
+        view.setBackground(new Ui.Backdrop(view));
         view.setClickable(true);
         view.setVisibility(View.GONE);
 
         // Top Bar (YMusic style: minimize on left; heart, sleep, Audio-only pill, more on right)
         LinearLayout bar = Ui.row(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize video", "ছোট করুন"), v -> minimize()), sq(44));
+        bar.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(14), Ui.dp(6));
+        bar.addView(Ui.circle(a, R.drawable.ic_down, L.s("Minimize video", "ছোট করুন"), v -> minimize()), sq(44));
         bar.addView(new View(a), Ui.gap());
 
-        heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.TEXT, L.s("Favorite video", "ভিডিও পছন্দ"), v -> a.toggleFav(current()));
-        bar.addView(heart, sq(42));
-        bar.addView(Ui.icon(a, R.drawable.ic_sleep, Ui.TEXT, L.s("Video sleep timer", "ভিডিওর sleep timer"), v -> Dialogs.sleep(a)), sq(42));
+        heart = Ui.circle(a, R.drawable.ic_heart_off, L.s("Favorite video", "ভিডিও পছন্দ"), v -> a.toggleFav(current()));
+        bar.addView(Ui.circle(a, R.drawable.ic_sleep, L.s("Video sleep timer", "ভিডিওর sleep timer"), v -> Dialogs.sleep(a)), sq(42));
 
         audioBtn = Ui.text(a, "Audio-only", 12, Ui.TEXT, true);
         audioBtn.setGravity(Gravity.CENTER);
@@ -81,7 +80,7 @@ final class VideoPage {
         bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 6, 0, 6, 0));
         audioOnly = Store.flag(a, "audio_only", false);
 
-        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(42));
+        bar.addView(Ui.circle(a, R.drawable.ic_more, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(42));
         view.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
 
         // Hero slot: video stage sits on top in Video mode; audioHero shows in Audio-only mode
@@ -119,19 +118,19 @@ final class VideoPage {
         view.addView(note);
 
         // Centered Title & Channel (YMusic clean look)
+        LinearLayout nr = Ui.row(a);
+        nr.setPadding(Ui.dp(22), Ui.dp(14), Ui.dp(18), Ui.dp(4));
         LinearLayout names = Ui.col(a);
-        names.setGravity(Gravity.CENTER_HORIZONTAL);
-        names.setPadding(Ui.dp(24), Ui.dp(16), Ui.dp(24), Ui.dp(6));
         title = Ui.oneLine(Ui.text(a, "", 19, Ui.TEXT, true));
-        title.setGravity(Gravity.CENTER);
         title.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
         title.setMarqueeRepeatLimit(-1);
         title.setSelected(true);
         sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
-        sub.setGravity(Gravity.CENTER);
         names.addView(title, Ui.lp(-1, -2));
         names.addView(sub, Ui.lp(-1, -2, 0, 4, 0, 0));
-        view.addView(names);
+        nr.addView(names, Ui.grow());
+        nr.addView(heart, Ui.lp(Ui.dp(44), Ui.dp(44), 12, 0, 0, 0));
+        view.addView(nr);
 
         // Seekbar & Time labels
         seek = new SeekBar(a);
@@ -154,32 +153,31 @@ final class VideoPage {
         // Playback Controls (YMusic large white play/pause circle)
         LinearLayout ctl = Ui.row(a);
         ctl.setGravity(Gravity.CENTER);
-        ctl.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(12));
-        ctl.addView(Ui.icon(a, R.drawable.ic_rewind, Ui.TEXT, L.s("Video back 10 seconds", "ভিডিও ১০ সেকেন্ড পেছনে"), v -> seekTo(pos - 10)), cell());
+        ctl.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(2));
+        repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, L.s("Repeat video", "ভিডিও বারবার"), v -> { loop = (loop + 1) % 3; refresh(); });
+        shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, L.s("Shuffle videos", "ভিডিও এলোমেলো"), v -> toggleShuffle());
+        ctl.addView(shuffle, cell());
         ctl.addView(Ui.icon(a, R.drawable.ic_prev, Ui.TEXT, L.s("Previous video", "আগের ভিডিও"), v -> { if (pos > 3) seekTo(0); else go(index - 1); }), cell());
-        play = Ui.icon(a, R.drawable.ic_play, 0xFF1A1A1A, L.s("Play or pause video", "ভিডিও চালান বা থামান"), v -> toggle());
-        play.setBackground(Ui.ripple(Ui.round(0xFFF2F2F2, 34), 34));
-        play.setPadding(Ui.dp(18), Ui.dp(18), Ui.dp(18), Ui.dp(18));
-        play.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        ctl.addView(play, Ui.lp(Ui.dp(68), Ui.dp(68), 8, 0, 8, 0));
+        ctl.addView(Ui.icon(a, R.drawable.ic_back10, Ui.TEXT, L.s("Video back 10 seconds", "ভিডিও ১০ সেকেন্ড পেছনে"), v -> seekTo(pos - 10)), cell());
+        play = Ui.playButton(a, L.s("Play or pause video", "ভিডিও চালান বা থামান"), v -> toggle());
+        ctl.addView(play, sq(92));
+        ctl.addView(Ui.icon(a, R.drawable.ic_fwd10, Ui.TEXT, L.s("Video forward 10 seconds", "ভিডিও ১০ সেকেন্ড সামনে"), v -> seekTo(pos + 10)), cell());
         ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, L.s("Next video", "পরের ভিডিও"), v -> next()), cell());
-        ctl.addView(Ui.icon(a, R.drawable.ic_forward, Ui.TEXT, L.s("Video forward 10 seconds", "ভিডিও ১০ সেকেন্ড সামনে"), v -> seekTo(pos + 10)), cell());
+        ctl.addView(repeat, cell());
         view.addView(ctl);
-        view.addView(Ui.line(a));
+
+        LinearLayout panel = Ui.col(a);
+        panel.setBackground(Ui.sheet());
+        view.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         // Queue Header
         LinearLayout up = Ui.row(a);
         up.setGravity(Gravity.CENTER_VERTICAL);
-        up.setPadding(Ui.dp(20), 0, Ui.dp(8), 0);
-        up.addView(Ui.text(a, L.s("Up next", "এরপর"), 15, Ui.TEXT, true));
+        up.setPadding(Ui.dp(20), Ui.dp(14), Ui.dp(12), Ui.dp(6));
+        up.addView(Ui.text(a, L.s("Up Next", "এরপর"), 17, Ui.TEXT, true));
         count = Ui.text(a, "", 13, Ui.SUB, false);
         up.addView(count, Ui.lp(-2, -2, 10, 0, 0, 0));
-        up.addView(new View(a), Ui.gap());
-        repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, L.s("Repeat video", "ভিডিও বারবার"), v -> { loop = (loop + 1) % 3; refresh(); });
-        shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, L.s("Shuffle videos", "ভিডিও এলোমেলো"), v -> toggleShuffle());
-        up.addView(repeat, sq(46));
-        up.addView(shuffle, sq(46));
-        view.addView(up);
+        panel.addView(up);
 
         list = new Lists.QueueList(a) {
             @Override List<Track> q() { return queue; }
@@ -198,7 +196,7 @@ final class VideoPage {
                 VideoPage.this.refresh();
             }
         };
-        view.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        panel.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         stage = new FrameLayout(a);
         stage.setBackgroundColor(0xFF000000);
@@ -416,13 +414,13 @@ final class VideoPage {
     void refresh() {
         if (!active || index < 0) return;
         boolean f = Store.isFav(a, current().key());
-        Ui.tint(heart, f ? R.drawable.ic_heart : R.drawable.ic_heart_off, f ? Ui.ACCENT : Ui.TEXT);
-        Ui.tint(play, playing ? R.drawable.ic_pause : R.drawable.ic_play, 0xFF1A1A1A);
+        Ui.tint(heart, f ? R.drawable.ic_heart : R.drawable.ic_heart_off, f ? Ui.HEART : Ui.TEXT);
+        Ui.tint(play, playing ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
         wave.setPlaying(big && audioOnly && playing);
         Ui.tint(repeat, loop == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
                 loop == PlayerService.REPEAT_OFF ? Ui.SUB : Ui.ACCENT);
         Ui.tint(shuffle, R.drawable.ic_shuffle, unshuffled != null ? Ui.ACCENT : Ui.SUB);
-        count.setText(Ui.bn((index + 1) + " / " + queue.size()));
+        count.setText(Ui.bn("(" + (index + 1) + " / " + queue.size() + ")"));
         list.changed();
         a.refreshPlayer();
     }

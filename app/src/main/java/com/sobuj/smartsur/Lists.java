@@ -78,7 +78,7 @@ final class Lists {
             } else {
                 r.sub.setText(t.line());
             }
-            v.setBackground(Ui.ripple(cur ? Ui.round(Ui.alpha(Ui.ACCENT, 28), 0) : null, 0));
+            Ui.card(v, cur);
             v.setOnClickListener(x -> a.playFrom(items, i, false));
             v.setOnLongClickListener(x -> { a.trackMenu(t, playlist); return true; });
             r.more.setOnClickListener(x -> a.trackMenu(t, playlist));
@@ -93,9 +93,9 @@ final class Lists {
 
         Row(MainActivity a, boolean wide) {
             root = Ui.row(a);
-            root.setPadding(Ui.dp(16), Ui.dp(wide ? 9 : 7), Ui.dp(4), Ui.dp(wide ? 9 : 7));
+            root.setPadding(Ui.dp(22), Ui.dp(13), Ui.dp(14), Ui.dp(13));
             FrameLayout box = new FrameLayout(a);
-            Ui.clip(box, 8);
+            Ui.clip(box, 12);
             box.setBackgroundColor(Ui.SURFACE);
             art = new ImageView(a);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -107,7 +107,7 @@ final class Lists {
             FrameLayout.LayoutParams tp = Ui.frame(-2, -2, Gravity.BOTTOM | Gravity.END);
             tp.setMargins(0, 0, Ui.dp(5), Ui.dp(5));
             box.addView(time, tp);
-            root.addView(box, Ui.lp(Ui.dp(wide ? 148 : 52), Ui.dp(wide ? 84 : 52)));
+            root.addView(box, Ui.lp(Ui.dp(wide ? 136 : 52), Ui.dp(wide ? 77 : 52)));
             LinearLayout c = Ui.col(a);
             title = Ui.text(a, "", wide ? 15 : 16, Ui.TEXT, true);
             title.setMaxLines(2);
@@ -137,13 +137,12 @@ final class Lists {
                 QRow r = v == null ? new QRow(a) : (QRow) v.getTag();
                 Track t = q().get(i);
                 boolean cur = i == cur();
-                Art.into(r.art, t, 160);
                 r.title.setText(t.title);
-                r.title.setTextColor(cur ? Ui.ACCENT : Ui.TEXT);
-                r.sub.setText(t.line());
-                Ui.tint(r.handle, R.drawable.ic_drag, cur ? Ui.ACCENT : Ui.SUB);
-                int base = i == drag ? Ui.SURFACE : cur ? Ui.alpha(Ui.ACCENT, 34) : Ui.BG;
-                r.root.setBackground(Ui.ripple(Ui.round(base, 0), 0));
+                r.sub.setText(t.artist);
+                r.time.setText(t.radio() ? L.s("Live", "লাইভ") : t.duration > 0 ? Ui.time(t.duration) : "");
+                r.num.setText(cur ? "" : Ui.bn(i + 1));
+                r.bars.setVisibility(cur ? View.VISIBLE : View.GONE);
+                Ui.card(r.root, cur || i == drag);
                 r.root.setOnClickListener(x -> pick(i));
                 r.remove.setVisibility(cur ? View.INVISIBLE : View.VISIBLE);
                 r.remove.setOnClickListener(x -> remove(i));
@@ -168,7 +167,7 @@ final class Lists {
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
-            if (e.getAction() == MotionEvent.ACTION_DOWN && e.getX() < Ui.dp(50)) {
+            if (e.getAction() == MotionEvent.ACTION_DOWN && e.getX() > getWidth() - Ui.dp(56)) {
                 drag = pointToPosition((int) e.getX(), (int) e.getY());
                 if (drag >= 0) {
                     changed();
@@ -201,30 +200,36 @@ final class Lists {
 
     private static final class QRow {
         final LinearLayout root;
-        final ImageView art, handle, remove;
-        final TextView title, sub;
+        final ImageView bars, handle, remove;
+        final TextView title, sub, num, time;
 
         QRow(MainActivity a) {
             root = Ui.row(a);
             root.setTag(this);
-            root.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-            handle = Ui.icon(a, R.drawable.ic_drag, Ui.SUB, null, null);
-            root.addView(handle, Ui.lp(Ui.dp(44), Ui.dp(44)));
-            art = new ImageView(a);
-            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            Ui.clip(art, 7);
-            root.addView(art, Ui.lp(Ui.dp(46), Ui.dp(46)));
+            root.setPadding(Ui.dp(18), Ui.dp(12), Ui.dp(16), Ui.dp(12));
+            FrameLayout f = new FrameLayout(a);
+            num = Ui.text(a, "", 14, Ui.SUB, true);
+            f.addView(num, Ui.frame(-2, -2, Gravity.CENTER));
+            bars = Ui.icon(a, R.drawable.ic_bars, Ui.ACCENT, null, null);
+            bars.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
+            f.addView(bars, Ui.fill());
+            root.addView(f, Ui.lp(Ui.dp(38), Ui.dp(38)));
             LinearLayout c = Ui.col(a);
             title = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
             sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
             c.addView(title);
             c.addView(sub, Ui.lp(-1, -2, 0, 2, 0, 0));
             LinearLayout.LayoutParams p = Ui.grow();
-            p.setMarginStart(Ui.dp(12));
+            p.setMarginStart(Ui.dp(8));
             root.addView(c, p);
+            time = Ui.text(a, "", 13, Ui.SUB, false);
+            root.addView(time, Ui.lp(-2, -2, 8, 0, 0, 0));
             remove = Ui.icon(a, R.drawable.ic_close, Ui.SUB, L.s("Remove from queue", "queue থেকে সরান"), x -> { });
-            remove.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
-            root.addView(remove, Ui.lp(Ui.dp(46), Ui.dp(46)));
+            remove.setPadding(Ui.dp(11), Ui.dp(12), Ui.dp(11), Ui.dp(12));
+            root.addView(remove, Ui.lp(Ui.dp(40), Ui.dp(42)));
+            handle = Ui.icon(a, R.drawable.ic_drag, Ui.SUB, null, null);
+            handle.setPadding(Ui.dp(8), Ui.dp(9), Ui.dp(8), Ui.dp(9));
+            root.addView(handle, Ui.lp(Ui.dp(40), Ui.dp(42)));
         }
     }
 
@@ -233,8 +238,8 @@ final class Lists {
     /** স্তূপ করা ছবির মতো প্লেলিস্ট সারি। */
     static View playlistRow(MainActivity a, YouTube.Playlist p) {
         LinearLayout r = Ui.row(a);
-        r.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(14), Ui.dp(8));
-        r.setBackground(Ui.ripple(null, 0));
+        r.setPadding(Ui.dp(22), Ui.dp(10), Ui.dp(22), Ui.dp(14));
+        Ui.card(r, false);
         FrameLayout f = new FrameLayout(a);
         for (int i = 2; i > 0; i--) {
             View back = new View(a);
@@ -261,7 +266,7 @@ final class Lists {
         FrameLayout.LayoutParams xp = Ui.frame(-1, -1, Gravity.TOP);
         xp.topMargin = Ui.dp(8);
         f.addView(box, xp);
-        r.addView(f, Ui.lp(Ui.dp(148), Ui.dp(92)));
+        r.addView(f, Ui.lp(Ui.dp(136), Ui.dp(85)));
         LinearLayout c = Ui.col(a);
         TextView t = Ui.text(a, p.title, 15, Ui.TEXT, true);
         t.setMaxLines(2);
