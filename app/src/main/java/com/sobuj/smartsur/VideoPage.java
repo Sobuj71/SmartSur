@@ -610,7 +610,20 @@ final class VideoPage {
             p.setMargins(0, 0, Ui.dp(10), Ui.dp(76));
             stage.setLayoutParams(p);
             stage.setElevation(Ui.dp(6));
+            stage.requestLayout();
             applyStageVisibility();
+            stage.postDelayed(() -> {
+                if (!this.inPip && active && !big) {
+                    FrameLayout.LayoutParams np = Ui.frame(Ui.dp(MINI_W), Ui.dp(MINI_H), Gravity.BOTTOM | Gravity.END);
+                    np.setMargins(0, 0, Ui.dp(10), Ui.dp(76));
+                    stage.setLayoutParams(np);
+                    stage.requestLayout();
+                    if (web != null) {
+                        web.requestLayout();
+                        web.invalidate();
+                    }
+                }
+            }, 250);
         }
     }
 
