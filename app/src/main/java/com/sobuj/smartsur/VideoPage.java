@@ -1,5 +1,11 @@
 package com.sobuj.smartsur;
 
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
@@ -9,6 +15,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -47,6 +54,9 @@ final class VideoPage {
     private List<Track> unshuffled;
     private final Chrome chrome = new Chrome();
     private WebView web;
+    private ExoPlayer exo;
+    private PlayerView playerView;
+    private final android.os.Handler exoHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private View full;
     private WebChromeClient.CustomViewCallback fullDone;
     private int index = -1, loop = PlayerService.REPEAT_OFF;
@@ -452,12 +462,84 @@ final class VideoPage {
 
     private void seekTo(float s) {
         pos = Math.max(0, dur > 0 ? Math.min(s, dur) : s);
-        js(String.format(Locale.US, "pl.seekTo(%.1f,true)", pos));
+        if (exo != null) { exo.seekTo((long)(pos * 1000)); } else { js(String.format(Locale.US, "pl.seekTo(%.1f,true)", pos)); }
         showTime();
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void load(String id) {
+        if (!id.matches("[A-Za-z0-9_-]{5,20}")) return;
+        asked = id;
+        note.setVisibility(View.GONE);
+        if (web != null) {
+            web.setVisibility(View.GONE);
+            try { web.onPause(); } catch (Exception ignored) {}
+        }
+        if (playerView == null) {
+            playerView = new PlayerView(a);
+            playerView.setUseController(false);
+            playerView.setBackgroundColor(0xFF000000);
+            stage.addView(playerView, 0, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        playerView.setVisibility(View.VISIBLE);
+        if (exo == null) {
+            exo = new ExoPlayer.Builder(a).build();
+            playerView.setPlayer(exo);
+            exo.addListener(new Player.Listener() {
+                @Override public void onPlaybackStateChanged(int s) {
+                    if (s == Player.STATE_READY) {
+                        ready = true;
+                        playing = exo.isPlaying();
+                        pos = exo.getCurrentPosition() / 1000.0f;
+                        dur = Math.max(0f, exo.getDuration() / 1000.0f);
+                        showTime();
+                    } else if (s == Player.STATE_ENDED) {
+                        playing = false;
+                    }
+                }
+                @Override public void onIsPlayingChanged(boolean isPlaying) {
+                    playing = isPlaying;
+                }
+                @Override public void onPlayerError(PlaybackException error) {
+                    problem();
+                }
+            });
+            exoHandler.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (exo != null && playing) {
+                        pos = exo.getCurrentPosition() / 1000.0f;
+                        dur = Math.max(0f, exo.getDuration() / 1000.0f);
+                        showTime();
+                    }
+                    exoHandler.postDelayed(this, 1000);
+                }
+            }, 1000);
+        }
+        new Thread(() -> {
+            try {
+                StreamExtractor.Result res = StreamExtractor.extract(id);
+                if (!id.equals(asked)) return;
+                String stream = res.videoUrl != null ? res.videoUrl : (res.hlsUrl != null ? res.hlsUrl : res.audioUrl);
+                if (stream == null || stream.isEmpty()) {
+                    a.runOnUiThread(this::problem);
+                    return;
+                }
+                a.runOnUiThread(() -> {
+                    if (!id.equals(asked) || exo == null) return;
+                    exo.setMediaItem(MediaItem.fromUri(stream));
+                    exo.prepare();
+                    exo.play();
+                });
+            } catch (Exception e) {
+                String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                a.runOnUiThread(() -> {
+                    a.toast("Exo error: " + msg);
+                    problem();
+                });
+            }
+        }).start();
+        if (true) return;
         if (!id.matches("[A-Za-z0-9_-]{5,20}")) return;
         asked = id;
         if (web != null) {
@@ -498,7 +580,7 @@ final class VideoPage {
                 + "onStateChange:function(e){App.state(e.data)},"
                 + "onError:function(e){App.error(e.data)}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api' onerror='App.error(-1)'></script></body></html>";
-        web.loadDataWithBaseURL(origin + "/", html, "text/html", "utf-8", null);
+        // DISABLED: native ExoPlayer only
     }
 
     private void problem() {
