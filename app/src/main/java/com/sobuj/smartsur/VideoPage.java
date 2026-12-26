@@ -439,7 +439,7 @@ final class VideoPage {
             return;
         }
         try {
-            web = new WebView(a);
+            web = new BgWebView(a);
         } catch (RuntimeException e) {
             problem();
             return;
@@ -545,6 +545,7 @@ final class VideoPage {
 
     
     void setPip(boolean inPip) {
+        this.inPip = inPip;
         if (!active) return;
         if (inPip) {
             view.setVisibility(View.GONE);
@@ -593,6 +594,20 @@ final class VideoPage {
     }
 
     /** হালকা অ্যানিমেটেড ওয়েভফর্ম ভিজ্যুয়ালাইজার (YMusic Audio-only স্টাইল)। */
+    
+    private final class BgWebView extends WebView {
+        BgWebView(Context c) { super(c); }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            if ((audioOnly || inPip) && visibility != View.VISIBLE) {
+                super.onWindowVisibilityChanged(View.VISIBLE);
+                return;
+            }
+            super.onWindowVisibilityChanged(visibility);
+        }
+    }
+
     private static final class WaveView extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
