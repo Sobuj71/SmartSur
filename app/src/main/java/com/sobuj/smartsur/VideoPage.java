@@ -35,6 +35,10 @@ final class VideoPage {
     private static final int BAR = 56, MINI_W = 240, MINI_H = 200;   // YouTube-এর ন্যূনতম মাপ ২০০×২০০
 
     final LinearLayout view;
+    private final Ui.Tint tint;
+    private final LinearLayout mid, panel;
+    private float listAt = 0;   // তালিকা নিয়ন্ত্রণের ওপর কতটা উঠেছে
+    private android.animation.ValueAnimator listAnim, moveAnim;
     final FrameLayout stage;   // ভিডিওর জায়গা; পাতার উপরে ভাসে, তাই ছোট-বড় করলে ভিডিও থামে না
     private final MainActivity a;
     private final TextView title, sub, note, now, total, count, audioBtn;
@@ -58,7 +62,8 @@ final class VideoPage {
     VideoPage(MainActivity a) {
         this.a = a;
         view = Ui.col(a);
-        view.setBackground(new Ui.Backdrop(view));
+        tint = new Ui.Tint(this::tinted);
+        view.setBackground(tint);
         view.setClickable(true);
         view.setVisibility(View.GONE);
 
@@ -72,6 +77,8 @@ final class VideoPage {
         heart = Ui.circle(a, R.drawable.ic_heart_off, L.s("Favorite video", "ভিডিও পছন্দ"), v -> a.toggleFav(current()));
         bar.addView(Ui.circle(a, R.drawable.ic_sleep, L.s("Video sleep timer", "ভিডিওর sleep timer"), v -> Dialogs.sleep(a)), sq(42));
 
+        bar.addView(Ui.circle(a, R.drawable.ic_tune, L.s("Video quality", "ভিডিওর quality"), v -> quality()), Ui.lp(Ui.dp(42), Ui.dp(42), 6, 0, 0, 0));
+
         audioBtn = Ui.text(a, "Audio-only", 12, Ui.TEXT, true);
         audioBtn.setGravity(Gravity.CENTER);
         audioBtn.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
@@ -82,6 +89,9 @@ final class VideoPage {
 
         bar.addView(Ui.circle(a, R.drawable.ic_more, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(42));
         view.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
+        bar.setOnTouchListener(new Hold());
+        mid = Ui.col(a);
+        FrameLayout below = new FrameLayout(a);
 
         // Hero slot: video stage sits on top in Video mode; audioHero shows in Audio-only mode
         int vh = videoHeight();
@@ -130,20 +140,21 @@ final class VideoPage {
         names.addView(sub, Ui.lp(-1, -2, 0, 4, 0, 0));
         nr.addView(names, Ui.grow());
         nr.addView(heart, Ui.lp(Ui.dp(44), Ui.dp(44), 12, 0, 0, 0));
-        view.addView(nr);
+        nr.setOnTouchListener(new Hold());
+        mid.addView(nr);
 
         // Seekbar & Time labels
         seek = new SeekBar(a);
         Ui.style(seek);
         seek.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(4));
-        view.addView(seek, Ui.lp(-1, -2));
+        mid.addView(seek, Ui.lp(-1, -2));
         LinearLayout times = Ui.row(a);
         times.setPadding(Ui.dp(20), 0, Ui.dp(20), 0);
         now = Ui.text(a, "0:00", 12, Ui.SUB, false);
         total = Ui.text(a, "0:00", 12, Ui.SUB, false);
         times.addView(now, Ui.grow());
         times.addView(total);
-        view.addView(times);
+        mid.addView(times);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int v, boolean user) { if (user) now.setText(Ui.time(v * 1000L)); }
             @Override public void onStartTrackingTouch(SeekBar b) { dragging = true; }
@@ -164,16 +175,25 @@ final class VideoPage {
         ctl.addView(Ui.icon(a, R.drawable.ic_fwd10, Ui.TEXT, L.s("Video forward 10 seconds", "ভিডিও ১০ সেকেন্ড সামনে"), v -> seekTo(pos + 10)), cell());
         ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, L.s("Next video", "পরের ভিডিও"), v -> next()), cell());
         ctl.addView(repeat, cell());
-        view.addView(ctl);
+        mid.addView(ctl);
+        below.addView(mid, Ui.frame(-1, -2, Gravity.TOP));
+        view.addView(below, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        LinearLayout panel = Ui.col(a);
-        panel.setBackground(Ui.sheet());
-        view.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1f));
+        panel = Ui.col(a);
+        below.addView(panel, Ui.fill());
+        mid.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
+        View grab = new View(a);
+        grab.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 90), 2));
+        LinearLayout.LayoutParams gp = Ui.lp(Ui.dp(40), Ui.dp(4), 0, 9, 0, 0);
+        gp.gravity = Gravity.CENTER_HORIZONTAL;
+        panel.addView(grab, gp);
 
         // Queue Header
         LinearLayout up = Ui.row(a);
         up.setGravity(Gravity.CENTER_VERTICAL);
-        up.setPadding(Ui.dp(20), Ui.dp(14), Ui.dp(12), Ui.dp(6));
+        up.setPadding(Ui.dp(20), Ui.dp(8), Ui.dp(12), Ui.dp(10));
+        up.setOnTouchListener(new Hold());
+        up.setOnClickListener(v -> listTo(listAt > .5f ? 0 : 1, 0));
         up.addView(Ui.text(a, L.s("Up Next", "এরপর"), 17, Ui.TEXT, true));
         count = Ui.text(a, "", 13, Ui.SUB, false);
         up.addView(count, Ui.lp(-2, -2, 10, 0, 0, 0));
@@ -201,7 +221,98 @@ final class VideoPage {
         stage = new FrameLayout(a);
         stage.setBackgroundColor(0xFF000000);
         stage.setVisibility(View.GONE);
+        tinted();
         setAudioOnly(audioOnly);
+    }
+
+    // ---------- আঙুলের সাথে নড়া ----------
+
+    private void tinted() {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Ui.mix(tint.at(.5f), Ui.light ? 0xFFFFFFFF : Ui.SURFACE, .35f), Ui.mix(tint.at(.75f), Ui.BAR, .4f)});
+        float r = Ui.dp(24);
+        g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        panel.setBackground(g);
+        if (big) a.bars(1 - view.getTranslationY() / Math.max(1, a.root.getHeight()), tint.top);
+    }
+
+    private void place() {
+        float h = mid.getHeight();
+        panel.setTranslationY(h * (1 - listAt));
+        mid.setAlpha(Math.max(0, 1 - listAt * 1.5f));
+        mid.setTranslationY(-h * .25f * listAt);
+        mid.setVisibility(listAt == 1 ? View.INVISIBLE : View.VISIBLE);
+        int under = listAt == 0 ? (int) h : 0;   // নামানো অবস্থায় তালিকার শেষটাও যেন দেখা যায়
+        if ((listAt == 0 || listAt == 1) && list.getPaddingBottom() != under) {
+            list.setClipToPadding(false);
+            list.setPadding(0, 0, 0, under);
+        }
+    }
+
+    private static android.animation.ValueAnimator slide(android.animation.ValueAnimator old, float from, float to, float px, float speed,
+                                                         java.util.function.Consumer<Float> step) {
+        if (old != null) old.cancel();
+        android.animation.ValueAnimator v = android.animation.ValueAnimator.ofFloat(from, to);
+        v.setDuration((long) Math.max(140, Math.min(320, Math.abs(speed) > 200 ? 1600 * px / Math.abs(speed) : 320)));
+        v.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
+        v.addUpdateListener(x -> step.accept((float) x.getAnimatedValue()));
+        v.start();
+        return v;
+    }
+
+    private void listTo(float to, float speed) {
+        listAnim = slide(listAnim, listAt, to, Math.abs(to - listAt) * mid.getHeight(), speed, v -> { listAt = v; place(); });
+    }
+
+    private void shift(float y) {
+        view.setTranslationY(y);
+        stage.setTranslationY(y);
+        a.bars(1 - y / Math.max(1, a.root.getHeight()), tint.top);
+    }
+
+    /** নিচে টানলে ভিডিওসহ পাতা নামে, ওপরে টানলে তালিকা ওঠে। */
+    private final class Hold extends Drag {
+        private float from;
+        private boolean down;
+
+        @Override void start(boolean side) {
+            if (listAnim != null) listAnim.cancel();
+            if (moveAnim != null) moveAnim.cancel();
+            view.animate().cancel();
+            stage.animate().cancel();
+            from = listAt;
+            down = false;
+        }
+
+        @Override void to(float d, boolean side) {
+            if (side || !big) return;
+            down = d > 0 && from == 0;
+            if (down) {
+                shift(d);
+            } else {
+                if (view.getTranslationY() > 0) shift(0);
+                listAt = Math.max(0, Math.min(1, from - d / Math.max(1, mid.getHeight())));
+                place();
+            }
+        }
+
+        @Override void end(float d, float v, boolean side) {
+            if (side || !big) return;
+            if (down) {
+                if (v > Ui.dp(700) || d > view.getHeight() * .28f && v > -Ui.dp(300)) minimize();
+                else moveAnim = slide(moveAnim, view.getTranslationY(), 0, view.getTranslationY(), v, VideoPage.this::shift);
+            } else {
+                listTo((Math.abs(v) > Ui.dp(500) ? v < 0 : listAt > (from > .5f ? .75f : .25f)) ? 1 : 0, v);
+            }
+        }
+    }
+
+    /** YouTube quality বদলাতে দেয় শুধু তার নিজের player-এর মেনু থেকে। */
+    private void quality() {
+        new Ui.Sheet(a, L.s("Video quality", "ভিডিওর quality"), null)
+                .view(Ui.text(a, L.s("Auto is on by default: YouTube picks the quality that suits your internet.\n\nTo choose it yourself, tap the video, then the gear ⚙ on it, then Quality.",
+                        "শুরুতে Auto থাকে: ইন্টারনেট অনুযায়ী YouTube নিজেই ঠিক করে।\n\nনিজে বাছতে ভিডিওতে চাপুন, তারপর ভিডিওর ওপরের ⚙ চিহ্ন, তারপর Quality।"), 15, Ui.TEXT, false)).show();
     }
 
     private void setAudioOnly(boolean on) {
@@ -313,6 +424,7 @@ final class VideoPage {
                 art.setImageBitmap(b);
                 Bitmap soft = Art.blur(b);
                 artBg.setImageBitmap(soft);
+                tint.go(Ui.toneOf(b));
             });
         }
         note.setVisibility(View.GONE);
@@ -336,9 +448,12 @@ final class VideoPage {
         applyStageVisibility();
         view.setVisibility(View.VISIBLE);
         for (View v : new View[]{view, stage}) {
+            v.animate().cancel();
             v.setTranslationY(a.root.getHeight());
-            v.animate().translationY(0).setDuration(230).start();
         }
+        listAt = 0;
+        place();
+        moveAnim = slide(moveAnim, a.root.getHeight(), 0, a.root.getHeight(), 0, this::shift);
         refresh();
     }
 
@@ -378,8 +493,12 @@ final class VideoPage {
     }
 
     private void slideAway() {
-        view.animate().translationY(a.root.getHeight()).setDuration(200)
-                .withEndAction(() -> { if (!big) view.setVisibility(View.GONE); }).start();
+        // ভিডিও নিজের ছোট জায়গায় চলে গেছে, তাই এখানে শুধু পাতাটা নামে
+        moveAnim = slide(moveAnim, view.getTranslationY(), a.root.getHeight(), a.root.getHeight() - view.getTranslationY(), 0, y -> {
+            view.setTranslationY(y);
+            a.bars(1 - y / Math.max(1, a.root.getHeight()), tint.top);
+            if (y >= a.root.getHeight() && !big) view.setVisibility(View.GONE);
+        });
     }
 
     void close() {
@@ -400,6 +519,10 @@ final class VideoPage {
             WebChromeClient.CustomViewCallback cb = fullDone;
             chrome.onHideCustomView();
             if (cb != null) cb.onCustomViewHidden();
+            return true;
+        }
+        if (big && listAt > .5f) {
+            listTo(0, 0);
             return true;
         }
         if (big) {
@@ -489,10 +612,10 @@ final class VideoPage {
         String origin = "https://" + a.getPackageName();
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<meta name='referrer' content='strict-origin-when-cross-origin'>"
-                + "<style>iframe{pointer-events:none !important;}html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
+                + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
                 + "</head><body><div id='p'></div><script>"
                 + "Object.defineProperty(document,'hidden',{get:function(){return false;}});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';}});document.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation();},true);function onYouTubeIframeAPIReady(){window.pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'" + id
-                + "',playerVars:{controls:0,modestbranding:1,showinfo:0,rel:0,fs:0,iv_load_policy:3,disablekb:1,autoplay:1,playsinline:1,origin:'" + origin + "'},events:{"
+                + "',playerVars:{controls:1,rel:0,fs:1,iv_load_policy:3,disablekb:1,autoplay:1,playsinline:1,origin:'" + origin + "'},events:{"
                 + "onReady:function(){App.ready();setInterval(function(){"
                 + "App.time(pl.getCurrentTime()||0,pl.getDuration()||0)},1000)},"
                 + "onStateChange:function(e){App.state(e.data)},"

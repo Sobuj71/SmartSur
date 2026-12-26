@@ -140,7 +140,7 @@ final class Lists {
                 r.title.setText(t.title);
                 r.sub.setText(t.artist);
                 r.time.setText(t.radio() ? L.s("Live", "লাইভ") : t.duration > 0 ? Ui.time(t.duration) : "");
-                r.num.setText(cur ? "" : Ui.bn(i + 1));
+                Art.into(r.art, t, 160);
                 r.bars.setVisibility(cur ? View.VISIBLE : View.GONE);
                 Ui.card(r.root, cur || i == drag);
                 r.root.setOnClickListener(x -> pick(i));
@@ -200,27 +200,30 @@ final class Lists {
 
     private static final class QRow {
         final LinearLayout root;
-        final ImageView bars, handle, remove;
-        final TextView title, sub, num, time;
+        final ImageView art, bars, handle, remove;
+        final TextView title, sub, time;
 
         QRow(MainActivity a) {
             root = Ui.row(a);
             root.setTag(this);
-            root.setPadding(Ui.dp(18), Ui.dp(12), Ui.dp(16), Ui.dp(12));
+            root.setPadding(Ui.dp(20), Ui.dp(11), Ui.dp(16), Ui.dp(11));
             FrameLayout f = new FrameLayout(a);
-            num = Ui.text(a, "", 14, Ui.SUB, true);
-            f.addView(num, Ui.frame(-2, -2, Gravity.CENTER));
-            bars = Ui.icon(a, R.drawable.ic_bars, Ui.ACCENT, null, null);
-            bars.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
+            Ui.clip(f, 10);
+            art = new ImageView(a);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            f.addView(art, Ui.fill());
+            bars = Ui.icon(a, R.drawable.ic_bars, 0xFFFFFFFF, null, null);
+            bars.setBackgroundColor(0x8C000000);
+            bars.setPadding(Ui.dp(11), Ui.dp(11), Ui.dp(11), Ui.dp(11));
             f.addView(bars, Ui.fill());
-            root.addView(f, Ui.lp(Ui.dp(38), Ui.dp(38)));
+            root.addView(f, Ui.lp(Ui.dp(44), Ui.dp(44)));
             LinearLayout c = Ui.col(a);
             title = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
             sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
             c.addView(title);
             c.addView(sub, Ui.lp(-1, -2, 0, 2, 0, 0));
             LinearLayout.LayoutParams p = Ui.grow();
-            p.setMarginStart(Ui.dp(8));
+            p.setMarginStart(Ui.dp(12));
             root.addView(c, p);
             time = Ui.text(a, "", 13, Ui.SUB, false);
             root.addView(time, Ui.lp(-2, -2, 8, 0, 0, 0));

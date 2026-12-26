@@ -1,18 +1,24 @@
 package com.sobuj.smartsur;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -27,11 +33,17 @@ import java.util.Random;
 /** পুরো পর্দার player: কাচের বোতাম, ছবির রঙের আভা, ঢেউ, শব্দের মাত্রা ও "এরপর" প্যানেল। */
 final class NowPlaying {
 
+    private static final int TOP = 66, PEEK = 60;   // তালিকা কত নিচে থামে, বন্ধ থাকলে কতটুকু দেখা যায়
+
     final FrameLayout view;
+    private final FrameLayout hero;
+    private final Ui.Tint tint;
+    private final GradientDrawable fade = new GradientDrawable();
+    private float radius = Ui.dp(24);
     private final MainActivity a;
-    private final ImageView art, glow, heart, play, shuffle, repeat, sleep, thumb;
+    private final ImageView art, glow, heart, play, shuffle, repeat, sleep, miniPlay;
     private final TextView title, artist, now, total, speed, count, songTab, lyricTab, thumbTitle, thumbSub, words;
-    private final LinearLayout seg, compact, panel;
+    private final LinearLayout bar, rest, compact, panel, head;
     private final ScrollView wordsBox;
     private final SeekBar seek, volume;
     private final Lists.QueueList list;
@@ -46,18 +58,24 @@ final class NowPlaying {
         android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
         boolean tall = dm.heightPixels / dm.density >= 700;
         view = new FrameLayout(a);
-        view.setBackground(new Ui.Backdrop(view));
+        tint = new Ui.Tint(this::tinted);
+        view.setBackground(tint);
         view.setClickable(true);
         view.setVisibility(View.GONE);
         LinearLayout page = Ui.col(a);
+        page.setPadding(0, 0, 0, Ui.dp(PEEK));
+        page.setClipChildren(false);
+        page.setClipToPadding(false);
         view.addView(page, Ui.fill());
+        rest = Ui.col(a);
 
         // উপরের বার
-        LinearLayout bar = Ui.row(a);
+        bar = Ui.row(a);
+        bar.setTranslationZ(Ui.dp(20));   // ছবি বড় হলেও বোতাম ওপরে থাকে
         bar.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(6));
-        bar.addView(Ui.circle(a, R.drawable.ic_down, L.s("Minimize", "নামান"), v -> { if (queueOpen) queue(false); else close(); }), sq(44));
+        bar.addView(Ui.circle(a, R.drawable.ic_down, L.s("Minimize", "নামান"), v -> close()), sq(44));
         FrameLayout mid = new FrameLayout(a);
-        seg = Ui.row(a);
+        LinearLayout seg = Ui.row(a);
         seg.setBackground(Ui.glass(22, false));
         seg.setPadding(Ui.dp(3), Ui.dp(3), Ui.dp(3), Ui.dp(3));
         songTab = tab(L.s("Song", "গান"), v -> lyrics(false));
@@ -65,21 +83,6 @@ final class NowPlaying {
         seg.addView(songTab, Ui.lp(-2, -1));
         seg.addView(lyricTab, Ui.lp(-2, -1));
         mid.addView(seg, Ui.frame(-2, Ui.dp(40), Gravity.CENTER));
-        compact = Ui.row(a);
-        thumb = new ImageView(a);
-        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Ui.clip(thumb, 8);
-        compact.addView(thumb, sq(42));
-        LinearLayout ct = Ui.col(a);
-        thumbTitle = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
-        thumbSub = Ui.oneLine(Ui.text(a, "", 12, Ui.SUB, false));
-        ct.addView(thumbTitle);
-        ct.addView(thumbSub);
-        LinearLayout.LayoutParams cp = Ui.grow();
-        cp.setMarginStart(Ui.dp(10));
-        compact.addView(ct, cp);
-        compact.setVisibility(View.GONE);
-        mid.addView(compact, Ui.frame(-1, -2, Gravity.CENTER));
         LinearLayout.LayoutParams mp = Ui.grow();
         mp.setMargins(Ui.dp(10), 0, Ui.dp(10), 0);
         bar.addView(mid, mp);
@@ -88,13 +91,18 @@ final class NowPlaying {
         page.addView(bar);
 
         // ছবি, পেছনে তারই রঙের আভা; গানের কথাও এখানেই
-        FrameLayout hero = new FrameLayout(a);
+        hero = new FrameLayout(a);
+        hero.setClipChildren(false);
         glow = new ImageView(a);
         glow.setScaleType(ImageView.ScaleType.FIT_XY);
         hero.addView(glow, Ui.fill());
         art = new ImageView(a);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Ui.clip(art, 24);
+        art.setClipToOutline(true);
+        art.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View w, Outline o) { o.setRoundRect(0, 0, w.getWidth(), w.getHeight(), radius); }
+        });
+        art.setForeground(fade);
         art.setElevation(Ui.dp(10));
         hero.addView(art, Ui.frame(0, 0, Gravity.CENTER));
         hero.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -104,6 +112,7 @@ final class NowPlaying {
                 art.getLayoutParams().height = s;
                 art.post(art::requestLayout);
             }
+            view.post(this::place);
         });
         wordsBox = new ScrollView(a);
         wordsBox.setBackground(Ui.glass(22, true));
@@ -116,11 +125,15 @@ final class NowPlaying {
         wp.setMargins(Ui.dp(20), Ui.dp(12), Ui.dp(20), Ui.dp(12));
         hero.addView(wordsBox, wp);
         page.addView(hero, new LinearLayout.LayoutParams(-1, 0, 1f));
-        swipeDown(hero, this::close, view);
+        hero.setOnTouchListener(new Hold(true));
+        hero.setOnClickListener(v -> { if (!lyricsOn && listAt == 0) zoomTo(zoom > .5f ? 0 : 1); });
+        art.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> view.post(this::place));
+        page.addView(rest, Ui.lp(-1, -2));
 
         // নাম ও পছন্দ
         LinearLayout nr = Ui.row(a);
         nr.setPadding(Ui.dp(22), Ui.dp(4), Ui.dp(20), Ui.dp(8));
+        nr.setOnTouchListener(new Hold(false));
         LinearLayout names = Ui.col(a);
         title = Ui.oneLine(Ui.text(a, "", 21, Ui.TEXT, true));
         title.setEllipsize(TextUtils.TruncateAt.MARQUEE);
@@ -135,7 +148,7 @@ final class NowPlaying {
             if (t != null) a.toggleFav(t);
         });
         nr.addView(heart, Ui.lp(Ui.dp(46), Ui.dp(46), 12, 0, 0, 0));
-        page.addView(nr);
+        rest.addView(nr);
 
         // ছোট বোতামের সারি
         LinearLayout acts = Ui.row(a);
@@ -154,23 +167,23 @@ final class NowPlaying {
             else Dialogs.speed(a);
         });
         acts.addView(speed, act());
-        page.addView(acts);
+        rest.addView(acts);
 
         // ঢেউ ও সময়
         wave = new Wave(a);
         wave.setVisibility(tall ? View.VISIBLE : View.GONE);
-        page.addView(wave, Ui.lp(-1, Ui.dp(58), 22, 0, 22, 0));
+        rest.addView(wave, Ui.lp(-1, Ui.dp(58), 22, 0, 22, 0));
         seek = new SeekBar(a);
         Ui.style(seek);
         seek.setPadding(Ui.dp(22), Ui.dp(8), Ui.dp(22), Ui.dp(4));
-        page.addView(seek, Ui.lp(-1, -2));
+        rest.addView(seek, Ui.lp(-1, -2));
         LinearLayout times = Ui.row(a);
         times.setPadding(Ui.dp(22), 0, Ui.dp(22), 0);
         now = Ui.text(a, "0:00", 12, Ui.SUB, false);
         total = Ui.text(a, "0:00", 12, Ui.SUB, false);
         times.addView(now, Ui.grow());
         times.addView(total);
-        page.addView(times);
+        rest.addView(times);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int v, boolean user) {
                 if (user) now.setText(Ui.time(v));
@@ -208,7 +221,7 @@ final class NowPlaying {
         ctl.addView(Ui.icon(a, R.drawable.ic_fwd10, Ui.TEXT, L.s("Forward 10 seconds", "১০ সেকেন্ড সামনে"), v -> with(s -> s.skip(10000))), cell());
         ctl.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, L.s("Next track", "পরের গান"), v -> with(PlayerService::next)), cell());
         ctl.addView(repeat, cell());
-        page.addView(ctl);
+        rest.addView(ctl);
 
         // শব্দের মাত্রা ও headphone
         LinearLayout vol = Ui.row(a);
@@ -223,40 +236,45 @@ final class NowPlaying {
         vol.addView(Ui.icon(a, R.drawable.ic_vol, Ui.SUB, null, null), sq(44));
         vol.addView(Ui.circle(a, R.drawable.ic_headphones, L.s("Bluetooth & headphones", "Bluetooth ও headphone"), v -> system(Settings.ACTION_BLUETOOTH_SETTINGS)), sq(44));
         vol.setVisibility(tall ? View.VISIBLE : View.GONE);
-        page.addView(vol);
+        rest.addView(vol);
 
-        // "এরপর" বোতাম
-        LinearLayout up = Ui.row(a);
-        up.setGravity(Gravity.CENTER);
-        up.setBackground(Ui.ripple(Ui.glass(22, false), 22));
-        up.setPadding(Ui.dp(10), 0, Ui.dp(20), 0);
-        up.addView(Ui.icon(a, R.drawable.ic_playlist, Ui.TEXT, null, null), sq(44));
-        up.addView(Ui.text(a, L.s("Up Next / Queue", "এরপর যা বাজবে"), 15, Ui.TEXT, true));
-        up.setContentDescription(L.s("Open queue", "তালিকা খুলুন"));
-        up.setOnClickListener(v -> queue(true));
-        LinearLayout.LayoutParams upp = Ui.lp(-2, Ui.dp(44), 0, 8, 0, 14);
-        upp.gravity = Gravity.CENTER_HORIZONTAL;
-        page.addView(up, upp);
+        // ওপরের ছোট শিরোনাম, তালিকা পুরো উঠলে দেখা যায়
+        compact = Ui.row(a);
+        compact.setPadding(Ui.dp(72), 0, Ui.dp(10), 0);
+        LinearLayout ct = Ui.col(a);
+        thumbTitle = Ui.oneLine(Ui.text(a, "", 16, Ui.TEXT, true));
+        thumbSub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
+        ct.addView(thumbTitle);
+        ct.addView(thumbSub);
+        compact.addView(ct, Ui.grow());
+        miniPlay = Ui.icon(a, R.drawable.ic_play, Ui.TEXT, L.s("Play or pause", "চালান বা থামান"), v -> with(PlayerService::toggle));
+        compact.addView(miniPlay, sq(50));
+        compact.addView(Ui.icon(a, R.drawable.ic_next, Ui.TEXT, L.s("Next track", "পরের গান"), v -> with(PlayerService::next)), sq(50));
+        compact.setOnTouchListener(new Hold(false));
+        compact.setOnClickListener(v -> queue(false));
+        view.addView(compact, Ui.frame(-1, Ui.dp(TOP), Gravity.TOP));
 
-        // নিচ থেকে ওঠা প্যানেল
+        // নিচ থেকে আঙুলের সাথে ওঠা তালিকা
         panel = Ui.col(a);
-        panel.setBackground(Ui.sheet());
         panel.setClickable(true);
-        panel.setElevation(Ui.dp(16));
-        LinearLayout ph = Ui.col(a);
+        head = Ui.col(a);
         View grab = new View(a);
-        grab.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 70), 2));
-        LinearLayout.LayoutParams gp = Ui.lp(Ui.dp(40), Ui.dp(4), 0, 10, 0, 0);
+        grab.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 90), 2));
+        LinearLayout.LayoutParams gp = Ui.lp(Ui.dp(40), Ui.dp(4), 0, 9, 0, 0);
         gp.gravity = Gravity.CENTER_HORIZONTAL;
-        ph.addView(grab, gp);
+        head.addView(grab, gp);
         LinearLayout hr = Ui.row(a);
-        hr.setPadding(Ui.dp(20), Ui.dp(12), Ui.dp(12), Ui.dp(8));
-        hr.addView(Ui.text(a, L.s("Up Next", "এরপর"), 18, Ui.TEXT, true));
-        count = Ui.text(a, "", 16, Ui.SUB, false);
+        hr.setPadding(Ui.dp(20), 0, Ui.dp(12), 0);
+        hr.addView(Ui.text(a, L.s("Up Next", "এরপর"), 17, Ui.TEXT, true));
+        count = Ui.text(a, "", 15, Ui.SUB, false);
         hr.addView(count, Ui.lp(-2, -2, 8, 0, 0, 0));
-        ph.addView(hr);
-        panel.addView(ph);
-        swipeDown(ph, () -> queue(false), panel);
+        hr.addView(new View(a), Ui.gap());
+        hr.addView(Ui.icon(a, R.drawable.ic_playlist_add, Ui.TEXT, L.s("Save queue as playlist", "queue প্লেলিস্ট হিসেবে রাখুন"), v -> Dialogs.saveQueue(a)), sq(46));
+        head.addView(hr, Ui.lp(-1, Ui.dp(47)));
+        head.setOnTouchListener(new Hold(false));
+        head.setOnClickListener(v -> queue(!queueOpen));
+        head.setContentDescription(L.s("Open queue", "তালিকা খুলুন"));
+        panel.addView(head, Ui.lp(-1, -2, 0, 0, 0, 4));
         list = new Lists.QueueList(a) {
             @Override List<Track> q() { return a.service == null ? java.util.Collections.emptyList() : a.service.queue(); }
             @Override int cur() { return a.service.index(); }
@@ -265,8 +283,11 @@ final class NowPlaying {
             @Override void remove(int i) { a.service.removeAt(i); }
         };
         panel.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
-        panel.setVisibility(View.GONE);
-        view.addView(panel, Ui.frame(-1, dm.heightPixels * 60 / 100, Gravity.BOTTOM));
+        FrameLayout.LayoutParams pp = Ui.frame(-1, -1, Gravity.TOP);
+        pp.topMargin = Ui.dp(TOP);
+        view.addView(panel, pp);
+        view.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
+        tinted();
         lyrics(false);
     }
 
@@ -278,6 +299,20 @@ final class NowPlaying {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(42), 1f);
         p.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
         return p;
+    }
+
+    /** ছবির রঙ বদলালে তালিকা ও বড় ছবির কিনারাও মিলিয়ে নেওয়া। */
+    private void tinted() {
+        int c = tint.at(.5f);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Ui.mix(c, Ui.light ? 0xFFFFFFFF : Ui.SURFACE, .35f), Ui.mix(tint.at(.75f), Ui.BAR, .4f)});
+        float r = Ui.dp(24);
+        g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        panel.setBackground(g);
+        int f = tint.at(.45f);
+        fade.setOrientation(GradientDrawable.Orientation.BOTTOM_TOP);
+        fade.setColors(new int[]{f, Ui.alpha(f, 0), Ui.alpha(f, 0)});
+        if (open) a.bars(1 - view.getTranslationY() / Math.max(1, a.root.getHeight()), tint.top);
     }
 
     private TextView tab(String s, View.OnClickListener l) {
@@ -307,7 +342,8 @@ final class NowPlaying {
             t.setTextColor(me ? Ui.TEXT : Ui.SUB);
             t.setBackground(Ui.ripple(me ? Ui.glass(19, true) : null, 19));
         }
-        art.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        if (on) zoom = 0;
+        place();
         wordsBox.setVisibility(on ? View.VISIBLE : View.GONE);
         Track t = a.current();
         if (!on || t == null || wordsOf.equals(t.key())) return;
@@ -326,24 +362,195 @@ final class NowPlaying {
         }).start();
     }
 
-    // ---------- খোলা ও বন্ধ ----------
+    // ---------- নড়াচড়া ----------
 
-    private void queue(boolean on) {
-        if (queueOpen == on) return;
-        queueOpen = on;
-        seg.setVisibility(on ? View.GONE : View.VISIBLE);
-        compact.setVisibility(on ? View.VISIBLE : View.GONE);
-        int h = panel.getLayoutParams().height;
-        if (on) {
+    private float listAt = 0, zoom = 0, side = 0;   // তালিকা কতটা উঠেছে, ছবি কতটা বড়, ছবি পাশে কতটা
+    private ValueAnimator listAnim, zoomAnim, sideAnim, openAnim;
+    private boolean pinched = false;
+
+    private interface Step { void at(float v); }
+
+    private static ValueAnimator run(ValueAnimator old, float from, float to, long ms, Step s, Runnable done) {
+        if (old != null) old.cancel();
+        ValueAnimator v = ValueAnimator.ofFloat(from, to);
+        v.setDuration(ms);
+        v.setInterpolator(new DecelerateInterpolator(1.8f));
+        v.addUpdateListener(x -> s.at((float) x.getAnimatedValue()));
+        if (done != null) v.addListener(new AnimatorListenerAdapter() {
+            private boolean cut = false;
+            @Override public void onAnimationCancel(Animator x) { cut = true; }
+            @Override public void onAnimationEnd(Animator x) { if (!cut) done.run(); }
+        });
+        v.start();
+        return v;
+    }
+
+    private static void stop(ValueAnimator v) { if (v != null) v.cancel(); }
+
+    /** পথ যত কম বাকি আর আঙুল যত দ্রুত, সময় তত কম। */
+    private static long time(float left, float speed) {
+        return (long) Math.max(140, Math.min(340, Math.abs(speed) > 200 ? 1600 * left / Math.abs(speed) : 340));
+    }
+
+    /** তালিকার পুরো ওঠার পথ, px। */
+    private float travel() { return Math.max(1, view.getHeight() - Ui.dp(TOP) - Ui.dp(PEEK)); }
+
+    /** এক জায়গা থেকে সব সাজানো: ছবি ছোট হয়ে ওপরের কোণে যায়, বাকিটা মিলিয়ে যায়, তালিকা ওঠে। */
+    private void place() {
+        float p = listAt, w = view.getWidth(), s0 = art.getWidth();
+        panel.setTranslationY(travel() * (1 - p));
+        float out = Math.max(0, 1 - p * 2.2f), in = Math.max(0, (p - .6f) / .4f);
+        bar.setAlpha(out);
+        bar.setVisibility(out == 0 ? View.INVISIBLE : View.VISIBLE);
+        rest.setAlpha(out);
+        rest.setTranslationY(-travel() * .3f * p);
+        rest.setVisibility(out == 0 ? View.INVISIBLE : View.VISIBLE);
+        compact.setAlpha(in);
+        compact.setVisibility(in == 0 ? View.INVISIBLE : View.VISIBLE);
+        wordsBox.setAlpha(out);
+        glow.setAlpha(lyricsOn ? 0 : out * (1 - zoom));
+        if (s0 == 0) return;
+        float x0 = art.getLeft(), y0 = hero.getTop() + art.getTop();
+        float size = Ui.lerp(Ui.lerp(s0, w, zoom), Ui.dp(46), p);
+        float x = Ui.lerp(Ui.lerp(x0, 0, zoom), Ui.dp(14), p), y = Ui.lerp(Ui.lerp(y0, 0, zoom), Ui.dp(10), p);
+        float k = size / s0;
+        art.setPivotX(0);
+        art.setPivotY(0);
+        art.setScaleX(k);
+        art.setScaleY(k);
+        art.setTranslationX(x - x0 + side * (1 - p));
+        art.setTranslationY(y - y0);
+        art.setAlpha((lyricsOn ? in : 1) * (1 - Math.min(.7f, Math.abs(side) / Math.max(1, w))));
+        radius = Ui.lerp(Ui.lerp(Ui.dp(24), 0, zoom), Ui.dp(9), p) / k;
+        art.invalidateOutline();
+        fade.setAlpha((int) (255 * zoom * (1 - p)));
+    }
+
+    private void listTo(float to, float speed) {
+        if (to == 1 && !queueOpen && a.service != null) {
             list.changed();
             list.setSelection(Math.max(0, a.service.index() - 1));
-            panel.setVisibility(View.VISIBLE);
-            panel.setTranslationY(h);
-            panel.animate().translationY(0).setDuration(240).setInterpolator(new DecelerateInterpolator()).withEndAction(null).start();
-        } else {
-            panel.animate().translationY(h).setDuration(190)
-                    .withEndAction(() -> { if (!queueOpen) panel.setVisibility(View.GONE); }).start();
         }
+        queueOpen = to == 1;
+        head.setContentDescription(queueOpen ? L.s("Close queue", "তালিকা বন্ধ করুন") : L.s("Open queue", "তালিকা খুলুন"));
+        listAnim = run(listAnim, listAt, to, time(Math.abs(to - listAt) * travel(), speed), v -> { listAt = v; place(); }, null);
+    }
+
+    private void queue(boolean on) { if (queueOpen != on) listTo(on ? 1 : 0, 0); }
+
+    private void zoomTo(float to) {
+        zoomAnim = run(zoomAnim, zoom, to, 260, v -> { zoom = v; place(); }, null);
+    }
+
+    /** ছবি পাশে টানলে পরের বা আগের গান। */
+    private void swiped(float d, float v) {
+        PlayerService s = a.service;
+        float w = view.getWidth();
+        boolean far = Math.abs(d) > w * .24f || Math.abs(v) > Ui.dp(700) && Math.signum(v) == Math.signum(d);
+        int to = s == null ? -1 : s.index() + (d < 0 ? 1 : -1);
+        if (!far || s == null || to < 0 || to >= s.queue().size()) {
+            sideAnim = run(sideAnim, side, 0, 240, x -> { side = x; place(); }, null);
+            return;
+        }
+        float dir = Math.signum(d);
+        sideAnim = run(sideAnim, side, dir * w, time(w - Math.abs(d), v) * 2 / 3, x -> { side = x; place(); }, () -> {
+            s.play(to);
+            sideAnim = run(null, -dir * w * .55f, 0, 280, x -> { side = x; place(); }, null);
+        });
+    }
+
+    /** ওপরের অংশ: নিচে টানলে player নামে, ওপরে টানলে তালিকা ওঠে, পাশে টানলে গান বদলায়, দুই আঙুলে ছবি বড়। */
+    private final class Hold extends Drag {
+        private final boolean picture;
+        private final ScaleGestureDetector pinch;
+        private float from;
+        private boolean down;
+
+        Hold(boolean picture) {
+            this.picture = picture;
+            pinch = !picture ? null : new ScaleGestureDetector(a, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                private float z;
+                @Override public boolean onScaleBegin(ScaleGestureDetector d) {
+                    if (lyricsOn) return false;
+                    stop(zoomAnim);
+                    z = zoom;
+                    pinched = true;
+                    return true;
+                }
+                @Override public boolean onScale(ScaleGestureDetector d) {
+                    zoom = Math.max(0, Math.min(1, z + (d.getScaleFactor() - 1) * 2));
+                    place();
+                    return false;   // শুরু থেকে মোট কত, সেটাই লাগে
+                }
+                @Override public void onScaleEnd(ScaleGestureDetector d) { zoomTo(zoom > (z > .5f ? .8f : .2f) ? 1 : 0); }
+            });
+        }
+
+        @Override boolean extra(MotionEvent e) {
+            if (pinch == null) return false;
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) pinched = false;
+            pinch.onTouchEvent(e);
+            return pinched || e.getPointerCount() > 1;
+        }
+
+        @Override void start(boolean sideways) {
+            stop(sideways ? sideAnim : listAnim);
+            from = listAt;
+            down = false;
+        }
+
+        @Override void to(float d, boolean sideways) {
+            if (sideways) {
+                if (!picture || lyricsOn || listAt > 0) return;
+                side = d;
+                place();
+                return;
+            }
+            down = d > 0 && from == 0;
+            if (down) {
+                stop(openAnim);
+                shift(d);
+            } else {
+                if (view.getTranslationY() > 0) shift(0);
+                listAt = Math.max(0, Math.min(1, from - d / travel()));
+                place();
+            }
+        }
+
+        @Override void end(float d, float v, boolean sideways) {
+            if (sideways) {
+                if (picture && !lyricsOn && listAt == 0) swiped(d, v);
+            } else if (down) {
+                if (v > Ui.dp(700) || view.getTranslationY() > view.getHeight() * .28f && v > -Ui.dp(300)) leave(v);
+                else openTo(0, v, null);
+            } else {
+                boolean up = Math.abs(v) > Ui.dp(500) ? v < 0 : listAt > (from > .5f ? .75f : .25f);
+                listTo(up ? 1 : 0, v);
+            }
+        }
+    }
+
+    // ---------- খোলা ও বন্ধ ----------
+
+    private void shift(float y) {
+        view.setTranslationY(y);
+        a.bars(1 - y / Math.max(1, a.root.getHeight()), tint.top);
+    }
+
+    private void openTo(float y, float speed, Runnable done) {
+        openAnim = run(openAnim, view.getTranslationY(), y, time(Math.abs(y - view.getTranslationY()), speed), this::shift, done);
+    }
+
+    private void leave(float speed) {
+        open = false;
+        openTo(a.root.getHeight(), speed, () -> {
+            view.setVisibility(View.GONE);
+            stop(listAnim);
+            listAt = 0;
+            queueOpen = false;
+            head.setContentDescription(L.s("Open queue", "তালিকা খুলুন"));
+            place();
+        });
     }
 
     boolean isOpen() { return open; }
@@ -351,40 +558,31 @@ final class NowPlaying {
     /** Back চাপলে আগে তালিকা নামে, তারপর player। */
     void back() { if (queueOpen) queue(false); else close(); }
 
-    void open() {
-        if (open || a.current() == null) return;
-        open = true;
-        refresh();
-        tick();
-        view.setVisibility(View.VISIBLE);
-        view.setTranslationY(a.root.getHeight());
-        view.animate().translationY(0).setDuration(240).setInterpolator(new DecelerateInterpolator()).withEndAction(null).start();
+    /** ছোট player ধরে ওপরে টানার শুরু। */
+    boolean grab() {
+        if (a.current() == null) return false;
+        stop(openAnim);
+        if (!open) {
+            open = true;
+            refresh();
+            tick();
+            if (view.getVisibility() != View.VISIBLE) shift(a.root.getHeight());
+            view.setVisibility(View.VISIBLE);
+        }
+        return true;
     }
 
-    void close() {
+    void pull(float up) { if (open) shift(Math.max(0, a.root.getHeight() - up)); }
+
+    void release(float up, float v) {
         if (!open) return;
-        open = false;
-        queue(false);
-        view.animate().translationY(a.root.getHeight()).setDuration(200)
-                .withEndAction(() -> { if (!open) view.setVisibility(View.GONE); }).start();
+        if (v < -Ui.dp(500) || up > a.root.getHeight() * .25f && v < Ui.dp(300)) openTo(0, v, null);
+        else leave(v);
     }
 
-    /** ধরে নিচে টানলে target নামে। */
-    private static void swipeDown(View v, Runnable done, View target) {
-        float[] y = new float[1];
-        v.setOnTouchListener((w, e) -> {
-            float dy = e.getRawY() - y[0];
-            if (e.getAction() == MotionEvent.ACTION_DOWN) {
-                y[0] = e.getRawY();
-            } else if (e.getAction() == MotionEvent.ACTION_MOVE) {
-                target.setTranslationY(Math.max(0, dy));
-            } else {
-                if (dy > Ui.dp(90)) done.run();
-                else target.animate().translationY(0).setDuration(150).withEndAction(null).start();
-            }
-            return true;
-        });
-    }
+    void open() { if (!open && grab()) openTo(0, 0, null); }
+
+    void close() { if (open) leave(0); }
 
     // ---------- দেখানো ----------
 
@@ -408,12 +606,13 @@ final class NowPlaying {
             Art.load(a, t, 512, b -> {
                 if (!shown.equals(t.key())) return;
                 art.setImageBitmap(b);
-                thumb.setImageBitmap(b);
+                tint.go(Ui.toneOf(b));
                 glow.setImageBitmap(Art.glow(b));
             });
         }
         boolean fav = Store.isFav(a, t.key());
         Ui.tint(heart, fav ? R.drawable.ic_heart : R.drawable.ic_heart_off, fav ? Ui.HEART : Ui.TEXT);
+        Ui.tint(miniPlay, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
         Ui.tint(play, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
         int r = s.getRepeat();
         Ui.tint(repeat, r == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,

@@ -277,7 +277,7 @@ final class Dialogs {
         a.refreshPage();
     }
 
-    private static void saveQueue(MainActivity a) {
+    static void saveQueue(MainActivity a) {
         List<Track> q = new ArrayList<>(a.service.queue());
         newPlaylist(a, name -> {
             for (Track t : q) Store.addToPlaylist(a, name, t.key());

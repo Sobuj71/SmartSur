@@ -206,12 +206,85 @@ final class Ui {
         d.setLayerInset(1, in, in, in, in);
         v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(TEXT, 38)), d, round(Color.WHITE, 46)));
         v.setPadding(dp(28), dp(28), dp(28), dp(28));
+        press(v);
         return v;
     }
 
-    private static int mix(int a, int b, float k) {
+    static int mix(int a, int b, float k) {
         return Color.rgb((int) (Color.red(a) * (1 - k) + Color.red(b) * k),
                 (int) (Color.green(a) * (1 - k) + Color.green(b) * k), (int) (Color.blue(a) * (1 - k) + Color.blue(b) * k));
+    }
+
+    static float lerp(float a, float b, float k) { return a + (b - a) * k; }
+
+    /** ছবির মূল রঙ, পটভূমিতে বসার মতো গাঢ় (হালকা থিমে ফিকে) করে। */
+    static int toneOf(android.graphics.Bitmap b) {
+        android.graphics.Bitmap s = android.graphics.Bitmap.createScaledBitmap(b, 16, 16, true);
+        float[] h = new float[3];
+        double r = 0, g = 0, bl = 0, all = 0;
+        for (int i = 0; i < 256; i++) {
+            int c = s.getPixel(i % 16, i / 16);
+            Color.colorToHSV(c, h);
+            double w = h[1] * h[2] + .03;
+            r += Color.red(c) * w; g += Color.green(c) * w; bl += Color.blue(c) * w; all += w;
+        }
+        Color.RGBToHSV((int) (r / all), (int) (g / all), (int) (bl / all), h);
+        if (light) {
+            h[1] *= .35f;
+            h[2] = .95f;
+        } else {
+            h[1] = Math.min(.8f, h[1] * 1.15f);
+            h[2] = Math.max(.15f, Math.min(.4f, h[2] * .6f));
+        }
+        return Color.HSVToColor(h);
+    }
+
+    /** player-এর পটভূমি: ওপরে গানের ছবির রঙ, নিচে মূল রঙে মিলিয়ে যায়; গান বদলালে ধীরে বদলায়। */
+    static final class Tint extends Drawable {
+        int top = BG;
+        private final Paint p = new Paint(Paint.DITHER_FLAG);
+        private final Runnable changed;
+        private android.animation.ValueAnimator anim;
+
+        Tint(Runnable changed) { this.changed = changed; }
+
+        void go(int color) {
+            if (anim != null) anim.cancel();
+            anim = android.animation.ValueAnimator.ofArgb(top, color);
+            anim.setDuration(420);
+            anim.addUpdateListener(v -> {
+                top = (int) v.getAnimatedValue();
+                invalidateSelf();
+                changed.run();
+            });
+            anim.start();
+        }
+
+        int at(float k) { return mix(top, BG, Math.min(1, k / .92f)); }
+
+        @Override public void draw(Canvas c) {
+            float h = getBounds().height();
+            p.setShader(new android.graphics.LinearGradient(0, 0, 0, h * .92f, top, BG, Shader.TileMode.CLAMP));
+            c.drawRect(getBounds(), p);
+        }
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(ColorFilter f) { }
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+    }
+
+    /** চাপ দিলে একটু ছোট হয়, ছাড়লে ফেরে। */
+    static void press(View v) {
+        android.animation.StateListAnimator s = new android.animation.StateListAnimator();
+        s.addState(new int[]{android.R.attr.state_pressed}, squeeze(.9f, 90));
+        s.addState(new int[]{}, squeeze(1f, 180));
+        v.setStateListAnimator(s);
+    }
+
+    private static android.animation.Animator squeeze(float to, int ms) {
+        android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofPropertyValuesHolder((Object) null,
+                android.animation.PropertyValuesHolder.ofFloat("scaleX", to), android.animation.PropertyValuesHolder.ofFloat("scaleY", to));
+        a.setDuration(ms);
+        return a;
     }
 
     /** পুরো পর্দার পটভূমি: গাঢ় রঙে দুই কোণে হালকা আভা। যে পাতাতেই বসুক, আভা এক জায়গায় থাকে। */

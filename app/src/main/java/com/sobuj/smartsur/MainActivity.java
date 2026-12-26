@@ -233,6 +233,25 @@ public class MainActivity extends Activity {
         });
         r.addView(miniClose, Ui.lp(Ui.dp(38), Ui.dp(38), 4, 0, 4, 0));
         r.setOnClickListener(v -> { if (video.active()) video.expand(); else nowPlaying.open(); });
+        r.setOnTouchListener(new Drag() {
+            @Override void start(boolean side) { if (!side && !video.active()) nowPlaying.grab(); }
+            @Override void to(float d, boolean side) {
+                if (side) r.setTranslationX(d * .6f);
+                else if (!video.active()) nowPlaying.pull(-d);
+            }
+            @Override void end(float d, float v, boolean side) {
+                if (!side) {
+                    if (!video.active()) nowPlaying.release(-d, v);
+                    else if (d < 0) video.expand();
+                    return;
+                }
+                r.animate().translationX(0).setDuration(200).start();
+                if (Math.abs(d) < Ui.dp(70)) return;
+                if (video.active()) { if (d < 0) video.next(); }
+                else if (d < 0) service.next();
+                else service.prev();
+            }
+        });
         r.setContentDescription(L.s("Open player", "player খুলুন"));
         mini.addView(r);
         mini.addView(miniLine, Ui.lp(-1, Ui.dp(2)));
@@ -333,6 +352,13 @@ public class MainActivity extends Activity {
     }
 
     // ---------- পাতা বদল ----------
+
+    /** player যতটা উঠেছে, ওপর-নিচের সিস্টেম বার ততটা তার রঙে। */
+    void bars(float k, int color) {
+        int a = (int) (255 * Math.max(0, Math.min(1, k)));
+        getWindow().setStatusBarColor(Ui.alpha(color, a));
+        getWindow().setNavigationBarColor(Ui.alpha(Ui.BG, a));
+    }
 
     void go(int id) { openRoot(id); }
 

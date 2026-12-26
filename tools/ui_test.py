@@ -176,6 +176,32 @@ def back_test():
     begin(); menu("সেটিংস"); back(); back(); check("দুবার Back: অ্যাপ খোলা", front()); shot("74_twice")
     sh("input", "keyevent", "4"); sh("input", "keyevent", "4"); time.sleep(2); check("হোমে পরপর দুবার Back: অ্যাপ থেকে বের হয়", not front())
 
+def smooth():
+    """আঙুলের সাথে নড়া: তালিকা ওঠা-নামা, ছবি বড় করা, পাশে টেনে গান বদল, টেনে নামানো ও তোলা।"""
+    size = re.findall(r"\d+", sh("wm", "size")); w, h = int(size[0]), int(size[1])
+    def move(x1, y1, x2, y2, ms=300, wait=1.2):
+        sh("input", "swipe", *[str(int(v)) for v in (x1, y1, x2, y2, ms)]); time.sleep(wait)
+    def title():
+        m = re.search(r"description=([^,\n]*)", sh("dumpsys", "media_session")); return m and m.group(1)
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
+    menu("লাইব্রেরি"); tap("Blue Morning", 3)
+    n = find("player খুলুন"); x, y = center(n)
+    move(x, y, x, h * .2, 350); check("mini টেনে player খোলে", find("তালিকা খুলুন") is not None); shot("80_player")
+    p = subprocess.Popen(["adb", "shell", "input", "swipe", str(w // 2), str(int(h * .95)), str(w // 2), str(int(h * .45)), "2500"]); time.sleep(1.9); shot("81_half"); p.wait(); time.sleep(1)
+    shot("82_list"); check("তালিকা ওপরে ওঠে", find("তালিকা বন্ধ করুন") is not None)
+    back(); check("Back-এ তালিকা নামে", find("তালিকা খুলুন") is not None)
+    tap("তালিকা খুলুন"); move(w / 2, h * .11, w / 2, h * .7); check("টেনে তালিকা নামে", find("তালিকা খুলুন") is not None)
+    sh("input", "tap", str(w // 2), str(int(h * .3))); time.sleep(1); shot("83_zoom")
+    sh("input", "tap", str(w // 2), str(int(h * .3))); time.sleep(1); shot("84_zoom_back")
+    a = title(); move(w * .8, h * .3, w * .15, h * .3, 250, 2.5); b = title(); check("পাশে টানলে পরের গান", a != b, f"{a} → {b}"); shot("85_next")
+    move(w * .2, h * .3, w * .85, h * .3, 250, 2.5); check("উল্টো টানলে আগের গান", title() == a, str(title()))
+    move(w / 2, h * .3, w / 2, h * .33, 200); check("অল্প টানলে player থাকে", find("তালিকা খুলুন") is not None)
+    move(w / 2, h * .25, w / 2, h * .8, 300); check("নিচে টানলে player নামে", find("তালিকা খুলুন") is None and playing()); shot("86_closed")
+    sh("dumpsys", "gfxinfo", PKG, "reset"); tap("player খুলুন", 1, True)
+    for _ in range(3):
+        move(w / 2, h * .95, w / 2, h * .3, 400, .6); move(w / 2, h * .11, w / 2, h * .8, 400, .6)
+    results.append("info  " + " | ".join(l.strip() for l in sh("dumpsys", "gfxinfo", PKG).splitlines() if re.search("Total frames|Janky frames:|50th perc|90th perc", l)))
+
 def main():
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
@@ -183,6 +209,8 @@ def main():
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
     if os.environ.get("ONLY") == "radio":
         radio(); finish(); return
+    if os.environ.get("ONLY") == "smooth":
+        smooth(); finish(); return
     if os.environ.get("ONLY") == "back":
         back_test(); finish(); return
     if os.environ.get("ONLY") == "home":
