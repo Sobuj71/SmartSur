@@ -45,6 +45,8 @@ final class Updater {
 
     static int state = IDLE;
     static String version = "", notes = "", error = "";
+    static int progress = 0;
+    static String sizeText = "";
     static Intent confirm;          // Android ব্যবহারকারীর সম্মতি চাইলে
     static Ui listener;
     private static File apk;
@@ -123,8 +125,27 @@ final class Updater {
         Cipher k = Cipher.getInstance("AES/CBC/PKCS5Padding");
         k.init(Cipher.DECRYPT_MODE, new SecretKeySpec(hex(BuildConfig.UPDATE_KEY), "AES"), new IvParameterSpec(hex(iv)));
         HttpURLConnection h = open(url);
+        long total = h.getContentLengthLong();
+        progress = 0;
+        sizeText = "";
         try (InputStream in = new CipherInputStream(h.getInputStream(), k); OutputStream o = new FileOutputStream(f)) {
-            copy(in, o);
+            byte[] b = new byte[32768];
+            int n;
+            long done = 0, lastUi = 0;
+            while ((n = in.read(b)) > 0) {
+                o.write(b, 0, n);
+                done += n;
+                long now = System.currentTimeMillis();
+                if (now - lastUi > 250 || (total > 0 && done >= total)) {
+                    lastUi = now;
+                    int p = total > 0 ? (int) Math.min(100, (done * 100L) / total) : -1;
+                    progress = p;
+                    sizeText = total > 0
+                            ? String.format(java.util.Locale.US, "%.1f / %.1f MB", done / 1048576f, total / 1048576f)
+                            : String.format(java.util.Locale.US, "%.1f MB", done / 1048576f);
+                    ui.post(() -> { if (listener != null) listener.onUpdate(); });
+                }
+            }
         } finally {
             h.disconnect();
         }

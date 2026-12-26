@@ -1099,7 +1099,7 @@ public class MainActivity extends Activity {
         switch (Updater.state) {
             case Updater.CHECKING: return "নতুন সংস্করণ খোঁজা হচ্ছে…";
             case Updater.LATEST: return "এটাই সবচেয়ে নতুন";
-            case Updater.DOWNLOADING: return Updater.version + " নামছে…";
+            case Updater.DOWNLOADING: return Updater.version + " নামছে… " + (Updater.progress > 0 ? Updater.progress + "% (" + Updater.sizeText + ")" : Updater.sizeText);
             case Updater.READY: return Updater.version + " বসানোর জন্য তৈরি";
             case Updater.INSTALLING: return Updater.version + " বসছে…";
             case Updater.FAILED: return Updater.error;
