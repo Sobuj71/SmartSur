@@ -59,11 +59,6 @@ final class VideoPage {
         bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, "ছোট করুন", v -> minimize()), sq());
         bar.addView(new View(a), Ui.gap());
         bar.addView(Ui.icon(a, R.drawable.ic_sleep, Ui.TEXT, "ভিডিওর sleep timer", v -> Dialogs.sleep(a)), sq());
-        TextView ym = Ui.pill(a, "YT Music", false, v -> a.openYtMusic(current()));
-        ym.setContentDescription("YouTube Music-এ খুলুন");
-        ym.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(6));
-        bar.addView(ym, Ui.lp(-2, -2, 0, 0, 4, 0));
-        bar.addView(Ui.icon(a, R.drawable.ic_open, Ui.TEXT, "YouTube-এ খুলুন", v -> a.openUrl(current().uri)), sq());
         bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "ভিডিওর মেনু", v -> a.trackMenu(current(), null)), sq());
         view.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
         view.addView(new View(a), Ui.lp(-1, videoHeight()));
