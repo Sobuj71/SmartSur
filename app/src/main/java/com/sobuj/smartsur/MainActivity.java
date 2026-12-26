@@ -53,6 +53,8 @@ public class MainActivity extends Activity {
     }
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_trending, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
             R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune};
+    private static final List<Integer> past = new ArrayList<>();   // Back চাপলে যে পাতাগুলোয় ফেরা
+    private long backAt = 0;
     private static int reopen = -1;   // থিম বদলালে একই পাতায় ফেরা
 
     /** একটি পাতা। */
@@ -139,8 +141,9 @@ public class MainActivity extends Activity {
 
         bindService(new Intent(this, PlayerService.class), conn, BIND_AUTO_CREATE);
         int first = reopen >= 0 ? reopen : HOME;
+        if (reopen < 0) past.clear();
         reopen = -1;
-        openRoot(first);
+        showRoot(first);
         if (!hasAudio()) requestPermissions(perms(), REQ);
         openFromNotification(getIntent());
         handler.post(ticker);
@@ -353,6 +356,15 @@ public class MainActivity extends Activity {
     Track playingTrack() { return video.active() ? video.current() : current(); }
 
     private void openRoot(int id) {
+        int from = stack.isEmpty() ? id : stack.get(0).root;
+        past.remove(Integer.valueOf(from));
+        if (id == HOME) past.clear();
+        else if (from != id) past.add(from);
+        past.remove(Integer.valueOf(id));
+        showRoot(id);
+    }
+
+    private void showRoot(int id) {
         stack.clear();
         Page p = id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
                 : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
@@ -407,8 +419,19 @@ public class MainActivity extends Activity {
             hideKeyboard();
             stack.remove(stack.size() - 1);
             show();
-        } else if (stack.get(0).root != HOME) openRoot(HOME);
-        else moveTaskToBack(true);
+        } else if (!past.isEmpty()) {
+            showRoot(past.remove(past.size() - 1));
+        } else if (stack.get(0).root != HOME) {
+            showRoot(HOME);
+        } else if (System.currentTimeMillis() - backAt < 2500) {
+            if (toast != null) toast.cancel();
+            backAt = 0;
+            moveTaskToBack(true);
+        } else {
+            // ভুলে একবার বেশি চাপলে যেন অ্যাপ বন্ধ না হয়
+            backAt = System.currentTimeMillis();
+            toast(L.s("Press back again to exit", "বের হতে আবার Back চাপুন"));
+        }
     }
 
     // ---------- আবিষ্কার ----------
