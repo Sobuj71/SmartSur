@@ -17,9 +17,15 @@ $p12  = Join-Path $dir 'smartsur.p12'
 $pwf  = Join-Path $dir 'password.txt'
 
 function Step($s) { Write-Host ''; Write-Host "== $s" -ForegroundColor Cyan }
-function Logged-In {
+# gh chaliye output, bhul hole khali
+function Gh-Out {
     $ErrorActionPreference = 'Continue'
-    & $script:gh auth status --hostname github.com 2>$null | Out-Null
+    $o = & $script:gh @args 2>$null
+    if ($LASTEXITCODE -eq 0) { return $o }
+}
+function Can-Set {
+    $ErrorActionPreference = 'Continue'
+    & $script:gh secret list --repo $repo 2>$null | Out-Null
     return ($LASTEXITCODE -eq 0)
 }
 function Find-Gh {
@@ -50,13 +56,22 @@ try {
         Write-Host 'Thik ache.'
 
         Step '2/4  GitHub login'
-        if (-not (Logged-In)) {
-            Write-Host 'Ekta code dekhabe. Enter chapun, browser khulbe, sekhane code ta likhe Authorize korun.'
+        $before = Gh-Out api user --jq .login
+        if (-not (Can-Set)) {
+            if ($before) { Write-Host "Ekhon login ache: $before. Ei login-er secret bosanor permission nei, tai notun kore login korte hobe." -ForegroundColor Yellow }
+            Write-Host 'Niche ekta code dekhabe. Enter chapun, browser khulbe.'
+            Write-Host 'Browser-e Sobuj71 account ache kina dekhun, code ta likhe Authorize korun.'
+            # purono token variable thakle gh sudhu setai bebohar kore; ei window-te bad
+            Remove-Item Env:GH_TOKEN, Env:GITHUB_TOKEN -ErrorAction SilentlyContinue
             & $gh auth login --hostname github.com --git-protocol https --web
-            if ($LASTEXITCODE -ne 0) { throw 'GitHub login hoyni.' }
+            if ($LASTEXITCODE -ne 0) { throw 'GitHub login hoyni. Abar file ta chalan.' }
+            $who = Gh-Out api user --jq .login
+            if (-not (Can-Set)) {
+                throw "Login hoyeche '$who' account-e, kintu $repo te permission nei. Browser-e github.com theke logout kore Sobuj71 diye login korun, tarpor ei file abar chalan."
+            }
         }
-        $names = & $gh secret list --repo $repo --json name --jq '.[].name'
-        if ($LASTEXITCODE -ne 0) { throw "$repo te secret bosanor permission nei. Sobuj71 account diye login korun (gh auth logout likhe abar)." }
+        $names = & $gh secret list --repo $repo
+        $names = @($names | ForEach-Object { ($_ -split '\s+')[0] })
         Write-Host 'Login thik ache.'
         if (($names -contains 'SMARTSUR_KEYSTORE_B64') -and -not (Test-Path $p12)) {
             throw 'GitHub-e age thekei signing key ache, kintu ei computer-e nei. Notun key bosale purono app-er upor update hobe na, tai thamlam.'
@@ -108,7 +123,11 @@ try {
     Write-Host 'HOYE GECHE. Claude ke likhun: hoyeche' -ForegroundColor Green
     Write-Host "Khub joruri: ei folder ta pendrive-e copy rakhun, kaukei deben na:" -ForegroundColor Yellow
     Write-Host "  $dir"
-    Start-Process explorer.exe $dir
+    if ($before -and $who -and $before -ne $who) {
+        Gh-Out auth switch --hostname github.com --user $before | Out-Null
+        Write-Host "GitHub CLI abar ager account-e ($before) ferano hoyeche."
+    }
+    try { Start-Process explorer.exe $dir } catch { }
     exit 0
 } catch {
     Write-Host ''
