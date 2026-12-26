@@ -491,10 +491,10 @@ final class VideoPage {
         String origin = "https://" + a.getPackageName();
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<meta name='referrer' content='strict-origin-when-cross-origin'>"
-                + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
+                + "<style>iframe{pointer-events:none !important;}html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>"
                 + "</head><body><div id='p'></div><script>"
                 + "Object.defineProperty(document,'hidden',{get:function(){return false;}});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';}});document.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation();},true);function onYouTubeIframeAPIReady(){window.pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'" + id
-                + "',playerVars:{autoplay:1,playsinline:1,rel:0,fs:1,origin:'" + origin + "'},events:{"
+                + "',playerVars:{controls:0,modestbranding:1,rel:0,fs:0,iv_load_policy:3,disablekb:1,autoplay:1,playsinline:1,rel:0,fs:0,origin:'" + origin + "'},events:{"
                 + "onReady:function(){App.ready();setInterval(function(){"
                 + "App.time(pl.getCurrentTime()||0,pl.getDuration()||0)},1000)},"
                 + "onStateChange:function(e){App.state(e.data)},"
