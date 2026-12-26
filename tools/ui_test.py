@@ -144,6 +144,21 @@ def language():
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
     check("বন্ধ করে খুললেও বাংলা", find("আবিষ্কার") is not None); shot("L9_home_bn")
 
+def home_used():
+    """কয়েকটা গান বারবার চালিয়ে "বেশি শোনা" ও সপ্তাহের অংশ দেখা।"""
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
+    menu("লাইব্রেরি"); tap("Blue Morning", 3)
+    for k in ["next", "next", "previous", "previous", "next", "next"]:
+        sh("cmd", "media_session", "dispatch", k); time.sleep(1.5)
+    menu("হোম"); time.sleep(5); seen = set()
+    for i in range(9):
+        for s in ["আপনার বেশি শোনা গান", "আপনার এই সপ্তাহ"]:
+            if s not in seen and find(s) is not None:
+                seen.add(s)
+        shot(f"60_home_{i}")
+        sh("input", "swipe", "500", "1450", "500", "750"); time.sleep(1.5)
+    check("বেশি শোনা গান", "আপনার বেশি শোনা গান" in seen); check("এই সপ্তাহ", "আপনার এই সপ্তাহ" in seen)
+
 def main():
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
@@ -151,6 +166,8 @@ def main():
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
     if os.environ.get("ONLY") == "radio":
         radio(); finish(); return
+    if os.environ.get("ONLY") == "home":
+        home_used(); finish(); return
     if os.environ.get("ONLY") == "signin":
         signin(); finish(); return
     everything()

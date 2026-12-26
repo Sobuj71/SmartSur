@@ -91,7 +91,7 @@ final class Home {
     static String greeting() {
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         return h >= 5 && h < 12 ? L.s("Good morning", "শুভ সকাল") : h >= 12 && h < 17 ? L.s("Good afternoon", "শুভ দুপুর")
-                : h >= 17 && h < 21 ? L.s("Good evening", "শুভ সন্ধ্যা") : L.s("Good night", "শুভ রাত্রি");
+                : L.s("Good evening", h >= 17 && h < 21 ? "শুভ সন্ধ্যা" : "শুভ রাত্রি");
     }
 
     // ---------- নতুন করে দেখানো ----------
