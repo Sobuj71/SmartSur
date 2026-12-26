@@ -552,20 +552,6 @@ public class PlayerService extends Service {
         extTrack = t;
         extPlaying = playing;
         if (bmp != null) art = bmp;
-        Notification n = notification(t);
-        if (!foreground) {
-            Intent self = new Intent(this, PlayerService.class);
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(self);
-            else startService(self);
-            if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-            } else {
-                startForeground(NOTIF_ID, n);
-            }
-            foreground = true;
-        } else {
-            getSystemService(NotificationManager.class).notify(NOTIF_ID, n);
-        }
         MediaMetadata.Builder mm = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, t.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist);
@@ -578,6 +564,24 @@ public class PlayerService extends Service {
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 0, 1f)
                 .build());
         session.setActive(true);
+        Notification n = notification(t);
+        if (!foreground) {
+            try {
+                Intent self = new Intent(this, PlayerService.class);
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(self);
+                else startService(self);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                } else {
+                    startForeground(NOTIF_ID, n);
+                }
+                foreground = true;
+            } catch (IllegalStateException e) {
+                getSystemService(NotificationManager.class).notify(NOTIF_ID, n);
+            }
+        } else {
+            getSystemService(NotificationManager.class).notify(NOTIF_ID, n);
+        }
     }
 
     void clearExternal() {
