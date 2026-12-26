@@ -151,7 +151,7 @@ def home_used():
     for k in ["next", "next", "previous", "previous", "next", "next"]:
         sh("cmd", "media_session", "dispatch", k); time.sleep(1.5)
     menu("হোম"); time.sleep(5); seen = set()
-    for i in range(9):
+    for i in range(11):
         for s in ["আপনার বেশি শোনা গান", "আপনার এই সপ্তাহ"]:
             if s not in seen and find(s) is not None:
                 seen.add(s)
