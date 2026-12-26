@@ -71,6 +71,24 @@ def playing():
 def menu(item):
     tap("মেনু"); tap(item, 2, True)
 
+def finish():
+    crash = sh("logcat", "-d", "-b", "crash")
+    check("কোনো crash নেই", PKG not in crash)
+    open(f"{OUT}/crash.txt", "w").write(crash)
+    open(f"{OUT}/results.txt", "w").write("\n".join(results))
+    print("\n".join(results)); print(crash[:6000])
+
+def signin():
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
+    menu("সেটিংস"); sh("input", "swipe", "500", "1900", "500", "300"); time.sleep(1.5); shot("32b_settings")
+    menu("আমার YouTube"); shot("33_signin")
+    check("Sign in বোতাম", find("Google দিয়ে sign in") is not None)
+    tap("Google দিয়ে sign in", 10); shot("34_signin_pressed")
+    back(); time.sleep(2); shot("35_signin_back")
+
+if os.environ.get("ONLY") == "signin":
+    signin(); finish(); raise SystemExit
+
 sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
 shot("01_discover")
 def playlist_node():
@@ -142,12 +160,5 @@ if n is not None:
 menu("প্লেলিস্ট"); shot("31_playlists_saved")
 tap("খুঁজুন"); sh("input", "text", "lofi"); time.sleep(1); tap("প্লেলিস্ট", 7, True); shot("32_search_playlists")
 check("প্লেলিস্ট খোঁজা", playlist_node() is not None)
-back(); back()
-menu("আমার YouTube"); shot("33_signin")
-check("Sign in বোতাম", find("Google দিয়ে sign in") is not None)
-tap("Google দিয়ে sign in", 8); shot("34_signin_pressed")
-crash = sh("logcat", "-d", "-b", "crash")
-check("কোনো crash নেই", PKG not in crash)
-open(f"{OUT}/crash.txt", "w").write(crash)
-open(f"{OUT}/results.txt", "w").write("\n".join(results))
-print("\n".join(results)); print(crash[:6000])
+signin()
+finish()
