@@ -366,8 +366,9 @@ final class VideoPage {
             );
             if (audioOnly && current() != null) {
                 Track t = current();
+                a.service.updateExternal(t, playing, null);
                 Art.load(a, t, 256, b -> {
-                    if (active && audioOnly && current() != null && current().key().equals(t.key())) {
+                    if (b != null && active && audioOnly && current() != null && current().key().equals(t.key())) {
                         a.service.updateExternal(t, playing, b);
                     }
                 });
