@@ -9,7 +9,7 @@ while IFS='|' read -r dir title artist album color; do
   meta=(-metadata "title=$title")
   [ -n "$artist" ] && meta+=(-metadata "artist=$artist" -metadata "album=$album")
   if [ -n "$color" ]; then
-    ffmpeg -loglevel error -y -f lavfi -i "gradients=s=500x500:c0=$color:c1=black:d=1" -frames:v 1 cover.jpg
+    ffmpeg -loglevel error -y -f lavfi -i "gradients=s=500x500:c0=$color:c1=black:d=1" -frames:v 1 cover.jpg </dev/null
     ffmpeg "${args[@]}" -i cover.jpg -map 0 -map 1 -c:v mjpeg -disposition:v attached_pic "${meta[@]}" -b:a 64k "songs/$dir/t$i.mp3" </dev/null
   else
     ffmpeg "${args[@]}" "${meta[@]}" -b:a 64k "songs/$dir/t$i.mp3" </dev/null
@@ -25,3 +25,12 @@ Download|Slow River|Another Artist|Waves|teal
 Download|শেষ বিকেল|Another Artist|Waves|crimson
 L
 ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=300:duration=40" -b:a 64k "songs/Music/+8801700000000_20260912_152008.mp3" </dev/null
+# গানের কথা পড়া যাচ্ছে কি না দেখতে নিজের লেখা দুই লাইন
+pip install -q mutagen --break-system-packages 2>/dev/null || pip install -q mutagen
+python3 - <<'P'
+from mutagen.id3 import ID3, USLT
+for f, enc, v in (("songs/Music/t1.mp3", 3, 4), ("songs/Music/t4.mp3", 1, 3)):
+    t = ID3(f)
+    t.add(USLT(encoding=enc, lang="ben", desc="", text="SmartSur test line one\nপরীক্ষার দ্বিতীয় লাইন"))
+    t.save(f, v2_version=v)
+P

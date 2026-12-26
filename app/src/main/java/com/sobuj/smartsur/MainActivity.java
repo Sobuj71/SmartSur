@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
     private NowPlaying nowPlaying;
     private VideoPage video;
     private Toast toast;
+    private boolean miniHidden = false;   // গান বন্ধ করলে ছোট player সরে, আবার বাজলে ফেরে
     private boolean visible = false, installOnReturn = false;
     private static String offered = "";
 
@@ -115,11 +116,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.init(this);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
+        getWindow().setBackgroundDrawable(new Ui.Backdrop(null));
+        getWindow().setStatusBarColor(0);
+        getWindow().setNavigationBarColor(0);
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Ui.BG);
         if (Ui.light) {
             int f = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -169,27 +171,28 @@ public class MainActivity extends Activity {
     private void buildShell() {
         LinearLayout main = Ui.col(this);
         topBar = Ui.row(this);
-        topBar.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        navBtn = Ui.icon(this, R.drawable.ic_menu, Ui.TEXT, L.s("Menu", "মেনু"), v -> {
+        topBar.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(8));
+        navBtn = Ui.circle(this, R.drawable.ic_menu, L.s("Menu", "মেনু"), v -> {
             if (stack.size() > 1) onBackPressed(); else drawer(true);
         });
-        topBar.addView(navBtn, Ui.lp(Ui.dp(48), Ui.dp(48)));
+        topBar.addView(navBtn, Ui.lp(Ui.dp(44), Ui.dp(44)));
         barTitle = Ui.oneLine(Ui.text(this, "", 20, Ui.TEXT, true));
         LinearLayout.LayoutParams tp = Ui.grow();
-        tp.setMarginStart(Ui.dp(10));
+        tp.setMarginStart(Ui.dp(14));
         topBar.addView(barTitle, tp);
-        topBar.addView(Ui.icon(this, R.drawable.ic_search, Ui.TEXT, L.s("Search", "খুঁজুন"), v -> openSearch("", 0)),
-                Ui.lp(Ui.dp(48), Ui.dp(48)));
+        topBar.addView(Ui.circle(this, R.drawable.ic_search, L.s("Search", "খুঁজুন"), v -> openSearch("", 0)),
+                Ui.lp(Ui.dp(44), Ui.dp(44)));
         main.addView(topBar);
         content = new FrameLayout(this);
         main.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         mini = Ui.col(this);
-        mini.setBackgroundColor(Ui.BAR);
+        mini.setBackground(Ui.glass(20, true));
+        Ui.clip(mini, 20);
         miniLine = new View(this) {
             private final android.graphics.Paint paint = new android.graphics.Paint();
             @Override protected void onDraw(android.graphics.Canvas c) {
-                c.drawColor(Ui.LINE);
+                c.drawColor(Ui.alpha(Ui.TEXT, 30));
                 if (service == null) return;
                 boolean v = video.active();
                 float part = v ? video.progress() : service.live() ? 0
@@ -198,13 +201,12 @@ public class MainActivity extends Activity {
                 c.drawRect(0, 0, getWidth() * part, getHeight(), paint);
             }
         };
-        mini.addView(miniLine, Ui.lp(-1, Ui.dp(2)));
         LinearLayout r = Ui.row(this);
         r.setBackground(Ui.ripple(null, 0));
-        r.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(4), Ui.dp(8));
+        r.setPadding(Ui.dp(10), Ui.dp(9), Ui.dp(8), Ui.dp(9));
         miniArt = new ImageView(this);
         miniArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Ui.clip(miniArt, 8);
+        Ui.clip(miniArt, 12);
         r.addView(miniArt, Ui.lp(Ui.dp(48), Ui.dp(48)));
         LinearLayout c = Ui.col(this);
         miniTitle = Ui.oneLine(Ui.text(this, "", 15, Ui.TEXT, true));
@@ -221,13 +223,22 @@ public class MainActivity extends Activity {
         r.addView(Ui.icon(this, R.drawable.ic_next, Ui.TEXT, L.s("Next track", "পরের গান"), v -> {
             if (video.active()) video.next(); else service.next();
         }), Ui.lp(Ui.dp(46), Ui.dp(50)));
-        miniClose = Ui.icon(this, R.drawable.ic_close, Ui.SUB, L.s("Close video", "ভিডিও বন্ধ করুন"), v -> video.close());
-        r.addView(miniClose, Ui.lp(Ui.dp(46), Ui.dp(50)));
+        miniClose = Ui.circle(this, R.drawable.ic_close, L.s("Close", "বন্ধ করুন"), v -> {
+            if (video.active()) {
+                video.close();
+            } else {
+                miniHidden = true;
+                service.close();
+                refreshPlayer();
+            }
+        });
+        r.addView(miniClose, Ui.lp(Ui.dp(38), Ui.dp(38), 4, 0, 4, 0));
         r.setOnClickListener(v -> { if (video.active()) video.expand(); else nowPlaying.open(); });
         r.setContentDescription(L.s("Open player", "player খুলুন"));
         mini.addView(r);
+        mini.addView(miniLine, Ui.lp(-1, Ui.dp(2)));
         mini.setVisibility(View.GONE);
-        main.addView(mini);
+        main.addView(mini, Ui.lp(-1, -2, 12, 4, 12, 10));
         root.addView(main, Ui.fill());
     }
 
@@ -238,7 +249,7 @@ public class MainActivity extends Activity {
         scrim.setOnClickListener(v -> drawer(false));
         root.addView(scrim, Ui.fill());
         drawer = Ui.col(this);
-        drawer.setBackgroundColor(Ui.BG);
+        drawer.setBackground(new Ui.Backdrop(drawer));
         drawer.setClickable(true);
         drawer.setElevation(Ui.dp(12));
         drawer.setVisibility(View.GONE);
@@ -247,7 +258,7 @@ public class MainActivity extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.logo_mark);
         logo.setPadding(Ui.dp(5), Ui.dp(5), Ui.dp(5), Ui.dp(5));
-        logo.setBackground(Ui.round(0xFF1B2040, 16));
+        logo.setBackground(Ui.round(0xFF1B2333, 16));
         h.addView(logo, Ui.lp(Ui.dp(56), Ui.dp(56)));
         LinearLayout hc = Ui.col(this);
         hc.addView(Ui.text(this, "SmartSur", 20, Ui.TEXT, true));
@@ -271,15 +282,15 @@ public class MainActivity extends Activity {
                 boolean on = i == cur;
                 if (i == SETTINGS) menuBox.addView(Ui.line(this), Ui.lp(-1, 1, 0, 8, 0, 8));
                 LinearLayout r = Ui.row(this);
-                r.setBackground(Ui.ripple(on ? Ui.round(Ui.alpha(Ui.ACCENT, 40), 0) : null, 0));
+                r.setBackground(Ui.ripple(on ? Ui.glass(16, true) : null, 16));
                 View edge = new View(this);
-                edge.setBackgroundColor(on ? Ui.ACCENT : 0);
-                r.addView(edge, Ui.lp(Ui.dp(3), Ui.dp(32)));
-                r.addView(Ui.icon(this, ICONS[i], on ? Ui.ACCENT : Ui.TEXT, null, null),
-                        Ui.lp(Ui.dp(48), Ui.dp(54), 8, 0, 8, 0));
+                edge.setBackground(on ? Ui.round(Ui.ACCENT, 2) : null);
+                r.addView(edge, Ui.lp(Ui.dp(3), Ui.dp(24), 6, 0, 0, 0));
+                r.addView(Ui.icon(this, ICONS[i], on ? Ui.ACCENT : Ui.SUB, null, null),
+                        Ui.lp(Ui.dp(48), Ui.dp(52), 4, 0, 6, 0));
                 r.addView(Ui.text(this, menu()[i], 17, on ? Ui.ACCENT : Ui.TEXT, true));
                 r.setOnClickListener(v -> { drawer(false); openRoot(k); });
-                menuBox.addView(r, Ui.lp(-1, Ui.dp(54)));
+                menuBox.addView(r, Ui.lp(-1, Ui.dp(52), 12, 2, 12, 2));
             }
             int w = drawer.getLayoutParams().width;
             drawer.setVisibility(View.VISIBLE);
@@ -347,7 +358,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (video.back()) return;
         if (drawer.getVisibility() == View.VISIBLE) drawer(false);
-        else if (nowPlaying.isOpen()) nowPlaying.close();
+        else if (nowPlaying.isOpen()) nowPlaying.back();
         else if (stack.size() > 1) {
             hideKeyboard();
             stack.remove(stack.size() - 1);
@@ -745,7 +756,9 @@ public class MainActivity extends Activity {
                 @Override protected void onMeasure(int w, int h) { super.onMeasure(w, w); }
             };
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            Ui.clip(art, 12);
+            Ui.clip(art, 14);
+            c.setBackground(Ui.ripple(Ui.glass(20, false), 20));
+            c.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(11));
             c.addView(art, Ui.lp(-1, -2));
             c.addView(Ui.oneLine(Ui.text(this, "", 15, Ui.TEXT, true)), Ui.lp(-1, -2, 2, 8, 2, 0));
             c.addView(Ui.oneLine(Ui.text(this, "", 13, Ui.SUB, false)), Ui.lp(-1, -2, 2, 1, 2, 0));
@@ -758,10 +771,10 @@ public class MainActivity extends Activity {
 
     private LinearLayout groupRow(int icon, String name, String sub, Runnable more) {
         LinearLayout r = Ui.row(this);
-        r.setBackground(Ui.ripple(null, 0));
-        r.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(4), Ui.dp(8));
+        r.setPadding(Ui.dp(22), Ui.dp(13), Ui.dp(14), Ui.dp(13));
+        Ui.card(r, false);
         ImageView i = Ui.icon(this, icon, Ui.ACCENT, null, null);
-        i.setBackground(Ui.round(Ui.SURFACE, icon == R.drawable.ic_person ? 26 : 12));
+        i.setBackground(Ui.glass(icon == R.drawable.ic_person ? 26 : 14, true));
         r.addView(i, Ui.lp(Ui.dp(52), Ui.dp(52)));
         LinearLayout c = Ui.col(this);
         c.addView(Ui.oneLine(Ui.text(this, name, 16, Ui.TEXT, true)));
@@ -875,7 +888,7 @@ public class MainActivity extends Activity {
                 Ui.lp(Ui.dp(48), Ui.dp(48)));
         ImageView play = Ui.icon(this, R.drawable.ic_play, Ui.ON_ACCENT, L.s("Play all", "সব চালান"), v -> playFrom(ad.items, 0, false));
         play.setBackground(Ui.ripple(Ui.round(Ui.ACCENT, 25), 25));
-        r.addView(play, Ui.lp(Ui.dp(50), Ui.dp(50), 6, 0, 0, 0));
+        r.addView(play, Ui.lp(Ui.dp(48), Ui.dp(48), 8, 0, 0, 0));
         head.addView(r);
         l.addHeaderView(head, null, false);
         l.setAdapter(ad);
@@ -917,9 +930,9 @@ public class MainActivity extends Activity {
         p.ownBar = true;
         LinearLayout v = Ui.col(this);
         LinearLayout bar = Ui.row(this);
-        bar.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(12), Ui.dp(6));
-        bar.addView(Ui.icon(this, R.drawable.ic_back, Ui.TEXT, L.s("Back", "ফিরে যান"), x -> onBackPressed()),
-                Ui.lp(Ui.dp(48), Ui.dp(48)));
+        bar.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(8));
+        bar.addView(Ui.circle(this, R.drawable.ic_back, L.s("Back", "ফিরে যান"), x -> onBackPressed()),
+                Ui.lp(Ui.dp(44), Ui.dp(44), 0, 0, 10, 0));
         EditText e = new EditText(this);
         e.setHint(L.s("Song, artist or album", "গান, শিল্পী বা অ্যালবাম"));
         e.setHintTextColor(Ui.SUB);
@@ -927,7 +940,7 @@ public class MainActivity extends Activity {
         e.setTextSize(16);
         e.setSingleLine(true);
         e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        e.setBackground(Ui.round(Ui.SURFACE, 22));
+        e.setBackground(Ui.glass(22, true));
         e.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(18), Ui.dp(10));
         bar.addView(e, Ui.grow());
         v.addView(bar);
@@ -1008,8 +1021,8 @@ public class MainActivity extends Activity {
         v.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
         for (String s : old) {
             LinearLayout r = Ui.row(this);
-            r.setBackground(Ui.ripple(null, 0));
-            r.setPadding(Ui.dp(8), 0, Ui.dp(8), 0);
+            r.setPadding(Ui.dp(16), Ui.dp(5), Ui.dp(20), Ui.dp(5));
+            Ui.card(r, false);
             r.addView(Ui.icon(this, R.drawable.ic_history, Ui.SUB, null, null), Ui.lp(Ui.dp(48), Ui.dp(48)));
             r.addView(Ui.oneLine(Ui.text(this, s, 16, Ui.TEXT, false)), Ui.grow());
             r.setOnClickListener(x -> {
@@ -1167,8 +1180,8 @@ public class MainActivity extends Activity {
     private LinearLayout section(LinearLayout v, String name) {
         v.addView(Ui.text(this, name, 14, Ui.ACCENT, true), Ui.lp(-1, -2, 14, 22, 0, 8));
         LinearLayout c = Ui.col(this);
-        c.setBackground(Ui.round(Ui.BAR, 16));
-        Ui.clip(c, 16);
+        c.setBackground(Ui.glass(20, false));
+        Ui.clip(c, 20);
         v.addView(c);
         return c;
     }
@@ -1261,8 +1274,9 @@ public class MainActivity extends Activity {
         }
         boolean v = video.active();
         Track m = v ? video.current() : t;
-        mini.setVisibility(m == null ? View.GONE : View.VISIBLE);
-        miniClose.setVisibility(v ? View.VISIBLE : View.GONE);
+        if (v || service != null && service.isPlaying()) miniHidden = false;
+        mini.setVisibility(m == null || miniHidden ? View.GONE : View.VISIBLE);
+        miniClose.setContentDescription(v ? L.s("Close video", "ভিডিও বন্ধ করুন") : L.s("Stop song", "গান বন্ধ করুন"));
         if (m != null) {
             Art.into(miniArt, m, m.online() ? 320 : 160);
             miniTitle.setText(m.title);

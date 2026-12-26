@@ -135,7 +135,7 @@ def language():
     tap("Menu"); english_only("মেনু"); tap("Library", 2, True)
     for t in ["Albums", "Artists", "Folders", "Songs"]:
         tap(t); english_only(t)
-    tap("Blue Morning", 3); tap("Open player", 2, True); shot("L4_player_en"); english_only("player")
+    tap("Blue Morning", 3); tap("Open player", 2, True); shot("L4_player_en"); english_only("player"); tap("Open queue"); shot("L4b_queue_en"); english_only("queue"); back(); tap("Lyrics", 2); shot("L4c_lyrics_en"); check("গানের কথা পড়া", find("SmartSur test line one") is not None); tap("Song", 1)
     tap("Sleep timer"); shot("L5_sleep_en"); english_only("sleep timer"); back()
     tap("More", 1.5); shot("L6_menu_en"); english_only("player মেনু"); tap("Equalizer"); english_only("equalizer"); back(); back()
     lang("Menu", "Settings", "বাংলা"); shot("L7_settings_bn")
@@ -175,13 +175,14 @@ def everything():
     tap("player খুলুন", 2); shot("08_now")
     tap("পরের গান", 2); check("পরের গান বাজছে", playing())
     tap("পছন্দ"); tap("এলোমেলো"); shot("09_now_shuffle_fav")
-    n = find("queue থেকে সরান")
+    tap("তালিকা খুলুন", 1.5); shot("09b_queue"); n = find("queue থেকে সরান")
     size = re.findall(r"\d+", sh("wm", "size"))
     w, h = int(size[0]), int(size[1])
     before = [x.get("text") for x in nodes()]
-    sh("input", "draganddrop", "70", str(int(h * .93)), "70", str(int(h * .80)), "1500"); time.sleep(1.5)
+    sh("input", "draganddrop", str(w - 70), str(int(h * .86)), str(w - 70), str(int(h * .70)), "1500"); time.sleep(1.5)
     after = [x.get("text") for x in nodes()]
-    check("queue টেনে সাজানো", before != after)
+    check("queue টেনে সাজানো", before != after); shot("09c_queue_moved"); back(); check("Back-এ শুধু তালিকা নামে", find("তালিকা খুলুন") is not None)
+    tap("গানের কথা", 2); shot("09d_lyrics"); tap("গান", 1, True)
     tap("Sleep timer"); shot("10_sleep"); tap("১৫ মিনিট"); tap("শুরু")
     tap("গতি ও পিচ"); tap("1.25×"); shot("11_speed"); check("1.25× গতিতে বাজছে", playing()); tap("স্বাভাবিকে ফেরান"); back()
     tap("আরও"); shot("12_player_menu"); tap("ইকুয়ালাইজার"); tap("Rock"); shot("13_equalizer"); back()

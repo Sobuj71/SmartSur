@@ -5,11 +5,19 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
 import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -32,7 +40,8 @@ import java.util.Locale;
 /** রঙ, মাপ ও বারবার লাগা UI অংশ। */
 final class Ui {
 
-    static int BG, BAR, SURFACE, TEXT, SUB, LINE, ACCENT, ON_ACCENT;
+    static int BG, BAR, SURFACE, TEXT, SUB, LINE, ACCENT, ON_ACCENT, HEART;
+    private static int GLASS1, GLASS2, EDGE;
     static boolean light;
     private static float density = 1;
 
@@ -55,8 +64,8 @@ final class Ui {
         ACCENT = light ? ACCENTS_LIGHT[a] : ACCENTS[a];
         ON_ACCENT = light ? Color.WHITE : 0xFF0B0E1E;
         if (theme == 0) {
-            BG = 0xFF111427; BAR = 0xFF1A1F3A; SURFACE = 0xFF20264A;
-            TEXT = 0xFFF2F5FF; SUB = 0xFF9AA3C7; LINE = 0xFF2A3056;
+            BG = 0xFF0D111D; BAR = 0xFF1C2333; SURFACE = 0xFF283145;
+            TEXT = 0xFFF2F5FF; SUB = 0xFF9FA9BD; LINE = 0xFF2B3448;
         } else if (theme == 1) {
             BG = 0xFF000000; BAR = 0xFF121212; SURFACE = 0xFF1C1C1E;
             TEXT = 0xFFF5F5F5; SUB = 0xFFA0A0A6; LINE = 0xFF2A2A2D;
@@ -64,6 +73,10 @@ final class Ui {
             BG = 0xFFF7F8FC; BAR = 0xFFFFFFFF; SURFACE = 0xFFE9ECF6;
             TEXT = 0xFF14172B; SUB = 0xFF5A6184; LINE = 0xFFDCE0EE;
         }
+        HEART = light ? 0xFFD6336C : 0xFFFF8A94;
+        GLASS1 = light ? 0xF5FFFFFF : 0x2BFFFFFF;
+        GLASS2 = light ? 0xCCFFFFFF : 0x14FFFFFF;
+        EDGE = light ? 0x1F14172B : 0x26FFFFFF;
     }
 
     static int dp(float v) { return Math.round(v * density); }
@@ -135,6 +148,105 @@ final class Ui {
         return g;
     }
 
+    /** কাচের মতো আধা-স্বচ্ছ পাত; on হলে মূল রঙের ছোঁয়া। */
+    static GradientDrawable glass(float radius, boolean on) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, on
+                ? new int[]{alpha(ACCENT, light ? 60 : 74), alpha(light ? ACCENT : 0xFFFFFF, light ? 28 : 34)}
+                : new int[]{GLASS1, GLASS2});
+        g.setCornerRadius(dp(radius));
+        g.setStroke(Math.max(1, dp(1)), on ? alpha(ACCENT, 120) : EDGE);
+        return g;
+    }
+
+    /** নিচ থেকে ওঠা প্যানেলের পটভূমি। */
+    static GradientDrawable sheet() {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{light ? BAR : SURFACE, BAR});
+        float r = dp(26);
+        g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        g.setStroke(Math.max(1, dp(1)), EDGE);
+        return g;
+    }
+
+    /** তালিকার সারিকে আলাদা কার্ড বানায়; View-এর নিজের padding ঠিক রেখে। */
+    static void card(View v, boolean on) {
+        int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
+        v.setBackground(new InsetDrawable(ripple(glass(16, on), 16), dp(12), dp(4), dp(12), dp(4)));
+        v.setPadding(l, t, r, b);
+    }
+
+    static ImageView circle(Context c, int res, String label, View.OnClickListener l) {
+        ImageView v = icon(c, res, TEXT, label, l);
+        v.setBackground(ripple(glass(24, false), 24));
+        v.setPadding(dp(11), dp(11), dp(11), dp(11));
+        return v;
+    }
+
+    static ImageView capsule(Context c, int res, String label, View.OnClickListener l) {
+        ImageView v = icon(c, res, TEXT, label, l);
+        v.setBackground(ripple(glass(21, false), 21));
+        v.setPadding(dp(10), dp(10), dp(10), dp(10));
+        return v;
+    }
+
+    /** আভাসহ বড় গোল বোতাম; ৯২dp জায়গায় বসে। */
+    static ImageView playButton(Context c, String label, View.OnClickListener l) {
+        ImageView v = icon(c, R.drawable.ic_play, TEXT, label, l);
+        GradientDrawable halo = new GradientDrawable();
+        halo.setShape(GradientDrawable.OVAL);
+        halo.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        halo.setGradientRadius(dp(46));
+        halo.setColors(new int[]{alpha(ACCENT, 150), alpha(ACCENT, 120), alpha(ACCENT, 0)});
+        GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                light ? new int[]{0xFFFFFFFF, 0xFFE9EEF6} : new int[]{0xFF56647A, 0xFF2C3547});
+        disc.setShape(GradientDrawable.OVAL);
+        disc.setStroke(dp(2), light ? ACCENT : mix(ACCENT, 0xFFFFFFFF, .45f));
+        LayerDrawable d = new LayerDrawable(new Drawable[]{halo, disc});
+        int in = dp(10);
+        d.setLayerInset(1, in, in, in, in);
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(TEXT, 38)), d, round(Color.WHITE, 46)));
+        v.setPadding(dp(28), dp(28), dp(28), dp(28));
+        return v;
+    }
+
+    private static int mix(int a, int b, float k) {
+        return Color.rgb((int) (Color.red(a) * (1 - k) + Color.red(b) * k),
+                (int) (Color.green(a) * (1 - k) + Color.green(b) * k), (int) (Color.blue(a) * (1 - k) + Color.blue(b) * k));
+    }
+
+    /** পুরো পর্দার পটভূমি: গাঢ় রঙে দুই কোণে হালকা আভা। যে পাতাতেই বসুক, আভা এক জায়গায় থাকে। */
+    static final class Backdrop extends Drawable {
+        private final View v;   // null হলে পুরো window
+        private final Paint p = new Paint(Paint.DITHER_FLAG);
+        private final int[] at = new int[2];
+
+        Backdrop(View v) { this.v = v; }
+
+        @Override public void draw(Canvas c) {
+            c.drawColor(BG);
+            float w = getBounds().width(), h = getBounds().height();
+            c.save();
+            if (v != null) {
+                v.getLocationInWindow(at);
+                h = v.getRootView().getHeight();
+                c.translate(0, -at[1]);
+            }
+            glow(c, w, h * .12f, w * .95f, light ? 34 : 62, w, h);
+            glow(c, 0, h * .84f, w * .9f, light ? 26 : 48, w, h);
+            c.restore();
+        }
+
+        private void glow(Canvas c, float x, float y, float r, int a, float w, float h) {
+            if (r <= 0) return;
+            p.setShader(new RadialGradient(x, y, r, alpha(ACCENT, a), alpha(ACCENT, 0), Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, p);
+        }
+
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(ColorFilter f) { }
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+    }
+
     static Drawable ripple(Drawable content, float radius) {
         return new RippleDrawable(ColorStateList.valueOf(alpha(TEXT, 38)), content, round(Color.WHITE, radius));
     }
@@ -173,7 +285,7 @@ final class Ui {
         TextView t = text(c, s, 14, on ? ON_ACCENT : TEXT, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(14), dp(9), dp(14), dp(9));
-        t.setBackground(ripple(on ? round(ACCENT, 20) : stroke(LINE, 20), 20));
+        t.setBackground(ripple(on ? round(ACCENT, 20) : glass(20, false), 20));
         t.setOnClickListener(l);
         return t;
     }
@@ -240,7 +352,8 @@ final class Ui {
             for (int k = 0; k < cells.size(); k++) {
                 boolean on = k == i;
                 TextView t = (TextView) cells.get(k).getChildAt(0);
-                t.setTextColor(on ? ACCENT : SUB);
+                t.setTextColor(on ? TEXT : SUB);
+                cells.get(k).setBackground(ripple(on ? glass(19, true) : null, 19));
                 cells.get(k).setSelected(on);
                 cells.get(k).getChildAt(1).setBackground(on ? round(ACCENT, 2) : null);
             }
@@ -250,13 +363,14 @@ final class Ui {
         for (int i = 0; i < names.length; i++) {
             int at = i;
             LinearLayout cell = col(c);
-            cell.setBackground(ripple(null, 0));
-            TextView t = text(c, names[i], 15, SUB, true);
+            TextView t = text(c, names[i], 14.5f, SUB, true);
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
-            t.setPadding(dp(few ? 12 : 16), dp(13), dp(few ? 12 : 16), dp(10));
+            t.setPadding(dp(few ? 8 : 16), dp(10), dp(few ? 8 : 16), dp(6));
             cell.addView(t, lp(-1, -2));
-            cell.addView(new View(c), lp(-1, dp(3), 8, 0, 8, 0));
+            LinearLayout.LayoutParams under = lp(dp(26), dp(3), 0, 0, 0, 2);
+            under.gravity = Gravity.CENTER_HORIZONTAL;
+            cell.addView(new View(c), under);
             cell.setOnClickListener(v -> { mark.at(at); pick.at(at); });
             cells.add(cell);
             row.addView(cell, new LinearLayout.LayoutParams(-2, -2, few ? 1f : 0f));
@@ -264,8 +378,10 @@ final class Ui {
         mark.at(selected);
         sc.addView(row);
         LinearLayout box = col(c);
-        box.addView(sc);
-        box.addView(line(c));
+        sc.setBackground(glass(22, false));
+        sc.setPadding(dp(3), dp(3), dp(3), dp(3));
+        clip(sc, 22);
+        box.addView(sc, lp(-1, -2, 12, 4, 12, 6));
         return box;
     }
 
@@ -276,7 +392,7 @@ final class Ui {
         b.setPadding(dp(32), dp(48), dp(32), dp(48));
         ImageView i = icon(c, icon, SUB, null, null);
         i.setPadding(dp(18), dp(18), dp(18), dp(18));
-        i.setBackground(round(SURFACE, 40));
+        i.setBackground(glass(40, true));
         b.addView(i, lp(dp(80), dp(80)));
         TextView t = text(c, title, 18, TEXT, true);
         t.setGravity(Gravity.CENTER);
@@ -302,11 +418,7 @@ final class Ui {
             d = new Dialog(a);
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
             LinearLayout box = col(a);
-            GradientDrawable g = new GradientDrawable();
-            g.setColor(BAR);
-            float r = dp(22);
-            g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            box.setBackground(g);
+            box.setBackground(sheet());
             box.setPadding(0, dp(18), 0, dp(12));
             TextView t = text(a, title, 17, TEXT, true);
             t.setMaxLines(2);

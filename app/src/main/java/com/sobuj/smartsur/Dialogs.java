@@ -43,7 +43,7 @@ final class Dialogs {
                     .format(new Date(System.currentTimeMillis() + min[0] * 60000L))) + L.s("", " টায়"));
             for (int i = 0; i < chips.size(); i++) {
                 boolean on = i < opts.length ? !end[0] && opts[i] == min[0] : end[0];
-                chips.get(i).setBackground(Ui.ripple(on ? Ui.round(Ui.ACCENT, 20) : Ui.stroke(Ui.LINE, 20), 20));
+                chips.get(i).setBackground(Ui.ripple(on ? Ui.round(Ui.ACCENT, 20) : Ui.glass(20, false), 20));
                 chips.get(i).setTextColor(on ? Ui.ON_ACCENT : Ui.TEXT);
             }
         };
@@ -248,7 +248,7 @@ final class Dialogs {
         s.show();
     }
 
-    private static void share(MainActivity a, Track t) {
+    static void share(MainActivity a, Track t) {
         Intent i = new Intent(Intent.ACTION_SEND);
         if (t.online() || t.radio()) {
             i.setType("text/plain").putExtra(Intent.EXTRA_TEXT, t.title + "\n" + t.uri);
@@ -307,7 +307,7 @@ final class Dialogs {
         e.setSingleLine(true);
         e.setTextColor(Ui.TEXT);
         e.setHintTextColor(Ui.SUB);
-        e.setBackground(Ui.round(Ui.SURFACE, 12));
+        e.setBackground(Ui.glass(14, true));
         e.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
         Ui.Sheet s = new Ui.Sheet(a, title, null);
         s.view(e).buttons(L.s("Cancel", "বাতিল"), null, ok, () -> {

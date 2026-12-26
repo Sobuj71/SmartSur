@@ -147,6 +147,19 @@ final class Art {
         return b;
     }
 
+    /** ছবির পেছনের আভা: ঝাপসা রঙ, কিনারায় মিলিয়ে যায়। */
+    static Bitmap glow(Bitmap b) {
+        Bitmap o = blur(b).copy(Bitmap.Config.ARGB_8888, true);
+        o.setHasAlpha(true);
+        float c = o.getWidth() / 2f;
+        Paint p = new Paint();
+        p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+        p.setShader(new android.graphics.RadialGradient(c, c, c, new int[]{0xD0000000, 0xB0000000, 0},
+                new float[]{0, .6f, 1}, Shader.TileMode.CLAMP));
+        new Canvas(o).drawRect(0, 0, o.getWidth(), o.getHeight(), p);
+        return o;
+    }
+
     /** ছোট করে আবার বড় করলে নরম ঝাপসা পটভূমি হয়। */
     static Bitmap blur(Bitmap b) {
         Bitmap s = Bitmap.createScaledBitmap(b, 12, 12, true);
