@@ -43,6 +43,7 @@
         <receiver
             android:name=".Updater$Result"
             android:exported="false" />
+            <activity android:name=".CloudBackupActivity" android:exported="false" />
     </application>
 
 </manifest>
