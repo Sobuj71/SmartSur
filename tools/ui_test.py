@@ -222,6 +222,36 @@ def smooth_video():
     n = find("ভিডিও পছন্দ"); x2, y2 = center(n); move(w * .3, y2 - h * .07, w * .3, h * .95, 250); shot("93_video_mini"); check("টেনে ভিডিও পাতা নামে", find("ভিডিও বন্ধ করুন") is not None)
     tap("ভিডিও বন্ধ করুন", 2)
 
+def perf():
+    """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""
+    sh("sh", "-c", "'cd /sdcard/Music; for i in $(seq 1 60); do for f in t1 t2 t3 t4; do [ -f $f.mp3 ] && cp $f.mp3 p_${i}_$f.mp3; done; done; content call --uri content://media --method scan_volume --arg external_primary'")
+    time.sleep(12)
+    def frames(what, act, times):
+        out = []
+        for _ in range(times):
+            sh("dumpsys", "gfxinfo", PKG, "reset"); act()
+            head = None
+            for l in sh("dumpsys", "gfxinfo", PKG, "framestats").splitlines():
+                c = l.strip().split(",")
+                if c[0] == "Flags": head = c
+                elif head and len(c) >= len(head) - 1 and c[0].isdigit():
+                    v = dict(zip(head, c))
+                    try: out.append((int(v["SyncQueued"]) - int(v["HandleInputStart"])) / 1e6)
+                    except (KeyError, ValueError): pass
+        out = sorted(x for x in out if 0 < x < 5000)
+        if out: results.append(f"info  PERF {what}: {len(out)} frame, মাঝারি {out[len(out)//2]:.1f} ms, ৯০% {out[int(len(out)*.9)]:.1f} ms, সবচেয়ে বেশি {out[-1]:.0f} ms, মোট {sum(out):.0f} ms")
+        else: results.append(f"FAIL  PERF {what}: মাপা যায়নি")
+    sh("am", "force-stop", PKG); r = sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); results.append("info  PERF খোলার সময়: " + " ".join(re.findall(r"TotalTime: \d+", r))); time.sleep(12)
+    fling = lambda a, b: (sh("input", "swipe", "540", str(a), "540", str(b), "120"), time.sleep(1.1))
+    frames("হোম সরানো", lambda: (fling(1700, 500), fling(1700, 500), fling(500, 1700), fling(500, 1700)), 3)
+    menu("লাইব্রেরি"); time.sleep(2)
+    frames("গানের তালিকা", lambda: (fling(1800, 400), fling(1800, 400), fling(400, 1800), fling(400, 1800)), 3)
+    spots = {t: center(find(t, True)) for t in ("হোম", "রেডিও", "আবিষ্কার", "লাইব্রেরি")}
+    def go(t):
+        sh("input", "tap", *map(str, spots[t])); time.sleep(2)
+    for t in spots: go(t)
+    frames("পাতা বদল", lambda: [go(t) for t in ("হোম", "রেডিও", "আবিষ্কার", "লাইব্রেরি")], 3)
+
 def main():
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
@@ -229,6 +259,8 @@ def main():
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
     if os.environ.get("ONLY") == "radio":
         radio(); finish(); return
+    if os.environ.get("ONLY") == "perf":
+        perf(); finish(); return
     if os.environ.get("ONLY") == "smooth":
         smooth(); smooth_video(); finish(); return
     if os.environ.get("ONLY") == "back":
