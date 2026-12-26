@@ -1,0 +1,44 @@
+name: Key setup test (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      SMARTSUR_TEST: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: পরীক্ষামূলক key, দুবার চালিয়ে একই থাকে কি না
+        shell: cmd
+        run: |
+          call tools\SmartSur-secret-setup.bat
+          if errorlevel 1 exit /b 1
+          powershell -NoProfile -Command "(Get-FileHash ([Environment]::GetFolderPath('MyDocuments')+'\SmartSur-key\smartsur.p12')).Hash" > h1.txt
+          call tools\SmartSur-secret-setup.bat
+          if errorlevel 1 exit /b 1
+          powershell -NoProfile -Command "(Get-FileHash ([Environment]::GetFolderPath('MyDocuments')+'\SmartSur-key\smartsur.p12')).Hash" > h2.txt
+          fc h1.txt h2.txt
+          powershell -NoProfile -Command "if (Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=SmartSur') { exit 1 }"
+      - name: এই key দিয়ে release APK সাইন
+        shell: bash
+        run: |
+          D="$(powershell -NoProfile -Command "[Environment]::GetFolderPath('MyDocuments')" | tr -d '\r')\\SmartSur-key"
+          P="$(cat "$D\\password.txt")"; echo "::add-mask::$P"
+          keytool -list -v -keystore "$D\\smartsur.p12" -storetype PKCS12 -storepass "$P" | grep -E "Alias|Entry type|Valid|Signature alg"
+          A=$(keytool -list -v -keystore "$D\\smartsur.p12" -storetype PKCS12 -storepass "$P" | tr -d '\r' | awk -F': ' '/^Alias name:/{a=$2} /^Entry type: PrivateKeyEntry/{print a; exit}')
+          export SMARTSUR_KEYSTORE="$D\\smartsur.p12" SMARTSUR_STORE_TYPE=PKCS12 SMARTSUR_KEY_ALIAS="$A" SMARTSUR_KEYSTORE_PASSWORD="$P"
+          gradle --no-daemon -q :app:assembleRelease
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          cmd //c "$(cygpath -w "$B")\\apksigner.bat" verify --print-certs app/build/outputs/apk/release/app-release.apk
