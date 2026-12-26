@@ -215,7 +215,7 @@ final class VideoPage {
     }
 
     private void applyStageVisibility() {
-        if (!active) {
+        if (!active || (!big && !inPip)) {
             stage.setVisibility(View.GONE);
             audioHero.setVisibility(View.GONE);
             wave.setPlaying(false);
@@ -606,24 +606,10 @@ final class VideoPage {
                 }
             }, 250);
         } else {
-            FrameLayout.LayoutParams p = Ui.frame(Ui.dp(MINI_W), Ui.dp(MINI_H), Gravity.BOTTOM | Gravity.END);
-            p.setMargins(0, 0, Ui.dp(10), Ui.dp(76));
-            stage.setLayoutParams(p);
-            stage.setElevation(Ui.dp(6));
-            stage.requestLayout();
+            stage.setElevation(0);
+            stage.setAlpha(0f);
+            stage.setVisibility(View.GONE);
             applyStageVisibility();
-            stage.postDelayed(() -> {
-                if (!this.inPip && active && !big) {
-                    FrameLayout.LayoutParams np = Ui.frame(Ui.dp(MINI_W), Ui.dp(MINI_H), Gravity.BOTTOM | Gravity.END);
-                    np.setMargins(0, 0, Ui.dp(10), Ui.dp(76));
-                    stage.setLayoutParams(np);
-                    stage.requestLayout();
-                    if (web != null) {
-                        web.requestLayout();
-                        web.invalidate();
-                    }
-                }
-            }, 250);
         }
     }
 
