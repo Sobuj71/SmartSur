@@ -218,13 +218,13 @@ final class VideoPage {
             wave.setPlaying(false);
             return;
         }
-        if (big && audioOnly) {
+        if (audioOnly) {
             // Audio-only: keep WebView running at 1% alpha so audio never stops, show audioHero
             stage.setAlpha(0f);
             stage.setClickable(false);
             stage.setVisibility(View.INVISIBLE);
-            audioHero.setVisibility(View.VISIBLE);
-            wave.setPlaying(playing);
+            audioHero.setVisibility(big ? View.VISIBLE : View.GONE);
+            wave.setPlaying(big && playing);
         } else {
             stage.setAlpha(1f);
             stage.setClickable(true);
