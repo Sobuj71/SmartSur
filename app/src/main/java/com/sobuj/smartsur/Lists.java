@@ -76,7 +76,7 @@ final class Lists {
                 r.time.setText(Ui.time(t.duration));
                 r.time.setVisibility(t.duration > 0 ? View.VISIBLE : View.GONE);
             } else {
-                r.sub.setText(Ui.time(t.duration) + " · " + t.artist);
+                r.sub.setText(t.line());
             }
             v.setBackground(Ui.ripple(cur ? Ui.round(Ui.alpha(Ui.ACCENT, 28), 0) : null, 0));
             v.setOnClickListener(x -> a.playFrom(items, i, false));
@@ -140,7 +140,7 @@ final class Lists {
                 Art.into(r.art, t, 160);
                 r.title.setText(t.title);
                 r.title.setTextColor(cur ? Ui.ACCENT : Ui.TEXT);
-                r.sub.setText(Ui.time(t.duration) + " · " + t.artist);
+                r.sub.setText(t.line());
                 Ui.tint(r.handle, R.drawable.ic_drag, cur ? Ui.ACCENT : Ui.SUB);
                 int base = i == drag ? Ui.SURFACE : cur ? Ui.alpha(Ui.ACCENT, 34) : Ui.BG;
                 r.root.setBackground(Ui.ripple(Ui.round(base, 0), 0));

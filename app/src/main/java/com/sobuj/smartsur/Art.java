@@ -64,7 +64,7 @@ final class Art {
             Bitmap b = null;
             boolean retry = false;
             try {
-                b = t.online() ? fetch(t.thumb) : embedded(app, t, px);
+                b = t.radio() ? (t.thumb.isEmpty() ? null : fetch(t.thumb)) : t.online() ? fetch(t.thumb) : embedded(app, t, px);
             } catch (Exception | OutOfMemoryError e) {
                 retry = t.online();   // নেটওয়ার্ক ফিরলে আবার চেষ্টা হবে
             }
@@ -126,7 +126,7 @@ final class Art {
         Paint p = new Paint();
         p.setShader(new LinearGradient(0, 0, px, px, col[0], col[1], Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, px, px, p);
-        Drawable d = c.getDrawable(R.drawable.ic_note).mutate();
+        Drawable d = c.getDrawable(t.radio() ? R.drawable.ic_radio : R.drawable.ic_note).mutate();
         d.setAlpha(215);
         d.setBounds(px / 4, px / 4, px * 3 / 4, px * 3 / 4);
         d.draw(cv);

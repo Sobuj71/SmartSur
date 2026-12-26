@@ -194,17 +194,21 @@ final class Dialogs {
     static void player(MainActivity a) {
         Track t = a.current();
         if (t == null) return;
-        new Ui.Sheet(a, t.title, t.artist)
-                .item(R.drawable.ic_playlist_add, "প্লেলিস্টে যোগ", null, false, () -> addTo(a, t))
-                .item(R.drawable.ic_playlist, "queue প্লেলিস্ট হিসেবে রাখুন", null, false, () -> saveQueue(a))
-                .item(R.drawable.ic_speed, "গতি ও পিচ", Ui.times(a.service.speed()), false, () -> speed(a))
-                .item(R.drawable.ic_eq, "ইকুয়ালাইজার", a.service.fx().on() ? "চালু" : "বন্ধ", false, () -> equalizer(a))
-                .item(R.drawable.ic_sleep, "Sleep timer", null, false, () -> sleep(a))
-                .item(R.drawable.ic_trending, "YouTube-এ এই গান", null, false, () -> a.openSearch(t.title, 1))
-                .item(R.drawable.ic_album, "অ্যালবামে যান", null, false, () -> a.openGroup(0, t.album))
-                .item(R.drawable.ic_person, "শিল্পীতে যান", null, false, () -> a.openGroup(1, t.artist))
-                .item(R.drawable.ic_share, "শেয়ার", null, false, () -> share(a, t))
-                .show();
+        Ui.Sheet s = new Ui.Sheet(a, t.title, t.artist);
+        s.item(R.drawable.ic_playlist_add, "প্লেলিস্টে যোগ", null, false, () -> addTo(a, t));
+        s.item(R.drawable.ic_playlist, "queue প্লেলিস্ট হিসেবে রাখুন", null, false, () -> saveQueue(a));
+        if (!t.radio()) {
+            s.item(R.drawable.ic_speed, "গতি ও পিচ", Ui.times(a.service.speed()), false, () -> speed(a));
+        }
+        s.item(R.drawable.ic_eq, "ইকুয়ালাইজার", a.service.fx().on() ? "চালু" : "বন্ধ", false, () -> equalizer(a));
+        s.item(R.drawable.ic_sleep, "Sleep timer", null, false, () -> sleep(a));
+        if (!t.radio()) {
+            s.item(R.drawable.ic_trending, "YouTube-এ এই গান", null, false, () -> a.openSearch(t.title, 1));
+            s.item(R.drawable.ic_album, "অ্যালবামে যান", null, false, () -> a.openGroup(0, t.album));
+            s.item(R.drawable.ic_person, "শিল্পীতে যান", null, false, () -> a.openGroup(1, t.artist));
+        }
+        s.item(R.drawable.ic_share, "শেয়ার", null, false, () -> share(a, t));
+        s.show();
     }
 
     static void track(MainActivity a, Track t, String playlist) {
@@ -213,7 +217,7 @@ final class Dialogs {
         if (t.online() && a.videoActive()) {
             s.item(R.drawable.ic_next, "এর পরেই চালান", null, false, () -> a.queueVideo(t, true));
             s.item(R.drawable.ic_playlist, "queue-র শেষে যোগ", null, false, () -> a.queueVideo(t, false));
-        } else if (!t.online()) {
+        } else if (!t.online() && !t.radio()) {
             s.item(R.drawable.ic_next, "এর পরেই বাজান", null, false, () -> {
                 if (a.service != null) a.service.playNext(t);
                 a.toast("এই গানের পরে বাজবে");
@@ -234,7 +238,8 @@ final class Dialogs {
         }
         if (t.online()) {
             s.item(R.drawable.ic_open, "YouTube অ্যাপে খুলুন", null, false, () -> a.openUrl(t.uri));
-        } else {
+            s.item(R.drawable.ic_note, "YouTube Music-এ খুলুন", null, false, () -> a.openYtMusic(t));
+        } else if (!t.radio()) {
             s.item(R.drawable.ic_trending, "YouTube-এ খুঁজুন", null, false, () -> a.openSearch(t.title, 1));
             s.item(R.drawable.ic_album, "অ্যালবামে যান", null, false, () -> a.openGroup(0, t.album));
             s.item(R.drawable.ic_person, "শিল্পীতে যান", null, false, () -> a.openGroup(1, t.artist));
@@ -245,7 +250,7 @@ final class Dialogs {
 
     private static void share(MainActivity a, Track t) {
         Intent i = new Intent(Intent.ACTION_SEND);
-        if (t.online()) {
+        if (t.online() || t.radio()) {
             i.setType("text/plain").putExtra(Intent.EXTRA_TEXT, t.title + "\n" + t.uri);
         } else {
             i.setType("audio/*").putExtra(Intent.EXTRA_STREAM, t.uri)

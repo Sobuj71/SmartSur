@@ -82,13 +82,13 @@ final class Store {
     // ---------- YouTube গানের তথ্য (পছন্দ/প্লেলিস্টে দেখানোর জন্য) ----------
 
     static void remember(Context c, Track t) {
-        if (!t.online()) {
+        if (!t.online() && !t.radio()) {
             return;
         }
         try {
             JSONObject o = new JSONObject();
             o.put("t", t.title).put("a", t.artist).put("i", t.thumb)
-                    .put("d", t.duration).put("s", t.stats);
+                    .put("d", t.duration).put("s", t.stats).put("u", t.uri.toString());
             prefs(c).edit().putString(t.key(), o.toString()).apply();
         } catch (JSONException e) {
             // তথ্য না রাখলেও চলবে
@@ -102,6 +102,10 @@ final class Store {
         }
         try {
             JSONObject o = new JSONObject(j);
+            if (key.startsWith("radio:")) {
+                return Track.radio(key.substring(6), o.optString("t"), o.optString("a"),
+                        o.optString("u"), o.optString("i"), o.optString("s"));
+            }
             return new Track(key.substring(3), o.optString("t"), o.optString("a"),
                     o.optString("i"), o.optLong("d"), o.optString("s"));
         } catch (JSONException e) {

@@ -32,6 +32,7 @@ final class Account {
     private static final String SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
     private static String token = "";
     private static long tokenAt = 0;
+    private static String sha = "";
 
     interface Done { void result(String error); }   // null মানে সফল
 
@@ -45,6 +46,7 @@ final class Account {
     }
 
     static void signIn(Activity a, Done done) {
+        sha = YouTube.certSha1(a).replaceAll("(..)(?!$)", "$1:");
         Identity.getAuthorizationClient(a).authorize(request())
                 .addOnSuccessListener(a, r -> {
                     if (!r.hasResolution()) {
@@ -84,8 +86,10 @@ final class Account {
         int code = e instanceof ApiException ? ((ApiException) e).getStatusCode() : -1;
         if (code == CommonStatusCodes.CANCELED) return "Sign in বাতিল হয়েছে";
         if (code == CommonStatusCodes.NETWORK_ERROR) return "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন";
-        if (code == CommonStatusCodes.DEVELOPER_ERROR) {
-            return "Google Cloud-এ SmartSur-এর sign in এখনো চালু করা হয়নি (code 10)";
+        if (code == CommonStatusCodes.DEVELOPER_ERROR || code == CommonStatusCodes.INTERNAL_ERROR) {
+            return "Google এই অ্যাপটা চিনতে পারছে না (code " + code + ")। Google Cloud-এর Clients পাতায় Android client-এর "
+                    + "package ও SHA-1 মিলিয়ে দেখুন। সবে বানালে ১০-১৫ মিনিট পর আবার চেষ্টা করুন।\n\nPackage: "
+                    + BuildConfig.APPLICATION_ID + "\nSHA-1: " + sha;
         }
         return "Sign in হয়নি (code " + code + ")";
     }

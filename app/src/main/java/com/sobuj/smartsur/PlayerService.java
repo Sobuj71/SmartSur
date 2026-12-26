@@ -56,6 +56,7 @@ public class PlayerService extends Service {
     private final List<Track> queue = new ArrayList<>();
     private List<Track> unshuffled = null;   // shuffle বন্ধ করলে আগের ক্রম ফেরাতে
     private MediaPlayer player;
+    private android.net.wifi.WifiManager.WifiLock wifiLock;
     private boolean prepared = false, wantPlay = false, foreground = false;
     private boolean pausedByFocus = false;
     private MediaSession session;
@@ -215,7 +216,8 @@ public class PlayerService extends Service {
             p.setOnPreparedListener(mp -> {
                 if (mp != player) return;
                 prepared = true;
-                failures = 0;
+                handler.removeCallbacks(tooSlow);
+                if (!t.radio()) failures = 0;
                 if (startAt > 0) mp.seekTo(startAt);
                 startAt = 0;
                 if (wantPlay) startNow();
@@ -224,6 +226,14 @@ public class PlayerService extends Service {
             p.setOnCompletionListener(mp -> { if (mp == player) ended(); });
             p.setOnErrorListener((mp, w, x) -> { if (mp == player) failed(t); return true; });
             p.prepareAsync();
+            if (t.radio()) {
+                Store.remember(this, t);
+                Radio.clicked(t);
+                wifi(true);
+                handler.postDelayed(tooSlow, 25000);
+            } else {
+                wifi(false);
+            }
             Store.addRecent(this, t.key());
             changed();
         } catch (Exception e) {
@@ -231,12 +241,35 @@ public class PlayerService extends Service {
         }
     }
 
+    /** রেডিও সাড়া না দিলে অনন্তকাল অপেক্ষা না করা। */
+    private final Runnable tooSlow = () -> {
+        Track t = current();
+        if (t != null && t.radio() && !prepared && wantPlay) failed(t);
+    };
+
+    /** পর্দা বন্ধ থাকলেও রেডিওর জন্য Wi-Fi জাগিয়ে রাখা। */
+    @SuppressWarnings("deprecation")
+    private void wifi(boolean on) {
+        if (wifiLock == null && on) {
+            android.net.wifi.WifiManager m = (android.net.wifi.WifiManager)
+                    getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (m == null) return;
+            wifiLock = m.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SmartSur:radio");
+            wifiLock.setReferenceCounted(false);
+        }
+        if (wifiLock == null) return;
+        if (on) wifiLock.acquire();
+        else if (wifiLock.isHeld()) wifiLock.release();
+    }
+
     private void failed(Track t) {
         release();
         startAt = 0;
-        if (listener != null) listener.onError("চালানো গেল না: " + t.title);
+        if (listener != null) {
+            listener.onError(t.radio() ? "এই স্টেশন এখন বন্ধ, অন্যটা চালান" : "চালানো গেল না: " + t.title);
+        }
         // পরপর ভাঙা ফাইলে আটকে না থাকতে কয়েকটার পর থামা
-        if (++failures < 4 && index + 1 < queue.size()) {
+        if (!t.radio() && ++failures < 4 && index + 1 < queue.size()) {
             play(index + 1);
         } else {
             wantPlay = false;
@@ -273,12 +306,18 @@ public class PlayerService extends Service {
     public void pause() {
         wantPlay = false;
         pausedByFocus = false;
-        if (prepared && player.isPlaying()) player.pause();
+        if (live()) {
+            // সরাসরি সম্প্রচার জমিয়ে রাখা যায় না; আবার চালালে এখনকারটাই বাজে
+            release();
+        } else if (prepared && player.isPlaying()) {
+            player.pause();
+        }
         changed();
     }
 
     public void resume() {
         if (player == null) {
+            failures = 0;
             if (index >= 0) play(index);
             return;
         }
@@ -291,18 +330,24 @@ public class PlayerService extends Service {
 
     public void next() {
         if (index + 1 < queue.size()) play(index + 1);
-        else if (repeat == REPEAT_ALL && !queue.isEmpty()) play(0);
+        else if ((repeat == REPEAT_ALL || live()) && !queue.isEmpty()) play(0);
         else { seekTo(0); pause(); }
     }
 
     public void prev() {
         // তিন সেকেন্ডের বেশি চললে শুরু থেকে, নাহলে আগের গান
-        if (getPosition() > 3000 || index <= 0) seekTo(0);
+        if (live()) play(index > 0 ? index - 1 : queue.size() - 1);
+        else if (getPosition() > 3000 || index <= 0) seekTo(0);
         else play(index - 1);
     }
 
     private void ended() {
-        if (sleepAtEnd) {
+        if (live()) {
+            // সংযোগ কেটে গেছে: আবার ধরা, বারবার হলে থামা
+            if (getPosition() > 60000) failures = 0;
+            if (++failures < 4) play(index);
+            else failed(current());
+        } else if (sleepAtEnd) {
             clearSleep();
             seekTo(0);
             pause();
@@ -314,6 +359,7 @@ public class PlayerService extends Service {
     }
 
     public void seekTo(int ms) {
+        if (live()) return;
         if (prepared) player.seekTo(Math.max(0, Math.min(ms, getDuration())));
         else startAt = ms;
         changed();
@@ -345,7 +391,7 @@ public class PlayerService extends Service {
 
     /** গতি ও সুরের উচ্চতা। থামা অবস্থায় বসালে নিজে থেকে বেজে ওঠে, তাই শুধু চলার সময়। */
     public void applySpeed() {
-        if (!prepared || !player.isPlaying()) return;
+        if (!prepared || !player.isPlaying() || live()) return;
         try {
             player.setPlaybackParams(new PlaybackParams()
                     .setSpeed(speed()).setPitch(Store.num(this, "pitch", 100) / 100f));
@@ -384,17 +430,22 @@ public class PlayerService extends Service {
     public int getPosition() { return prepared ? player.getCurrentPosition() : startAt; }
 
     public int getDuration() {
+        if (live()) return 0;
         if (prepared) return player.getDuration();
         return current() == null ? 0 : (int) current().duration;
     }
 
     public Track current() { return index >= 0 && index < queue.size() ? queue.get(index) : null; }
+    public boolean live() { return current() != null && current().radio(); }
+    public boolean loading() { return player != null && !prepared && wantPlay; }
     public boolean isShuffle() { return unshuffled != null; }
     public int getRepeat() { return repeat; }
     public Fx fx() { return fx; }
 
     private void release() {
         prepared = false;
+        handler.removeCallbacks(tooSlow);
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         if (player != null) {
             player.release();
             player = null;
@@ -449,16 +500,16 @@ public class PlayerService extends Service {
         MediaMetadata.Builder m = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, t.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist)
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, getDuration());
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, live() ? -1 : getDuration());
         if (art != null) m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
         session.setMetadata(m.build());
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
                         | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
-                        | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO
+                        | PlaybackState.ACTION_SKIP_TO_PREVIOUS | (live() ? 0 : PlaybackState.ACTION_SEEK_TO)
                         | PlaybackState.ACTION_STOP)
                 .setState(isPlaying() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                        getPosition(), speed())
+                        live() ? PlaybackState.PLAYBACK_POSITION_UNKNOWN : getPosition(), live() ? 1f : speed())
                 .build());
         if (player == null && !foreground) return;   // এখনো কিছু বাজেনি: নোটিফিকেশন লাগবে না
         session.setActive(true);

@@ -86,6 +86,37 @@ def signin():
     tap("Google দিয়ে sign in", 10); shot("34_signin_pressed")
     back(); time.sleep(2); shot("35_signin_back")
 
+def radio():
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(5)
+    menu("রেডিও"); time.sleep(8); shot("40_radio")
+    for tab in ["বাংলাদেশ", "বাংলা", "হিন্দি", "বলিউড", "ইংরেজি"]:
+        tap(tab, 7)
+        rows = [x for x in nodes() if x.get("text", "").startswith("লাইভ ·")]
+        results.append(f"info  {tab}: পর্দায় {len(rows)}টি স্টেশন")
+        good = 0
+        for i in range(min(5, len(rows))):
+            x, y = center(rows[i]); sh("input", "tap", str(x), str(y)); time.sleep(9)
+            state = sh("dumpsys", "audio")
+            # আসল শব্দ বের হচ্ছে কি না: Android-এর নিজের audio player তালিকা
+            uid = re.search(r"userId=(\d+)|uid=(\d+)", sh("dumpsys", "package", PKG))
+            u = next((g for g in uid.groups() if g), "0") if uid else "0"
+            good += bool(re.search(rf"u/pid:{u}/\d+ .*?state:started", state))
+        results.append(f"{'ok  ' if good else 'FAIL'}  {tab}: {min(5, len(rows))}টির মধ্যে {good}টি বেজেছে")
+        shot("41_radio_" + str(["বাংলাদেশ", "বাংলা", "হিন্দি", "বলিউড", "ইংরেজি"].index(tab)))
+    rows = [x for x in nodes() if x.get("text", "").startswith("লাইভ ·")]
+    if rows:
+        x, y = center(rows[0]); sh("input", "tap", str(x), str(y)); time.sleep(8)
+    tap("player খুলুন", 2, True); shot("42_radio_player")
+    sh("input", "keyevent", "223"); time.sleep(45)
+    check("পর্দা বন্ধ রেখেও রেডিও চলে", playing())
+    sh("input", "keyevent", "224"); sh("wm", "dismiss-keyguard"); time.sleep(2)
+    sh("cmd", "media_session", "dispatch", "pause"); time.sleep(1); check("থামে", not playing())
+    sh("cmd", "media_session", "dispatch", "play"); time.sleep(8); check("আবার চলে", playing())
+    sh("cmd", "media_session", "dispatch", "next"); time.sleep(8); check("পরের স্টেশন", playing()); shot("43_radio_next")
+
+if os.environ.get("ONLY") == "radio":
+    radio(); finish(); raise SystemExit
+
 if os.environ.get("ONLY") == "signin":
     signin(); finish(); raise SystemExit
 
@@ -160,5 +191,6 @@ if n is not None:
 menu("প্লেলিস্ট"); shot("31_playlists_saved")
 tap("খুঁজুন"); sh("input", "text", "lofi"); time.sleep(1); tap("প্লেলিস্ট", 7, True); shot("32_search_playlists")
 check("প্লেলিস্ট খোঁজা", playlist_node() is not None)
+sh("cmd", "media_session", "dispatch", "pause"); radio()
 signin()
 finish()

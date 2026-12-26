@@ -109,7 +109,7 @@ final class Library {
     }
 
     static Track find(Context c, String key) {
-        return key.startsWith("yt:") ? Store.onlineTrack(c, key) : byKey.get(key);
+        return key.startsWith("yt:") || key.startsWith("radio:") ? Store.onlineTrack(c, key) : byKey.get(key);
     }
 
     static List<Track> resolve(Context c, Iterable<String> keys) {

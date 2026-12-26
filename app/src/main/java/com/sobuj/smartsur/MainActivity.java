@@ -45,10 +45,11 @@ import java.util.Random;
 public class MainActivity extends Activity {
 
     private static final int REQ = 7;
-    private static final int DISCOVER = 0, LIBRARY = 1, FAV = 2, LISTS = 3, HISTORY = 4, MINE = 5, SETTINGS = 6;
-    private static final String[] MENU = {"আবিষ্কার", "লাইব্রেরি", "পছন্দ", "প্লেলিস্ট", "আবার শুনুন", "আমার YouTube",
+    private static final int DISCOVER = 0, LIBRARY = 1, RADIO = 2, FAV = 3, LISTS = 4, HISTORY = 5, MINE = 6,
+            SETTINGS = 7;
+    private static final String[] MENU = {"আবিষ্কার", "লাইব্রেরি", "রেডিও", "পছন্দ", "প্লেলিস্ট", "আবার শুনুন", "আমার YouTube",
             "সেটিংস"};
-    private static final int[] ICONS = {R.drawable.ic_trending, R.drawable.ic_library, R.drawable.ic_heart,
+    private static final int[] ICONS = {R.drawable.ic_trending, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
             R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune};
     private static int reopen = -1;   // থিম বদলালে একই পাতায় ফেরা
 
@@ -296,7 +297,7 @@ public class MainActivity extends Activity {
     private void openRoot(int id) {
         stack.clear();
         Page p = id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
-                : id == SETTINGS ? settings() : id == MINE ? mine()
+                : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
                 : id == FAV ? tracksPage(null, () -> Library.resolve(this, sortedFavs()),
                         R.drawable.ic_heart_off, "এখনো কোনো পছন্দ নেই", "গানের পাশের হৃদয়ে চাপলে এখানে জমা হবে।")
                 : tracksPage(null, () -> Library.resolve(this, Store.recent(this)),
@@ -419,6 +420,33 @@ public class MainActivity extends Activity {
         }
         sc.addView(v);
         return sc;
+    }
+
+    // ---------- রেডিও ----------
+
+    private Page radio() {
+        Page p = new Page();
+        LinearLayout v = Ui.col(this);
+        Lists.Online on = new Lists.Online(this);
+        String[] f = {"countrycode=BD", "language=bengali", "language=hindi", "countrycode=IN&tag=bollywood",
+                "language=english&tag=pop"};
+        Ui.Pick load = i -> on.load(tok -> Radio.stations(f[i]));
+        v.addView(Ui.tabs(this, new String[]{"বাংলাদেশ", "বাংলা", "হিন্দি", "বলিউড", "ইংরেজি"}, 0, load));
+        v.addView(on.view, new LinearLayout.LayoutParams(-1, 0, 1f));
+        p.view = v;
+        p.player = on.adapter::notifyDataSetChanged;
+        load.at(0);
+        return p;
+    }
+
+    /** গানটা YouTube Music অ্যাপে; অ্যাপ না থাকলে browser-এ। */
+    void openYtMusic(Track t) {
+        Uri u = Uri.parse("https://music.youtube.com/watch?v=" + t.videoId);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, u).setPackage("com.google.android.apps.youtube.music"));
+        } catch (ActivityNotFoundException e) {
+            openUrl(u);
+        }
     }
 
     // ---------- আমার YouTube ----------
@@ -1107,7 +1135,7 @@ public class MainActivity extends Activity {
         if (l.isEmpty()) return;
         Track t = l.get(i);
         List<Track> same = new ArrayList<>();
-        for (Track x : l) if (x.online() == t.online()) same.add(x);
+        for (Track x : l) if (x.sameKind(t)) same.add(x);
         int at = same.indexOf(t);
         if (t.online()) {
             video.open(same, at);
@@ -1121,7 +1149,7 @@ public class MainActivity extends Activity {
         List<Track> c = new ArrayList<>(l);
         Collections.shuffle(c, new Random());
         for (int i = 0; i < c.size(); i++) {
-            if (!c.get(i).online()) {
+            if (!c.get(i).online() && !c.get(i).radio()) {
                 // ফোনের গান থাকলে সেগুলো এলোমেলো বাজে, আর শুরুর ক্রম মনে থাকে
                 playFrom(l, l.indexOf(c.get(i)), true);
                 return;
@@ -1161,7 +1189,7 @@ public class MainActivity extends Activity {
         if (m != null) {
             Art.into(miniArt, m, m.online() ? 320 : 160);
             miniTitle.setText(m.title);
-            miniSub.setText(m.artist);
+            miniSub.setText(!v && service.live() ? (service.loading() ? "সংযোগ হচ্ছে…" : "লাইভ রেডিও") : m.artist);
             boolean on = v ? video.playing() : service.isPlaying();
             Ui.tint(miniPlay, on ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
             miniLine.invalidate();

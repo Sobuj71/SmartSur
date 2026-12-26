@@ -42,7 +42,10 @@ final class NowPlaying {
         speed.setGravity(Gravity.CENTER);
         speed.setBackground(Ui.ripple(Ui.stroke(Ui.SUB, 9), 9));
         speed.setContentDescription("গতি ও পিচ");
-        speed.setOnClickListener(v -> Dialogs.speed(a));
+        speed.setOnClickListener(v -> {
+            if (a.service != null && a.service.live()) a.toast("লাইভ রেডিওর গতি বদলানো যায় না");
+            else Dialogs.speed(a);
+        });
         bar.addView(speed, Ui.lp(Ui.dp(58), Ui.dp(32), 6, 0, 6, 0));
         bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, "আরও", v -> Dialogs.player(a)), sq(48));
         view.addView(bar);
@@ -219,6 +222,13 @@ final class NowPlaying {
     void tick() {
         PlayerService s = a.service;
         if (!open || s == null || dragging) return;
+        seek.setEnabled(!s.live());
+        if (s.live()) {
+            seek.setProgress(0);
+            now.setText(s.loading() ? "সংযোগ হচ্ছে…" : s.isPlaying() ? "লাইভ চলছে" : "থামানো");
+            total.setText("লাইভ");
+            return;
+        }
         seek.setMax(Math.max(1, s.getDuration()));
         seek.setProgress(s.getPosition());
         now.setText(Ui.time(s.getPosition()));
