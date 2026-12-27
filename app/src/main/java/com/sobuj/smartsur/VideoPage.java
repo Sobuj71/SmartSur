@@ -645,9 +645,12 @@ final class VideoPage {
     private static LinearLayout.LayoutParams sq(int d) { return Ui.lp(Ui.dp(d), Ui.dp(d)); }
     private static LinearLayout.LayoutParams cell() { return new LinearLayout.LayoutParams(0, Ui.dp(54), 1f); }
 
+    private int tall = 0;   // খাড়া অবস্থার মাপ একবারই; আড়াআড়িতে পর্দার হিসাব একটু কম আসে
+
     private int videoHeight() {
         android.util.DisplayMetrics m = a.getResources().getDisplayMetrics();
-        return Math.min(m.widthPixels, m.heightPixels) * 9 / 16;
+        if (tall == 0) tall = Math.min(m.widthPixels, m.heightPixels) * 9 / 16;
+        return tall;
     }
 
     boolean active() { return active; }
