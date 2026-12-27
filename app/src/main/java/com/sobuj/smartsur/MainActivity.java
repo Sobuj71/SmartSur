@@ -1594,7 +1594,7 @@ public class MainActivity extends Activity {
     }
 
     private void restoreQueue() {
-        if (restored || !loaded || service == null) return;
+        return; // অ্যাপ ওপেন করলে আগেরবারের লোকাল গান অটোমেটিক মিনি-প্লেয়ারে লোড হবে না
         restored = true;
         List<String> keys = Store.strings(this, "queue");
         int i = (int) Store.num(this, "queue_i", -1);
