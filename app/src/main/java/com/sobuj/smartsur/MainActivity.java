@@ -1212,21 +1212,21 @@ public class MainActivity extends Activity {
         String[] lastSugQuery = {""};
         Runnable[] sugJob = {null};
         Runnable update = () -> {
-            String q = e.getText().toString().trim();
+            String query = e.getText().toString().trim();
             box.removeAllViews();
-            if (at[0] == 1 && !q.isEmpty() && q.equals(sent[0])) {
+            if (at[0] == 1 && !query.isEmpty() && query.equals(sent[0])) {
                 box.addView(on.view);
-            } else if (at[0] == 2 && !q.isEmpty() && q.equals(sentList[0])) {
+            } else if (at[0] == 2 && !query.isEmpty() && query.equals(sentList[0])) {
                 box.addView(pl);
-            } else if (!q.isEmpty()) {
+            } else if (!query.isEmpty()) {
                 box.addView(sugScroll);
-                if (!q.equals(lastSugQuery[0])) {
-                    lastSugQuery[0] = q;
+                if (!query.equals(lastSugQuery[0])) {
+                    lastSugQuery[0] = query;
                     if (sugJob[0] != null) handler.removeCallbacks(sugJob[0]);
                     sugJob[0] = () -> new Thread(() -> {
-                        java.util.List<String> list = YTMusicClient.getSearchSuggestions(q);
+                        java.util.List<String> list = YTMusicClient.getSearchSuggestions(query);
                         handler.post(() -> {
-                            if (!q.equals(e.getText().toString().trim())) return;
+                            if (!query.equals(e.getText().toString().trim())) return;
                             sugBox.removeAllViews();
                             for (String item : list) {
                                 TextView row = Ui.text(this, "🔍  " + item, 15, Ui.TEXT, false);
