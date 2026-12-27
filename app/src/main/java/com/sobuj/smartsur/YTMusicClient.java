@@ -1,0 +1,164 @@
+package com.sobuj.smartsur;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+public class YTMusicClient {
+
+    private static final String SEARCH_URL = "https://music.youtube.com/youtubei/v1/search";
+    private static final String SONGS_FILTER_PARAM = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
+
+    public static class Track {
+        public final String videoId;
+        public final String title;
+        public final String artist;
+        public final String thumbnailUrl;
+
+        public Track(String videoId, String title, String artist, String thumbnailUrl) {
+            this.videoId = videoId;
+            this.title = title;
+            this.artist = artist;
+            this.thumbnailUrl = thumbnailUrl;
+        }
+    }
+
+    public static List<Track> searchSongs(String query) throws Exception {
+        List<Track> results = new ArrayList<>();
+
+        JSONObject client = new JSONObject()
+                .put("clientName", "WEB_REMIX")
+                .put("clientVersion", "1.20241127.01.00")
+                .put("hl", "en")
+                .put("gl", "BD");
+
+        JSONObject context = new JSONObject().put("client", client);
+
+        JSONObject payload = new JSONObject()
+                .put("context", context)
+                .put("query", query)
+                .put("params", SONGS_FILTER_PARAM);
+
+        URL url = new URL(SEARCH_URL);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("POST");
+        conn.setRequestProperty("Content-Type", "application/json");
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+        conn.setRequestProperty("Origin", "https://music.youtube.com");
+        conn.setRequestProperty("Referer", "https://music.youtube.com/");
+        conn.setDoOutput(true);
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(10000);
+
+        try (OutputStream os = conn.getOutputStream()) {
+            byte[] input = payload.toString().getBytes(StandardCharsets.UTF_8);
+            os.write(input, 0, input.length);
+        }
+
+        int code = conn.getResponseCode();
+        if (code != HttpURLConnection.HTTP_OK) {
+            throw new RuntimeException("YouTube Music API returned HTTP " + code);
+        }
+
+        StringBuilder response = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                response.append(line);
+            }
+        } finally {
+            conn.disconnect();
+        }
+
+        JSONObject root = new JSONObject(response.toString());
+        parseTracks(root, results);
+        return results;
+    }
+
+    private static void parseTracks(JSONObject root, List<Track> results) {
+        try {
+            JSONArray tabs = root.getJSONObject("contents")
+                    .getJSONObject("tabbedSearchResultsRenderer")
+                    .getJSONArray("tabs");
+
+            JSONArray sections = tabs.getJSONObject(0)
+                    .getJSONObject("tabRenderer")
+                    .getJSONObject("content")
+                    .getJSONObject("sectionListRenderer")
+                    .getJSONArray("contents");
+
+            for (int i = 0; i < sections.length(); i++) {
+                JSONObject section = sections.getJSONObject(i);
+                if (!section.has("musicShelfRenderer")) continue;
+
+                JSONArray items = section.getJSONObject("musicShelfRenderer")
+                        .getJSONArray("contents");
+
+                for (int j = 0; j < items.length(); j++) {
+                    JSONObject item = items.getJSONObject(j)
+                            .optJSONObject("musicResponsiveListItemRenderer");
+                    if (item == null) continue;
+
+                    String videoId = "";
+                    JSONObject playlistItemData = item.optJSONObject("playlistItemData");
+                    if (playlistItemData != null) {
+                        videoId = playlistItemData.optString("videoId", "");
+                    }
+                    if (videoId.isEmpty()) continue;
+
+                    JSONArray flexColumns = item.optJSONArray("flexColumns");
+                    String title = "Unknown Title";
+                    String artist = "Unknown Artist";
+
+                    if (flexColumns != null && flexColumns.length() > 0) {
+                        title = extractText(flexColumns.getJSONObject(0));
+                    }
+                    if (flexColumns != null && flexColumns.length() > 1) {
+                        artist = extractText(flexColumns.getJSONObject(1));
+                    }
+
+                    String thumbnailUrl = "";
+                    JSONObject thumbObj = item.optJSONObject("thumbnail");
+                    if (thumbObj != null) {
+                        JSONArray thumbs = thumbObj.getJSONObject("musicThumbnailRenderer")
+                                .getJSONObject("thumbnail")
+                                .getJSONArray("thumbnails");
+                        if (thumbs.length() > 0) {
+                            thumbnailUrl = thumbs.getJSONObject(thumbs.length() - 1)
+                                    .optString("url", "");
+                        }
+                    }
+
+                    results.add(new Track(videoId, title, artist, thumbnailUrl));
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static String extractText(JSONObject flexColumn) {
+        try {
+            JSONArray runs = flexColumn
+                    .getJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                    .getJSONObject("text")
+                    .getJSONArray("runs");
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < runs.length(); i++) {
+                sb.append(runs.getJSONObject(i).optString("text", ""));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}
