@@ -96,6 +96,20 @@ final class YouTube {
     }
 
     static Page search(Context c, String q, String token) throws Exception {
+        if (token == null || token.isEmpty()) {
+            try {
+                List<YTMusicClient.Track> ytTracks = YTMusicClient.searchSongs(q);
+                if (ytTracks != null && !ytTracks.isEmpty()) {
+                    Page p = new Page();
+                    for (YTMusicClient.Track t : ytTracks) {
+                        p.tracks.add(new Track(t.videoId, t.title, t.artist, t.thumbnailUrl, 0, "YouTube Music"));
+                    }
+                    return p;
+                }
+            } catch (Exception ignored) {
+                // Fallback to YouTube Data API below
+            }
+        }
         return videos(c, cached(c, API + "search?part=id&type=video&videoEmbeddable=true&maxResults=20&q="
                 + URLEncoder.encode(q, "UTF-8") + page(token), 12 * HOUR), "id");
     }
