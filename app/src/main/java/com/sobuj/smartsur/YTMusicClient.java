@@ -163,14 +163,167 @@ public class YTMusicClient {
     }
 
     public static List<Track> getPopularSongs(String region) throws Exception {
-        String q;
+        String[] queries;
         if ("BD".equalsIgnoreCase(region)) {
-            q = "Top Songs Bangladesh 2026";
+            queries = new String[]{
+                "Top Songs Bangladesh 2026",
+                "Bangla Trending Songs 2026",
+                "Coke Studio Bangla",
+                "Bangla Romantic Songs",
+                "Bangla Band Songs",
+                "Bangla Folk Songs",
+                "New Bangla Song 2026",
+                "Habib Wahid Hits",
+                "Tahsan Songs",
+                "James Nagar Baul Hits",
+                "Artcell Warfaze Hits",
+                "Minar Rahman Songs",
+                "Bangla LoFi Songs",
+                "Bangla Movie Songs 2026",
+                "Kolkata Bangla Hits 2026"
+            };
         } else if ("IN".equalsIgnoreCase(region)) {
-            q = "Top Songs India 2026";
+            queries = new String[]{
+                "Top Songs India 2026",
+                "Hindi Trending Songs 2026",
+                "Latest Bollywood Hits",
+                "Arijit Singh Hits",
+                "Hindi Romantic Songs",
+                "Punjabi Top Songs 2026",
+                "Indian Indie Hits",
+                "Atif Aslam Hits",
+                "Shreya Ghoshal Songs",
+                "Hindi LoFi Songs",
+                "AP Dhillon Diljit Hits",
+                "90s Bollywood Evergreen",
+                "Hindi Party Songs 2026",
+                "Darshan Raval Jubin Nautiyal",
+                "Tamil Telugu Top Hits 2026"
+            };
+        } else if ("PK".equalsIgnoreCase(region)) {
+            queries = new String[]{
+                "Top Songs Pakistan 2026",
+                "Pakistani Trending Songs 2026",
+                "Coke Studio Pakistan",
+                "Atif Aslam Hits",
+                "Rahat Fateh Ali Khan Hits",
+                "Ali Zafar Hits",
+                "Pakistani Drama OST Hits",
+                "Asim Azhar Young Stunners",
+                "Kaifi Khalil Songs",
+                "Shae Gill Pasoori Hits",
+                "Nusrat Fateh Ali Khan Qawwali",
+                "Punjabi Pakistan Hits 2026",
+                "Urdu Romantic Songs",
+                "Pakistani Indie Acoustic",
+                "New Pakistani Song 2026"
+            };
         } else {
-            q = "Top Hits 2026";
+            queries = new String[]{
+                "Top Hits 2026",
+                "Global Top Songs 2026",
+                "Trending Music 2026",
+                "Pop Hits 2026",
+                "English Romantic Songs",
+                "Hip Hop Hits 2026",
+                "Billboard Hot 100",
+                "The Weeknd Hits",
+                "Ed Sheeran Taylor Swift Hits",
+                "Justin Bieber Dua Lipa Hits",
+                "Chill Pop Vibes",
+                "EDM Dance Hits 2026",
+                "R&B Soul Hits 2026",
+                "Rock Classics Hits",
+                "K-Pop Top Hits 2026"
+            };
         }
-        return searchSongs(q);
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(6);
+        List<java.util.concurrent.Future<List<Track>>> futures = new java.util.ArrayList<>();
+        for (String q : queries) {
+            futures.add(pool.submit(() -> {
+                try {
+                    return searchSongs(q);
+                } catch (Exception e) {
+                    return new java.util.ArrayList<Track>();
+                }
+            }));
+        }
+
+        List<Track> combined = new java.util.ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (java.util.concurrent.Future<List<Track>> f : futures) {
+            try {
+                List<Track> list = f.get();
+                if (list != null) {
+                    for (Track t : list) {
+                        if (t.videoId != null && seen.add(t.videoId)) {
+                            combined.add(t);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        pool.shutdown();
+        return combined;
+    }
+
+    public static List<String> getSearchSuggestions(String query) {
+        List<String> suggestions = new java.util.ArrayList<>();
+        if (query == null || query.trim().isEmpty()) return suggestions;
+        try {
+            java.net.URL url = new java.net.URL("https://music.youtube.com/youtubei/v1/music/get_search_suggestions");
+            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
+            conn.setDoOutput(true);
+
+            JSONObject client = new JSONObject();
+            client.put("clientName", "WEB_REMIX");
+            client.put("clientVersion", "1.20240101.01.00");
+            JSONObject context = new JSONObject();
+            context.put("client", client);
+            JSONObject body = new JSONObject();
+            body.put("context", context);
+            body.put("input", query.trim());
+
+            try (java.io.OutputStream os = conn.getOutputStream()) {
+                os.write(body.toString().getBytes("UTF-8"));
+            }
+
+            if (conn.getResponseCode() == 200) {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+
+                JSONObject root = new JSONObject(sb.toString());
+                org.json.JSONArray contents = root.optJSONArray("contents");
+                if (contents != null) {
+                    for (int i = 0; i < contents.length(); i++) {
+                        JSONObject section = contents.optJSONObject(i).optJSONObject("searchSuggestionsSectionRenderer");
+                        if (section == null) continue;
+                        org.json.JSONArray items = section.optJSONArray("contents");
+                        if (items == null) continue;
+                        for (int j = 0; j < items.length(); j++) {
+                            JSONObject srr = items.optJSONObject(j).optJSONObject("searchSuggestionRenderer");
+                            if (srr == null) continue;
+                            JSONObject nav = srr.optJSONObject("navigationEndpoint");
+                            if (nav != null && nav.has("searchEndpoint")) {
+                                String qText = nav.getJSONObject("searchEndpoint").optString("query", "");
+                                if (!qText.isEmpty() && !suggestions.contains(qText)) {
+                                    suggestions.add(qText);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return suggestions;
     }
 }

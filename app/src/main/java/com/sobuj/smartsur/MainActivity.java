@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
         Page p = new Page();
         LinearLayout v = Ui.col(this);
         Lists.Online on = new Lists.Online(this);
-        String[] region = {"BD", "IN", "US"};
+        String[] region = {"BD", "IN", "PK", "US"};
         FrameLayout box = new FrameLayout(this);
         View home = picks();
         Ui.Pick load = i -> {
@@ -511,7 +511,7 @@ public class MainActivity extends Activity {
             box.addView(i == 0 ? home : on.view);
             if (i > 0) on.load(tok -> YouTube.popular(this, region[i - 1], tok));
         };
-        v.addView(Ui.tabs(this, new String[]{L.s("Picks", "বাছাই"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("World", "বিশ্ব")}, 0, load));
+        v.addView(Ui.tabs(this, new String[]{L.s("Picks", "বাছাই"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("Pakistan", "পাকিস্তান"), L.s("World", "বিশ্ব")}, 0, load));
         v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
         p.view = v;
         p.player = on.adapter::notifyDataSetChanged;
@@ -1212,14 +1212,56 @@ public class MainActivity extends Activity {
         LinearLayout plBox = Ui.col(this);
         ScrollView pl = new ScrollView(this);
         pl.addView(plBox);
+        LinearLayout sugBox = Ui.col(this);
+        ScrollView sugScroll = new ScrollView(this);
+        sugScroll.addView(sugBox);
+        String[] lastSugQuery = {""};
+        Runnable[] sugJob = {null};
         Runnable update = () -> {
-            String s = e.getText().toString().trim();
+            String query = e.getText().toString().trim();
             box.removeAllViews();
-            if (at[0] == 1 && !s.isEmpty() && s.equals(sent[0])) {
+            if (at[0] == 1 && !query.isEmpty() && query.equals(sent[0])) {
                 box.addView(on.view);
-            } else if (at[0] == 2 && !s.isEmpty() && s.equals(sentList[0])) {
+            } else if (at[0] == 2 && !query.isEmpty() && query.equals(sentList[0])) {
                 box.addView(pl);
+            } else if (!query.isEmpty()) {
+                box.addView(sugScroll);
+                if (!query.equals(lastSugQuery[0])) {
+                    lastSugQuery[0] = query;
+                    if (sugJob[0] != null) handler.removeCallbacks(sugJob[0]);
+                    sugJob[0] = () -> new Thread(() -> {
+                        java.util.List<String> list = YTMusicClient.getSearchSuggestions(query);
+                        handler.post(() -> {
+                            if (!query.equals(e.getText().toString().trim())) return;
+                            sugBox.removeAllViews();
+                            for (String item : list) {
+                                TextView row = Ui.text(this, "🔍  " + item, 15, Ui.TEXT, false);
+                                row.setPadding(Ui.dp(18), Ui.dp(13), Ui.dp(18), Ui.dp(13));
+                                row.setOnClickListener(x -> {
+                                    e.setText(item);
+                                    e.setSelection(item.length());
+                                    sent[0] = "";
+                                    sentList[0] = "";
+                                    hideKeyboard();
+                                    Store.addSearch(this, item);
+                                    if (at[0] == 1) {
+                                        sent[0] = item;
+                                        on.load(tok -> YouTube.search(this, item, tok));
+                                    } else if (at[0] == 2) {
+                                        sentList[0] = item;
+                                        Lists.playlists(this, plBox, item, 12);
+                                    }
+                                    box.removeAllViews();
+                                    box.addView(at[0] == 1 ? on.view : pl);
+                                });
+                                sugBox.addView(row);
+                            }
+                        });
+                    }).start();
+                    handler.postDelayed(sugJob[0], 250);
+                }
             } else {
+                lastSugQuery[0] = "";
                 box.addView(recentSearches(e));
             }
         };
@@ -1561,7 +1603,7 @@ public class MainActivity extends Activity {
     }
 
     private void restoreQueue() {
-        if (restored || !loaded || service == null) return;
+        return; // অ্যাপ ওপেন করলে আগেরবারের লোকাল গান অটোমেটিক মিনি-প্লেয়ারে লোড হবে না
         restored = true;
         List<String> keys = Store.strings(this, "queue");
         int i = (int) Store.num(this, "queue_i", -1);
