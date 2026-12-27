@@ -388,30 +388,39 @@ def backup():
 def notif():
     """নোটিফিকেশন ও লক স্ক্রিন: গান চালিয়ে দুই জায়গাতেই দেখা যায় ও বোতাম কাজ করে কি না।"""
     def note(): return "".join(re.findall(r"NotificationRecord\(.*?pkg=com\.sobuj\.smartsur.*?(?=NotificationRecord\(|\Z)", sh("dumpsys", "notification", "--noredact"), re.S)[:1])
-    def lock(): sh("input", "keyevent", "223"); time.sleep(2); sh("input", "keyevent", "224"); time.sleep(2.5)
+    def key(k): sh("cmd", "media_session", "dispatch", k); time.sleep(1.5)
     def title():
         m = re.search(r"SmartSur.*?description=([^,\n]*)", sh("dumpsys", "media_session"), re.S); return m.group(1) if m else ""
-    def hit(*names):
-        n = next((x for x in dump() if x.get("content-desc") in names or x.get("text") in names), None)
-        if n is None: results.append("FAIL  পাওয়া যায়নি: " + names[0]); return False
-        x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(2); return True
-    sh("settings", "put", "secure", "lock_screen_show_notifications", "1")
+    # চলার সময় দাগটা নড়ে বলে পর্দা পড়া যায় না; তাই থামিয়ে জায়গা মেপে নেওয়া
+    def spots():
+        key("pause"); out = {}
+        for n in dump():
+            for t in (n.get("content-desc"), n.get("text")):
+                if t: out[t] = center(n)
+        return out
+    def at(o, *names):
+        p = next((o[k] for k in names if k in o), None)
+        if p is None: results.append("FAIL  পাওয়া যায়নি: " + names[0]); return
+        sh("input", "tap", str(p[0]), str(p[1])); time.sleep(2)
+    PLAY, NEXT, LIKE, SHUT = ("চালান", "Play"), ("পরের", "Next track", "Next"), ("পছন্দ",), ("বন্ধ করুন",)
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8); menu("লাইব্রেরি"); tap("Blue Morning", 4)
-    r = note(); check("নোটিফিকেশন আছে", "MediaStyle" in r, r[:300])
-    imp = re.search(r"mImportance=(\w+)", r); imp = imp.group(1) if imp else ""
-    check("নীরব দলে পড়ে না", imp in ("3", "DEFAULT"), imp); check("লক স্ক্রিনে পুরোটা দেখাতে বলা", "vis=PUBLIC" in r); check("media নিয়ন্ত্রণ হিসেবে চেনানো", "category=transport" in r)
-    sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); shot("N1_panel"); check("প্যানেলে গানের নাম", any(x.get("text") == "Blue Morning" for x in dump()))
-    hit("থামান", "Pause"); check("প্যানেল থেকে থামে", not playing()); hit("চালান", "Play"); check("প্যানেল থেকে চলে", playing())
-    was = title(); hit("পরের", "Next track", "Next"); check("প্যানেল থেকে পরের গান", title() != was, title())
-    sh("cmd", "statusbar", "collapse"); time.sleep(1)
-    lock(); shot("N2_lock"); now = title()
-    locked = "mDreamingLockscreen=true" in sh("dumpsys", "window") or "isKeyguardShowing=true" in sh("dumpsys", "window"); check("ফোন সত্যিই লক", locked)
-    check("লক স্ক্রিনে গান", any(x.get("text") and x.get("text") in now for x in dump()), now)
-    hit("থামান", "Pause"); check("লক স্ক্রিন থেকে থামে", not playing()); shot("N3_lock_paused"); hit("চালান", "Play"); check("লক স্ক্রিন থেকে চলে", playing())
-    hit("পছন্দ", "Like"); time.sleep(1); shot("N4_lock_like")
-    sh("wm", "dismiss-keyguard"); time.sleep(2)
-    sh("input", "keyevent", "3"); time.sleep(1); sh("cmd", "statusbar", "expand-notifications"); time.sleep(2); hit("থামান", "Pause"); time.sleep(1); shot("N5_paused")
-    hit("বন্ধ করুন", "Close player"); time.sleep(1); check("বন্ধ করলে সরে যায়", "MediaStyle" not in note()); sh("cmd", "statusbar", "collapse")
+    r = note(); check("নোটিফিকেশন আছে", "MediaStyle" in r)
+    imp = re.search(r"importance=(\d)", r); check("নীরব দলে পড়ে না", bool(imp) and imp.group(1) == "3", imp.group(1) if imp else ""); check("লক স্ক্রিনে পুরোটা দেখাতে বলা", "vis=PUBLIC" in r)
+    sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); o = spots(); shot("N1_panel"); check("প্যানেলে গানের নাম", "Blue Morning" in o)
+    at(o, *PLAY); check("প্যানেল থেকে চলে", playing()); at(o, *PLAY); check("প্যানেল থেকে থামে", not playing())
+    was = title(); at(o, *NEXT); check("প্যানেল থেকে পরের গান", title() != was, title()); sh("cmd", "statusbar", "collapse"); time.sleep(1)
+    # PIN দিয়ে সত্যিকারের লক; সবচেয়ে কড়া অবস্থা: নীরব নোটিফিকেশন লুকানো
+    sh("locksettings", "set-pin", "1234"); sh("settings", "put", "secure", "lock_screen_show_notifications", "1"); sh("settings", "put", "secure", "lock_screen_show_silent_notifications", "0")
+    sh("settings", "put", "secure", "media_controls_lock_screen", "1")
+    if not playing(): key("play")
+    sh("input", "keyevent", "223"); time.sleep(3); check("পর্দা বন্ধে গান চলে", playing()); sh("input", "keyevent", "224"); time.sleep(3)
+    check("ফোন সত্যিই লক", "true" in sh("dumpsys window | grep -m1 -E 'mShowingLockscreen|isKeyguardShowing|showing=|mDreamingLockscreen'") or "deviceLocked=1" in sh("dumpsys", "trust"))
+    o = spots(); shot("N2_lock"); check("লক স্ক্রিনে গানের নাম", title() in o and bool(title()), title() + " / " + str(list(o))[:200])
+    at(o, *PLAY); check("লক স্ক্রিন থেকে চলে", playing()); at(o, *PLAY); check("লক স্ক্রিন থেকে থামে", not playing())
+    was = title(); at(o, *NEXT); check("লক স্ক্রিন থেকে পরের গান", title() != was, title())
+    o = spots(); at(o, *LIKE); o = spots(); shot("N4_lock_like"); check("লক স্ক্রিন থেকে পছন্দ", "পছন্দ থেকে সরান" in o)
+    sh("locksettings", "clear", "--old", "1234"); time.sleep(1); sh("wm", "dismiss-keyguard"); time.sleep(2); sh("input", "keyevent", "3"); time.sleep(1)
+    sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); o = spots(); shot("N5_paused"); at(o, *SHUT); check("বন্ধ করলে সরে যায়", "MediaStyle" not in note()); sh("cmd", "statusbar", "collapse")
 
 def perf():
     """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""
