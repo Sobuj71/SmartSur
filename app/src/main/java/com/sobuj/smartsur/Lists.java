@@ -105,8 +105,12 @@ final class Lists {
             box.addView(bars, Ui.fill());
             root.addView(box, Ui.lp(Ui.dp(52), Ui.dp(52)));
             LinearLayout c = Ui.col(a);
-            title = Ui.oneLine(Ui.text(a, "", 16, Ui.TEXT, true));
-            sub = Ui.oneLine(Ui.text(a, "", 14, Ui.SUB, false));
+            title = Ui.text(a, "", 16, Ui.TEXT, true);
+            sub = Ui.text(a, "", 14, Ui.SUB, false);
+            for (TextView t : new TextView[]{title, sub}) {   // setSingleLine-এর চেয়ে হালকা, দ্রুত সরালে বোঝা যায়
+                t.setMaxLines(1);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            }
             c.addView(title);
             c.addView(sub, Ui.lp(-1, -2, 0, 3, 0, 0));
             LinearLayout.LayoutParams p = Ui.grow();
