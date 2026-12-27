@@ -143,6 +143,10 @@ public class BackupClient {
         }
         conn.disconnect();
         if (text.isEmpty()) return new JSONObject().put("status", code);
-        return new JSONObject(text);
+        try {
+            return new JSONObject(text);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("status", code).put("error", text.trim());
+        }
     }
 }
