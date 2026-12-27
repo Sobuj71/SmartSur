@@ -17,7 +17,7 @@ sql.exec("INSERT INTO backups VALUES ('u1','{\"fav\":[\"yt:a\"]}',16,5)");
 const stmt = (q, a = []) => ({
   bind: (...b) => stmt(q, b), first: async () => sql.prepare(q).get(...a) ?? null,
   run: async () => sql.prepare(q).run(...a) });
-const env = { DB: { prepare: (q) => stmt(q), batch: async (l) => { for (const s of l) await s.run(); } } };
+const env = { TOKEN_SECRET: "", "smartsur-backup-db": { prepare: (q) => stmt(q), batch: async (l) => { for (const s of l) await s.run(); } } };
 const call = async (m, p, b, t, ip = "1.1.1.1") => {
   const r = await w.fetch(new Request("https://x" + p, { method: m, body: b === undefined ? undefined : typeof b === "string" ? b : JSON.stringify(b), headers: { "CF-Connecting-IP": ip, ...(t ? { Authorization: "Bearer " + t } : {}) } }), env);
   return { s: r.status, ...(await r.json()) };

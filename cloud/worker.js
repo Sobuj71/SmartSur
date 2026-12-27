@@ -7,6 +7,9 @@ const MAX_BACKUP = 1500000;   // D1-এর এক সারির সীমা �
 const MAX_AVATAR = 200000;
 const EMAIL_TRIES = 5, IP_TRIES = 30;
 
+/** D1 যে নামেই যুক্ত থাকুক; dashboard-এ নামটা আলাদা হতে পারে। */
+const findDb = (env) => [env.DB, ...Object.values(env)].find((x) => x && typeof x.prepare === "function" && typeof x.batch === "function");
+
 let ready = null;   // প্রতি isolate-এ একবার
 
 const enc = new TextEncoder();
@@ -28,8 +31,7 @@ function same(a, b) {
 const pack = (o) => btoa(String.fromCharCode(...enc.encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unpack = (s) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
 
-async function setup(env) {
-  const db = env.DB;
+async function setup(env, db) {
   await db.batch([
     db.prepare("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, display_name TEXT, avatar_base64 TEXT, auth_type TEXT NOT NULL, pin_hash TEXT, created_at INTEGER NOT NULL, schedule TEXT DEFAULT 'weekly')"),
     db.prepare("CREATE TABLE IF NOT EXISTS backups (user_id TEXT PRIMARY KEY, data_json TEXT NOT NULL, size_bytes INTEGER NOT NULL, updated_at INTEGER NOT NULL)"),
@@ -61,10 +63,11 @@ export default {
     const path = new URL(request.url).pathname;
     const is = (m, p) => request.method === m && path === p;
     try {
-      if (!env.DB) return json({ ok: false, error: "Database is not connected" }, 500);
-      if (!ready) ready = setup(env).catch((e) => { ready = null; throw e; });
+      const db = findDb(env);
+      if (!db) return json({ ok: false, error: "Database is not connected" }, 500);
+      if (!ready) ready = setup(env, db).catch((e) => { ready = null; throw e; });
       const secret = await ready;
-      const db = env.DB, now = Date.now();
+      const now = Date.now();
 
       const token = async (uid) => {
         const p = pack({ uid, exp: now + TOKEN_LIFE });
