@@ -1206,14 +1206,56 @@ public class MainActivity extends Activity {
         LinearLayout plBox = Ui.col(this);
         ScrollView pl = new ScrollView(this);
         pl.addView(plBox);
+        LinearLayout sugBox = Ui.col(this);
+        ScrollView sugScroll = new ScrollView(this);
+        sugScroll.addView(sugBox);
+        String[] lastSugQuery = {""};
+        Runnable[] sugJob = {null};
         Runnable update = () -> {
-            String s = e.getText().toString().trim();
+            String q = e.getText().toString().trim();
             box.removeAllViews();
-            if (at[0] == 1 && !s.isEmpty() && s.equals(sent[0])) {
+            if (at[0] == 1 && !q.isEmpty() && q.equals(sent[0])) {
                 box.addView(on.view);
-            } else if (at[0] == 2 && !s.isEmpty() && s.equals(sentList[0])) {
+            } else if (at[0] == 2 && !q.isEmpty() && q.equals(sentList[0])) {
                 box.addView(pl);
+            } else if (!q.isEmpty()) {
+                box.addView(sugScroll);
+                if (!q.equals(lastSugQuery[0])) {
+                    lastSugQuery[0] = q;
+                    if (sugJob[0] != null) handler.removeCallbacks(sugJob[0]);
+                    sugJob[0] = () -> new Thread(() -> {
+                        java.util.List<String> list = YTMusicClient.getSearchSuggestions(q);
+                        handler.post(() -> {
+                            if (!q.equals(e.getText().toString().trim())) return;
+                            sugBox.removeAllViews();
+                            for (String item : list) {
+                                TextView row = Ui.text(this, "🔍  " + item, 15, Ui.TEXT, false);
+                                row.setPadding(Ui.dp(18), Ui.dp(13), Ui.dp(18), Ui.dp(13));
+                                row.setOnClickListener(x -> {
+                                    e.setText(item);
+                                    e.setSelection(item.length());
+                                    sent[0] = "";
+                                    sentList[0] = "";
+                                    hideKeyboard();
+                                    Store.addSearch(this, item);
+                                    if (at[0] == 1) {
+                                        sent[0] = item;
+                                        on.load(tok -> YouTube.search(this, item, tok));
+                                    } else if (at[0] == 2) {
+                                        sentList[0] = item;
+                                        Lists.playlists(this, plBox, item, 12);
+                                    }
+                                    box.removeAllViews();
+                                    box.addView(at[0] == 1 ? on.view : pl);
+                                });
+                                sugBox.addView(row);
+                            }
+                        });
+                    }).start();
+                    handler.postDelayed(sugJob[0], 250);
+                }
             } else {
+                lastSugQuery[0] = "";
                 box.addView(recentSearches(e));
             }
         };

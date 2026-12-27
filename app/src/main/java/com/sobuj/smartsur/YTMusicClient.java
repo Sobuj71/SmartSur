@@ -267,4 +267,63 @@ public class YTMusicClient {
         pool.shutdown();
         return combined;
     }
+
+    public static List<String> getSearchSuggestions(String query) {
+        List<String> suggestions = new java.util.ArrayList<>();
+        if (query == null || query.trim().isEmpty()) return suggestions;
+        try {
+            java.net.URL url = new java.net.URL("https://music.youtube.com/youtubei/v1/music/get_search_suggestions");
+            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
+            conn.setDoOutput(true);
+
+            JSONObject client = new JSONObject();
+            client.put("clientName", "WEB_REMIX");
+            client.put("clientVersion", "1.20240101.01.00");
+            JSONObject context = new JSONObject();
+            context.put("client", client);
+            JSONObject body = new JSONObject();
+            body.put("context", context);
+            body.put("input", query.trim());
+
+            try (java.io.OutputStream os = conn.getOutputStream()) {
+                os.write(body.toString().getBytes("UTF-8"));
+            }
+
+            if (conn.getResponseCode() == 200) {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+
+                JSONObject root = new JSONObject(sb.toString());
+                org.json.JSONArray contents = root.optJSONArray("contents");
+                if (contents != null) {
+                    for (int i = 0; i < contents.length(); i++) {
+                        JSONObject section = contents.optJSONObject(i).optJSONObject("searchSuggestionsSectionRenderer");
+                        if (section == null) continue;
+                        org.json.JSONArray items = section.optJSONArray("contents");
+                        if (items == null) continue;
+                        for (int j = 0; j < items.length(); j++) {
+                            JSONObject srr = items.optJSONObject(j).optJSONObject("searchSuggestionRenderer");
+                            if (srr == null) continue;
+                            JSONObject nav = srr.optJSONObject("navigationEndpoint");
+                            if (nav != null && nav.has("searchEndpoint")) {
+                                String qText = nav.getJSONObject("searchEndpoint").optString("query", "");
+                                if (!qText.isEmpty() && !suggestions.contains(qText)) {
+                                    suggestions.add(qText);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return suggestions;
+    }
 }
