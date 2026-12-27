@@ -46,13 +46,14 @@ public class MainActivity extends Activity {
     private static final int REQ = 7;
     static final int HOME = 0, DISCOVER = 1, LIBRARY = 2, RADIO = 3, FAV = 4, LISTS = 5, HISTORY = 6, MINE = 7,
             SETTINGS = 8;
-    private static final int[] NAV = {HOME, DISCOVER, RADIO, LIBRARY, LISTS};
+    private static final int[] NAV = {HOME, DISCOVER, RADIO, LIBRARY};
     private static String[] menu() {
-        return new String[]{L.s("Home", "হোম"), L.s("Discover", "আবিষ্কার"), L.s("Library", "লাইব্রেরি"), L.s("Radio", "রেডিও"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
+        return new String[]{L.s("Home", "হোম"), L.s("Explore", "আবিষ্কার"), L.s("Library", "লাইব্রেরি"), L.s("Radio", "রেডিও"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
             L.s("Settings", "সেটিংস")};
     }
-    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_trending, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
+    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_explore, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
             R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune};
+    private static final int[] QUIET = {R.drawable.ic_home_off, R.drawable.ic_explore_off, R.drawable.ic_library_off, R.drawable.ic_radio};   // নিচের বারে বন্ধ অবস্থা
     private static final List<Integer> past = new ArrayList<>();   // Back চাপলে যে পাতাগুলোয় ফেরা
     private long backAt = 0;
     private static int reopen = -1;   // থিম বদলালে একই পাতায় ফেরা
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
         boolean ownBar = false;
         Runnable refresh = () -> { };
         Runnable player = () -> { };
+        java.util.function.BooleanSupplier back = () -> false;   // পাতার ভেতরের কিছু আগে বন্ধ করার থাকলে
     }
 
     private interface Source { List<Track> get(); }
@@ -77,14 +79,15 @@ public class MainActivity extends Activity {
     private Runnable onService;
 
     private LinearLayout nav;
-    private LinearLayout topBar, mini, drawer, menuBox;
+    private LinearLayout topBar, mini;
     private FrameLayout content;
-    private View scrim, miniLine;
-    private ImageView navBtn, miniArt, miniPlay, miniClose;
+    private View miniLine;
+    private ImageView navBtn, logo, menuBtn, miniArt, miniPlay, miniClose;
     private TextView barTitle, miniTitle, miniSub;
     private NowPlaying nowPlaying;
     private VideoPage video;
     private Toast toast;
+    private String miniOf = "";   // ছোট player-এর রঙ কোন গানের
     private boolean miniHidden = false;   // গান বন্ধ করলে ছোট player সরে, আবার বাজলে ফেরে
     private boolean visible = false, installOnReturn = false;
     private static String offered = "";
@@ -145,7 +148,6 @@ public class MainActivity extends Activity {
         lap("video");
         root.addView(video.view, Ui.fill());
         root.addView(video.stage);
-        buildDrawer();
         setContentView(root);
 
         bindService(new Intent(this, PlayerService.class), conn, BIND_AUTO_CREATE);
@@ -205,24 +207,29 @@ public class MainActivity extends Activity {
     private void buildShell() {
         LinearLayout main = Ui.col(this);
         topBar = Ui.row(this);
-        topBar.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(8));
-        navBtn = Ui.circle(this, R.drawable.ic_menu, L.s("Menu", "মেনু"), v -> {
-            if (stack.size() > 1) onBackPressed(); else drawer(true);
-        });
+        topBar.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(4));
+        navBtn = Ui.circle(this, R.drawable.ic_back, L.s("Back", "ফিরে যান"), v -> onBackPressed());
         topBar.addView(navBtn, Ui.lp(Ui.dp(44), Ui.dp(44)));
-        barTitle = Ui.oneLine(Ui.text(this, "", 20, Ui.TEXT, true));
+        logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo_mark);
+        topBar.addView(logo, Ui.lp(Ui.dp(32), Ui.dp(32), 8, 0, 0, 0));
+        barTitle = Ui.oneLine(Ui.text(this, "", 22, Ui.TEXT, true));
+        barTitle.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
         LinearLayout.LayoutParams tp = Ui.grow();
-        tp.setMarginStart(Ui.dp(14));
+        tp.setMarginStart(Ui.dp(8));
         topBar.addView(barTitle, tp);
-        topBar.addView(Ui.circle(this, R.drawable.ic_search, L.s("Search", "খুঁজুন"), v -> openSearch("", 0)),
+        topBar.addView(Ui.circle(this, R.drawable.ic_search, L.s("Search", "খুঁজুন"), v -> openSearch("", 1)),
                 Ui.lp(Ui.dp(44), Ui.dp(44)));
+        menuBtn = Ui.icon(this, R.drawable.ic_person, Ui.TEXT, L.s("Menu", "মেনু"), v -> openMenu());
+        Ui.clip(menuBtn, 15);
+        topBar.addView(menuBtn, Ui.lp(Ui.dp(30), Ui.dp(30), 8, 7, 8, 7));
+        avatar();
         main.addView(topBar);
         content = new FrameLayout(this);
         main.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         mini = Ui.col(this);
-        mini.setBackground(Ui.glass(20, true));
-        Ui.clip(mini, 20);
+        mini.setBackgroundColor(Ui.BAR);
         miniLine = new View(this) {
             private final android.graphics.Paint paint = new android.graphics.Paint();
             @Override protected void onDraw(android.graphics.Canvas c) {
@@ -231,17 +238,17 @@ public class MainActivity extends Activity {
                 boolean v = video.active();
                 float part = v ? video.progress() : service.live() ? 0
                         : service.getPosition() / (float) Math.max(1, service.getDuration());
-                paint.setColor(Ui.ACCENT);
+                paint.setColor(Ui.TEXT);
                 c.drawRect(0, 0, getWidth() * part, getHeight(), paint);
             }
         };
         LinearLayout r = Ui.row(this);
         r.setBackground(Ui.ripple(null, 0));
-        r.setPadding(Ui.dp(10), Ui.dp(9), Ui.dp(8), Ui.dp(9));
+        r.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(6), Ui.dp(8));
         miniArt = new ImageView(this);
         miniArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Ui.clip(miniArt, 12);
-        r.addView(miniArt, Ui.lp(Ui.dp(48), Ui.dp(48)));
+        Ui.clip(miniArt, 4);
+        r.addView(miniArt, Ui.lp(Ui.dp(42), Ui.dp(42)));
         LinearLayout c = Ui.col(this);
         miniTitle = Ui.oneLine(Ui.text(this, "", 15, Ui.TEXT, true));
         miniSub = Ui.oneLine(Ui.text(this, "", 13, Ui.SUB, false));
@@ -291,9 +298,9 @@ public class MainActivity extends Activity {
         mini.addView(r);
         mini.addView(miniLine, Ui.lp(-1, Ui.dp(2)));
         mini.setVisibility(View.GONE);
-        main.addView(mini, Ui.lp(-1, -2, 12, 4, 12, 6));
+        main.addView(mini, Ui.lp(-1, -2));
         nav = Ui.row(this);
-        nav.setPadding(Ui.dp(8), 0, Ui.dp(8), Ui.dp(4));
+        nav.setBackgroundColor(Ui.light ? 0xFFFFFFFF : Ui.mix(Ui.BG, Ui.BAR, .6f));
         main.addView(nav);
         root.addView(main, Ui.fill());
     }
@@ -307,83 +314,39 @@ public class MainActivity extends Activity {
             boolean on = id == cur;
             LinearLayout c = Ui.col(this);
             c.setGravity(Gravity.CENTER);
-            ImageView i = Ui.icon(this, ICONS[id], on ? Ui.ACCENT : Ui.SUB, null, null);
-            i.setPadding(Ui.dp(18), Ui.dp(4), Ui.dp(18), Ui.dp(4));
-            if (on) i.setBackground(Ui.glass(16, true));
-            c.addView(i, Ui.lp(Ui.dp(58), Ui.dp(30)));
+            ImageView i = Ui.icon(this, on ? ICONS[id] : QUIET[id], on ? Ui.TEXT : Ui.SUB, null, null);
+            i.setPadding(0, 0, 0, 0);
+            c.addView(i, Ui.lp(Ui.dp(25), Ui.dp(25)));
             TextView t = Ui.oneLine(Ui.text(this, menu()[id], 11.5f, on ? Ui.TEXT : Ui.SUB, true));
             t.setGravity(Gravity.CENTER);
             c.addView(t, Ui.lp(-1, -2, 0, 3, 0, 0));
-            c.setBackground(Ui.ripple(null, 18));
+            c.setBackground(Ui.ripple(null, 28));
             c.setSelected(on);
             c.setOnClickListener(v -> { if (id != stack.get(0).root || stack.size() > 1) openRoot(id); else toTop(top().view); });
             nav.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(58), 1f));
         }
     }
 
-    private void buildDrawer() {
-        scrim = new View(this);
-        scrim.setBackgroundColor(0x99000000);
-        scrim.setVisibility(View.GONE);
-        scrim.setOnClickListener(v -> drawer(false));
-        root.addView(scrim, Ui.fill());
-        drawer = Ui.col(this);
-        drawer.setBackground(new Ui.Backdrop(drawer));
-        drawer.setClickable(true);
-        drawer.setElevation(Ui.dp(12));
-        drawer.setVisibility(View.GONE);
-        LinearLayout h = Ui.row(this);
-        h.setPadding(Ui.dp(18), Ui.dp(22), Ui.dp(18), Ui.dp(18));
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.logo_mark);
-        logo.setPadding(Ui.dp(5), Ui.dp(5), Ui.dp(5), Ui.dp(5));
-        logo.setBackground(Ui.round(0xFF1B2333, 16));
-        h.addView(logo, Ui.lp(Ui.dp(56), Ui.dp(56)));
-        LinearLayout hc = Ui.col(this);
-        hc.addView(Ui.text(this, "SmartSur", 20, Ui.TEXT, true));
-        hc.addView(Ui.text(this, L.s("Version ", "সংস্করণ ") + BuildConfig.VERSION_NAME, 13, Ui.SUB, false));
-        h.addView(hc, Ui.lp(-2, -2, 14, 0, 0, 0));
-        drawer.addView(h);
-        drawer.addView(Ui.line(this));
-        menuBox = Ui.col(this);
-        menuBox.setPadding(0, Ui.dp(8), 0, 0);
-        drawer.addView(menuBox);
-        int w = Math.min(Ui.dp(300), getResources().getDisplayMetrics().widthPixels * 4 / 5);
-        root.addView(drawer, Ui.frame(w, -1, Gravity.START));
+    /** sign in করা থাকলে নিজের ছবি, নাহলে মানুষের চিহ্ন। */
+    private void avatar() {
+        String u = Account.on(this) ? Store.str(this, "yt_pic") : "";
+        int p = Ui.dp(u.isEmpty() ? 5 : 0);
+        menuBtn.setPadding(p, p, p, p);
+        menuBtn.setBackground(Ui.ripple(Ui.glass(15, true), 15));
+        if (u.isEmpty()) {
+            Ui.tint(menuBtn, R.drawable.ic_person, Ui.TEXT);
+        } else {
+            menuBtn.setImageTintList(null);
+            Art.into(menuBtn, new Track("me" + u.hashCode(), "", "", u, 0, ""), 160);
+        }
     }
 
-    private void drawer(boolean show) {
-        if (show) {
-            menuBox.removeAllViews();
-            int cur = stack.get(0).root;
-            for (int i = 0; i < menu().length; i++) {
-                int k = i;
-                boolean on = i == cur;
-                if (i == SETTINGS) menuBox.addView(Ui.line(this), Ui.lp(-1, 1, 0, 8, 0, 8));
-                LinearLayout r = Ui.row(this);
-                r.setBackground(Ui.ripple(on ? Ui.glass(16, true) : null, 16));
-                View edge = new View(this);
-                edge.setBackground(on ? Ui.round(Ui.ACCENT, 2) : null);
-                r.addView(edge, Ui.lp(Ui.dp(3), Ui.dp(24), 6, 0, 0, 0));
-                r.addView(Ui.icon(this, ICONS[i], on ? Ui.ACCENT : Ui.SUB, null, null),
-                        Ui.lp(Ui.dp(48), Ui.dp(52), 4, 0, 6, 0));
-                r.addView(Ui.text(this, menu()[i], 17, on ? Ui.ACCENT : Ui.TEXT, true));
-                r.setOnClickListener(v -> { drawer(false); openRoot(k); });
-                menuBox.addView(r, Ui.lp(-1, Ui.dp(52), 12, 2, 12, 2));
-            }
-            int w = drawer.getLayoutParams().width;
-            drawer.setVisibility(View.VISIBLE);
-            drawer.setTranslationX(-w);
-            drawer.animate().translationX(0).setDuration(200).start();
-            scrim.setAlpha(0);
-            scrim.setVisibility(View.VISIBLE);
-            scrim.animate().alpha(1).setDuration(200).start();
-        } else {
-            drawer.animate().translationX(-drawer.getWidth()).setDuration(180)
-                    .withEndAction(() -> drawer.setVisibility(View.GONE)).start();
-            scrim.animate().alpha(0).setDuration(180)
-                    .withEndAction(() -> scrim.setVisibility(View.GONE)).start();
+    private void openMenu() {
+        Ui.Sheet s = new Ui.Sheet(this, "SmartSur", L.s("Version ", "সংস্করণ ") + BuildConfig.VERSION_NAME);
+        for (int id : new int[]{MINE, FAV, LISTS, HISTORY, SETTINGS}) {
+            s.item(ICONS[id], menu()[id], null, false, () -> openRoot(id));
         }
+        s.show();
     }
 
     // ---------- পাতা বদল ----------
@@ -399,7 +362,7 @@ public class MainActivity extends Activity {
 
     private Page home() {
         Page p = new Page();
-        Home h = new Home(this);
+        Home h = new Home(this, false);
         boolean[] first = {true};
         p.view = h.view;
         p.refresh = () -> { if (first[0]) first[0] = false; else h.refresh(); };
@@ -435,7 +398,7 @@ public class MainActivity extends Activity {
             p.root = id;
             if (id != SETTINGS && id != MINE) kept.put(id, p);
         }
-        p.title = id == HOME ? Home.greeting() : menu()[id];
+        p.title = id == HOME ? "SmartSur" : menu()[id];
         push(p);
     }
 
@@ -458,7 +421,7 @@ public class MainActivity extends Activity {
         return id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
                 : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
                 : id == FAV ? tracksPage(null, () -> Library.resolve(this, sortedFavs()),
-                        R.drawable.ic_heart_off, L.s("No favorites yet", "এখনো কোনো পছন্দ নেই"), L.s("Tap the heart on a song to add it here.", "গানের পাশের হৃদয়ে চাপলে এখানে জমা হবে।"))
+                        R.drawable.ic_heart_off, L.s("No favorites yet", "এখনো কোনো পছন্দ নেই"), L.s("Tap the thumbs up on a song to add it here.", "গানের 'পছন্দ' বোতামে চাপলে এখানে জমা হবে।"))
                 : tracksPage(null, () -> Library.resolve(this, Store.recent(this)),
                         R.drawable.ic_history, L.s("Nothing played yet", "এখনো কিছু শোনেননি"), L.s("Songs you play will appear here.", "যা শুনবেন, তা এখানে জমা হবে।"));
     }
@@ -486,8 +449,10 @@ public class MainActivity extends Activity {
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
         topBar.setVisibility(p.ownBar ? View.GONE : View.VISIBLE);
         barTitle.setText(p.title);
-        Ui.tint(navBtn, stack.size() > 1 ? R.drawable.ic_back : R.drawable.ic_menu, Ui.TEXT);
-        navBtn.setContentDescription(stack.size() > 1 ? L.s("Back", "ফিরে যান") : L.s("Menu", "মেনু"));
+        boolean sub = stack.size() > 1;
+        navBtn.setVisibility(sub ? View.VISIBLE : View.GONE);
+        menuBtn.setVisibility(sub ? View.GONE : View.VISIBLE);
+        logo.setVisibility(!sub && p.root == HOME ? View.VISIBLE : View.GONE);
         drawNav();
         p.refresh.run();
         p.player.run();
@@ -504,12 +469,13 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (video.back()) return;
-        if (drawer.getVisibility() == View.VISIBLE) drawer(false);
-        else if (nowPlaying.isOpen()) nowPlaying.back();
+        if (nowPlaying.isOpen()) nowPlaying.back();
         else if (stack.size() > 1) {
             hideKeyboard();
             stack.remove(stack.size() - 1);
             show();
+        } else if (top().back.getAsBoolean()) {
+            hideKeyboard();
         } else if (!past.isEmpty()) {
             showRoot(past.remove(past.size() - 1));
         } else if (stack.get(0).root != HOME) {
@@ -540,16 +506,6 @@ public class MainActivity extends Activity {
             if (i > 0) on.load(tok -> YouTube.popular(this, region[i - 1], tok));
         };
         v.addView(Ui.tabs(this, new String[]{L.s("Picks", "বাছাই"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("World", "বিশ্ব")}, 0, load));
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        LinearLayout chips = Ui.row(this);
-        chips.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(8), Ui.dp(6));
-        for (String s : new String[]{L.s("New Bangla songs", "নতুন বাংলা গান"), L.s("Lofi", "লোফি"), L.s("Romantic", "রোমান্টিক"), L.s("Rabindra Sangeet", "রবীন্দ্রসঙ্গীত"), L.s("Nazrul Geeti", "নজরুলগীতি"),
-                L.s("Bangla band", "ব্যান্ড"), L.s("Islamic gojol", "ইসলামিক গজল"), L.s("Hindi songs", "হিন্দি গান"), L.s("Sad songs", "মন খারাপের গান")}) {
-            chips.addView(Ui.pill(this, s, false, x -> openSearch(s, 1)), Ui.lp(-2, -2, 0, 0, 8, 0));
-        }
-        hs.addView(chips);
-        v.addView(hs);
         v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
         p.view = v;
         p.player = on.adapter::notifyDataSetChanged;
@@ -570,15 +526,34 @@ public class MainActivity extends Activity {
         ScrollView sc = new ScrollView(this);
         LinearLayout v = Ui.col(this);
         v.setPadding(0, 0, 0, Ui.dp(16));
+        v.addView(big(L.s("Moods & genres", "মেজাজ ও ধরন")), Ui.lp(-1, -2, 16, 10, 16, 10));
+        String[][] mood = Home.moodList();
+        int[] edge = {0xFFE0527F, 0xFF2AA198, 0xFF5B7BD8, 0xFFE08A2E, 0xFF7A5BD0, 0xFFD94F3D, 0xFF2E9E5B, 0xFFC49A2A, 0xFF9C4FB8, 0xFFB03A5B, 0xFF7C9A2E, 0xFF2B8CC4};
+        for (int i = 0; i < mood.length; i += 2) {
+            LinearLayout r = Ui.row(this);
+            r.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
+            for (int k = i; k < i + 2; k++) {
+                String find = mood[k][1];
+                LinearLayout c = Ui.row(this);
+                c.setBackground(Ui.ripple(Ui.glass(6, false), 6));
+                Ui.clip(c, 6);
+                View side = new View(this);
+                side.setBackgroundColor(edge[k % edge.length]);
+                c.addView(side, Ui.lp(Ui.dp(6), -1));
+                c.addView(Ui.oneLine(Ui.text(this, mood[k][0], 15, Ui.TEXT, true)), Ui.lp(-1, -2, 12, 0, 8, 0));
+                c.setOnClickListener(x -> openSearch(find, 1));
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(48), 1f);
+                p.setMargins(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
+                r.addView(c, p);
+            }
+            v.addView(r);
+        }
         for (int i = 0; i < sec.length; i++) {
             String q = sec[i][1];
             LinearLayout h = Ui.row(this);
             h.setBackground(Ui.ripple(null, 0));
-            h.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(6), Ui.dp(6));
-            View edge = new View(this);
-            edge.setBackground(Ui.round(Ui.ACCENT, 2));
-            h.addView(edge, Ui.lp(Ui.dp(4), Ui.dp(18), 0, 0, 10, 0));
-            h.addView(Ui.text(this, sec[i][0], 19, Ui.TEXT, true), Ui.grow());
+            h.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(6), Ui.dp(4));
+            h.addView(big(sec[i][0]), Ui.grow());
             ImageView arrow = Ui.icon(this, R.drawable.ic_down, Ui.SUB, null, null);
             h.addView(arrow, Ui.lp(Ui.dp(48), Ui.dp(48)));
             LinearLayout body = Ui.col(this);
@@ -594,6 +569,12 @@ public class MainActivity extends Activity {
         }
         sc.addView(v);
         return sc;
+    }
+
+    private TextView big(String s) {
+        TextView t = Ui.oneLine(Ui.text(this, s, 21, Ui.TEXT, true));
+        t.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        return t;
     }
 
     // ---------- রেডিও ----------
@@ -682,6 +663,7 @@ public class MainActivity extends Activity {
             return;
         }
         kept.remove(HOME);   // হোমে নিজের তালিকা আসবে
+        avatar();
         toast(L.s("Signed in", "Sign in হয়েছে"));
         refreshPage();
     }
@@ -689,6 +671,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == LyricView.REQ) {
+            if (res == RESULT_OK && data != null && data.getData() != null) nowPlaying.lyricFile(data.getData());
+            return;
+        }
         if (req != Account.REQ) return;
         if (data == null) signedIn(L.s("Sign in was cancelled", "Sign in বাতিল হয়েছে"));
         else Account.returned(this, data, this::signedIn);
@@ -713,6 +699,7 @@ public class MainActivity extends Activity {
         Runnable fill = () -> {
             String n = Store.str(this, "yt_name"), u = Store.str(this, "yt_pic");
             if (!n.isEmpty()) name.setText(n);
+            avatar();
             if (!u.isEmpty()) {
                 pic.setImageTintList(null);
                 pic.setPadding(0, 0, 0, 0);
@@ -747,6 +734,7 @@ public class MainActivity extends Activity {
     private void askSignOut() {
         Dialogs.confirm(this, L.s("Sign out?", "Sign out করবেন?"), L.s("Songs on your phone and playlists in the app will stay.", "ফোনের গান ও অ্যাপের প্লেলিস্ট থেকে যাবে।"), "Sign out", () -> {
             Account.signOut(this);
+            avatar();
             kept.remove(HOME);
             refreshPage();
         });
@@ -757,14 +745,10 @@ public class MainActivity extends Activity {
         Page p = new Page();
         p.title = L.s("Playlist", "প্লেলিস্ট");
         LinearLayout h = Ui.col(this);
-        h.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), 0);
-        TextView t = Ui.text(this, y.title, 24, Ui.TEXT, true);
-        t.setMaxLines(2);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        h.addView(t);
-        TextView info = Ui.text(this, (y.count > 0 ? L.n(y.count, "video", "টি ভিডিও") + " · " : "") + y.channel, 14, Ui.SUB, false);
-        h.addView(info, Ui.lp(-1, -2, 0, 4, 0, 6));
+        TextView info = Ui.text(this, (y.count > 0 ? L.n(y.count, "song", "টি গান") + " • " : "") + y.channel, 14, Ui.SUB, false);
+        Art.into(cover(h, y.title, info), new Track(y.id, y.title, y.channel, y.thumb, 0, ""), 512);
         LinearLayout r = Ui.row(this);
+        r.setGravity(android.view.Gravity.CENTER);
         Lists.Online[] on = new Lists.Online[1];
         ImageView save = Ui.icon(this, R.drawable.ic_heart_off, Ui.TEXT, L.s("Save playlist", "প্লেলিস্ট জমা রাখুন"), null);
         save.setContentDescription(L.s("Save playlist", "প্লেলিস্ট জমা রাখুন"));
@@ -782,30 +766,16 @@ public class MainActivity extends Activity {
             toast(i >= 0 ? L.s("Removed from saved", "জমা থেকে সরানো হয়েছে") : L.s("Saved to Playlists", "'প্লেলিস্ট' পাতায় জমা হয়েছে"));
         });
         mark.run();
-        r.addView(save, Ui.lp(Ui.dp(52), Ui.dp(52)));
-        r.addView(Ui.icon(this, R.drawable.ic_playlist_add, Ui.TEXT, L.s("Copy to my playlist", "নিজের প্লেলিস্টে কপি"), x -> {
-            List<Track> l = new ArrayList<>(on[0].adapter.items);
-            if (l.isEmpty()) return;
-            Dialogs.newPlaylist(this, n -> {
-                for (Track k : l) {
-                    Store.remember(this, k);
-                    Store.addToPlaylist(this, n, k.key());
-                }
-                toast(L.s(L.n(l.size(), "song", "") + " saved to '" + n + "'", Ui.bn(l.size()) + "টি গান '" + n + "'-এ রাখা হয়েছে"));
-            });
-        }), Ui.lp(Ui.dp(52), Ui.dp(52)));
+        r.addView(save, Ui.lp(Ui.dp(48), Ui.dp(48)));
+        r.addView(Ui.icon(this, R.drawable.ic_playlist_add, Ui.TEXT, L.s("Copy to my playlist", "নিজের প্লেলিস্টে কপি"), x -> copyAll(on[0].adapter.items)), Ui.lp(Ui.dp(48), Ui.dp(48)));
+        r.addView(Ui.icon(this, R.drawable.ic_shuffle, Ui.TEXT, L.s("Shuffle play", "এলোমেলো চালান"), x -> playShuffled(on[0].adapter.items)), Ui.lp(Ui.dp(48), Ui.dp(48)));
+        r.addView(Ui.playDisc(this, L.s("Play all", "সব চালান"), x -> playFrom(on[0].adapter.items, 0, false)), Ui.lp(Ui.dp(68), Ui.dp(68), 10, 0, 10, 0));
         r.addView(Ui.icon(this, R.drawable.ic_share, Ui.TEXT, L.s("Share", "শেয়ার"), x -> startActivity(Intent.createChooser(
                 new Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, y.title + "\n" + y.url()), L.s("Share", "শেয়ার")))), Ui.lp(Ui.dp(52), Ui.dp(52)));
+                        .putExtra(Intent.EXTRA_TEXT, y.title + "\n" + y.url()), L.s("Share", "শেয়ার")))), Ui.lp(Ui.dp(48), Ui.dp(48)));
         r.addView(Ui.icon(this, R.drawable.ic_open, Ui.TEXT, L.s("Open in YouTube", "YouTube-এ খুলুন"), x -> openUrl(Uri.parse(y.url()))),
-                Ui.lp(Ui.dp(52), Ui.dp(52)));
-        r.addView(new View(this), Ui.gap());
-        ImageView sh = Ui.icon(this, R.drawable.ic_shuffle, Ui.ON_ACCENT, L.s("Shuffle play", "এলোমেলো চালান"), x -> playShuffled(on[0].adapter.items));
-        sh.setBackground(Ui.ripple(Ui.round(Ui.ACCENT, 30), 30));
-        sh.setPadding(Ui.dp(17), Ui.dp(17), Ui.dp(17), Ui.dp(17));
-        r.addView(sh, Ui.lp(Ui.dp(60), Ui.dp(60)));
-        h.addView(r);
-        h.addView(Ui.line(this), Ui.lp(-1, Math.max(1, Ui.dp(0.7f)), 0, 10, 0, 6));
+                Ui.lp(Ui.dp(48), Ui.dp(48)));
+        h.addView(r, Ui.lp(-1, -2));
         on[0] = new Lists.Online(this, h, true);
         on[0].load(tok -> YouTube.playlist(this, y, tok));
         p.view = on[0].view;
@@ -830,6 +800,8 @@ public class MainActivity extends Activity {
         LinearLayout v = Ui.col(this);
         FrameLayout box = new FrameLayout(this);
         int[] tab = {0};
+        Home[] you = {null};
+        Page lists = playlists();
         Page[] in = new Page[1];
         Runnable fill = () -> {
             box.removeAllViews();
@@ -841,22 +813,75 @@ public class MainActivity extends Activity {
             }
             in[0] = tab[0] == 0 ? tracksPage(null, () -> Library.all, R.drawable.ic_note,
                     loaded ? L.s("No songs on this phone", "ফোনে কোনো গান নেই") : L.s("Looking for songs…", "গান খোঁজা হচ্ছে…"),
-                    loaded ? L.s("Open Discover to listen from YouTube.", "YouTube থেকে শুনতে 'আবিষ্কার' খুলুন।") : "")
-                    : groups(tab[0] - 1);
+                    loaded ? L.s("Open Explore to listen from YouTube.", "YouTube থেকে শুনতে 'আবিষ্কার' খুলুন।") : "")
+                    : tab[0] == 1 ? lists : tab[0] < 5 ? groups(tab[0] - 2) : new Page();
+            if (tab[0] == 5) {
+                if (you[0] == null) you[0] = new Home(this, true);
+                in[0].view = you[0].view;
+                in[0].refresh = you[0]::refresh;
+                in[0].player = you[0]::player;
+            }
             box.addView(in[0].view);
             in[0].refresh.run();
         };
-        v.addView(Ui.tabs(this, new String[]{L.s("Songs", "গান"), L.s("Albums", "অ্যালবাম"), L.s("Artists", "শিল্পী"), L.s("Folders", "ফোল্ডার")}, 0,
-                i -> { tab[0] = i; fill.run(); }));
+        View tabs = Ui.tabs(this, new String[]{L.s("Songs", "গান"), L.s("Playlists", "প্লেলিস্ট"), L.s("Albums", "অ্যালবাম"), L.s("Artists", "শিল্পী"), L.s("Folders", "ফোল্ডার"), L.s("For you", "আপনার জন্য")}, 0,
+                i -> { tab[0] = i; fill.run(); });
+        // ফোনের গান খোঁজা এখানেই: লেখার সাথে সাথে ফল
+        LinearLayout find = Ui.row(this);
+        find.setBackground(Ui.glass(8, false));
+        find.addView(Ui.icon(this, R.drawable.ic_search, Ui.SUB, null, null), Ui.lp(Ui.dp(44), Ui.dp(44)));
+        EditText e = new EditText(this);
+        e.setHint(L.s("Search your library", "লাইব্রেরিতে খুঁজুন"));
+        e.setHintTextColor(Ui.SUB);
+        e.setTextColor(Ui.TEXT);
+        e.setTextSize(16);
+        e.setSingleLine(true);
+        e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        e.setBackground(null);
+        e.setPadding(0, 0, 0, 0);
+        find.addView(e, Ui.grow());
+        ImageView wipe = Ui.icon(this, R.drawable.ic_close, Ui.SUB, L.s("Clear search", "খোঁজা মুছুন"), x -> { e.setText(""); e.clearFocus(); hideKeyboard(); });
+        wipe.setVisibility(View.GONE);
+        find.addView(wipe, Ui.lp(Ui.dp(44), Ui.dp(44)));
+        v.setFocusableInTouchMode(true);   // পাতা খুললেই যেন কীবোর্ড না ওঠে
+        v.addView(find, Ui.lp(-1, Ui.dp(44), 16, 4, 16, 4));
+        v.addView(tabs);
         v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
+        Lists.Tracks hits = new Lists.Tracks(this, null);
+        ListView hitList = Lists.list(this);
+        hitList.setAdapter(hits);
+        Runnable look = () -> {
+            hits.set(Library.search(e.getText().toString()));
+            box.removeAllViews();
+            box.addView(hits.items.isEmpty() ? Ui.empty(this, R.drawable.ic_search, L.s("Not on this phone", "ফোনে এই গান নেই"),
+                    L.s("Look for it online instead.", "অনলাইনে খুঁজে দেখতে পারেন।"), L.s("Search online", "অনলাইনে খুঁজুন"), () -> openSearch(e.getText().toString().trim(), 1)) : hitList);
+        };
+        java.util.function.BooleanSupplier finding = () -> !e.getText().toString().trim().isEmpty();
+        e.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                boolean on = finding.getAsBoolean();
+                wipe.setVisibility(on ? View.VISIBLE : View.GONE);
+                tabs.setVisibility(on ? View.GONE : View.VISIBLE);
+                if (on) look.run(); else fill.run();
+            }
+        });
+        e.setOnEditorActionListener((t, k, x) -> { hideKeyboard(); return true; });
+        p.back = () -> {
+            boolean on = finding.getAsBoolean();
+            if (on) e.setText("");
+            return on;
+        };
         p.view = v;
         boolean[] was = {false};
         p.refresh = () -> {
             // অনুমতি বা স্ক্যান শেষ হলে নতুন করে, নাহলে স্ক্রল ধরে রেখে
-            if (in[0] == null || was[0] != loaded) fill.run(); else in[0].refresh.run();
+            if (finding.getAsBoolean()) look.run();
+            else if (in[0] == null || was[0] != loaded) fill.run(); else in[0].refresh.run();
             was[0] = loaded;
         };
-        p.player = () -> { if (in[0] != null) in[0].player.run(); };
+        p.player = () -> { if (finding.getAsBoolean()) hits.notifyDataSetChanged(); else if (in[0] != null) in[0].player.run(); };
         return p;
     }
 
@@ -917,9 +942,8 @@ public class MainActivity extends Activity {
                 @Override protected void onMeasure(int w, int h) { super.onMeasure(w, w); }
             };
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            Ui.clip(art, 14);
-            c.setBackground(Ui.ripple(Ui.glass(20, false), 20));
-            c.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(11));
+            Ui.clip(art, 6);
+            c.setBackground(Ui.ripple(null, 6));
             c.addView(art, Ui.lp(-1, -2));
             c.addView(Ui.oneLine(Ui.text(this, "", 15, Ui.TEXT, true)), Ui.lp(-1, -2, 2, 8, 2, 0));
             c.addView(Ui.oneLine(Ui.text(this, "", 13, Ui.SUB, false)), Ui.lp(-1, -2, 2, 1, 2, 0));
@@ -932,10 +956,11 @@ public class MainActivity extends Activity {
 
     private LinearLayout groupRow(int icon, String name, String sub, Runnable more) {
         LinearLayout r = Ui.row(this);
-        r.setPadding(Ui.dp(22), Ui.dp(13), Ui.dp(14), Ui.dp(13));
+        r.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(6), Ui.dp(8));
         Ui.card(r, false);
-        ImageView i = Ui.icon(this, icon, Ui.ACCENT, null, null);
-        i.setBackground(Ui.glass(icon == R.drawable.ic_person ? 26 : 14, true));
+        ImageView i = Ui.icon(this, icon, Ui.TEXT, null, null);
+        i.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
+        i.setBackground(Ui.glass(icon == R.drawable.ic_person ? 26 : 4, false));
         r.addView(i, Ui.lp(Ui.dp(52), Ui.dp(52)));
         LinearLayout c = Ui.col(this);
         c.addView(Ui.oneLine(Ui.text(this, name, 16, Ui.TEXT, true)));
@@ -977,6 +1002,12 @@ public class MainActivity extends Activity {
             LinearLayout add = groupRow(R.drawable.ic_add, L.s("New playlist", "নতুন প্লেলিস্ট"), L.s("Arrange songs your way", "নিজের মতো গান সাজান"), null);
             add.setOnClickListener(x -> Dialogs.newPlaylist(this, this::openPlaylist));
             v.addView(add);
+            LinearLayout fav = groupRow(R.drawable.ic_heart, menu()[FAV], L.n(Store.favs(this).size(), "song", "টি গান"), null);
+            fav.setOnClickListener(x -> openRoot(FAV));
+            v.addView(fav);
+            LinearLayout old = groupRow(R.drawable.ic_history, L.s("Recently played", "সম্প্রতি শোনা"), L.n(Store.recent(this).size(), "song", "টি গান"), null);
+            old.setOnClickListener(x -> openRoot(HISTORY));
+            v.addView(old);
             for (String n : Store.playlistNames(this)) {
                 LinearLayout r = groupRow(R.drawable.ic_playlist, n,
                         L.n(Store.playlistKeys(this, n).size(), "song", "টি গান"), () -> playlistMenu(n));
@@ -985,7 +1016,7 @@ public class MainActivity extends Activity {
             }
             List<String> saved = Store.strings(this, "yt_lists");
             if (!saved.isEmpty()) {
-                v.addView(Ui.text(this, L.s("Saved from YouTube", "YouTube থেকে জমা রাখা"), 14, Ui.ACCENT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
+                v.addView(Ui.text(this, L.s("Saved from YouTube", "YouTube থেকে জমা রাখা"), 18, Ui.TEXT, true), Ui.lp(-1, -2, 16, 18, 16, 6));
             }
             for (String j : saved) {
                 YouTube.Playlist y = YouTube.Playlist.from(j);
@@ -1029,28 +1060,26 @@ public class MainActivity extends Activity {
         Lists.Tracks ad = new Lists.Tracks(this, playlist);
         ListView l = Lists.list(this);
         LinearLayout head = Ui.col(this);
-        head.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(14), Ui.dp(8));
-        if (heading != null) {
-            TextView t = Ui.text(this, heading, 24, Ui.TEXT, true);
-            t.setMaxLines(2);
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            head.addView(t);
-        }
-        LinearLayout r = Ui.row(this);
         TextView info = Ui.text(this, "", 14, Ui.SUB, false);
-        r.addView(info, Ui.grow());
-        if ("".equals(hint) || playlist == null && heading == null && icon == R.drawable.ic_note) {
-            if (heading == null) {
-                r.addView(Ui.icon(this, R.drawable.ic_sort, Ui.TEXT, L.s("Sort", "সাজান"), v -> sortMenu()),
-                        Ui.lp(Ui.dp(48), Ui.dp(48)));
+        ImageView cover = heading == null ? null : cover(head, heading, info);
+        LinearLayout r = Ui.row(this);
+        if (heading == null) {
+            head.setPadding(Ui.dp(16), 0, Ui.dp(12), Ui.dp(6));
+            r.addView(info, Ui.grow());
+            if (playlist == null && icon == R.drawable.ic_note) {
+                r.addView(Ui.icon(this, R.drawable.ic_sort, Ui.TEXT, L.s("Sort", "সাজান"), v -> sortMenu()), Ui.lp(Ui.dp(44), Ui.dp(44)));
             }
+            r.addView(Ui.icon(this, R.drawable.ic_shuffle, Ui.TEXT, L.s("Shuffle play", "এলোমেলো চালান"), v -> playShuffled(ad.items)), Ui.lp(Ui.dp(44), Ui.dp(44)));
+            ImageView play = Ui.playDisc(this, L.s("Play all", "সব চালান"), v -> playFrom(ad.items, 0, false));
+            play.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(9));
+            r.addView(play, Ui.lp(Ui.dp(40), Ui.dp(40), 8, 0, 0, 0));
+        } else {
+            r.setGravity(android.view.Gravity.CENTER);
+            r.addView(round(R.drawable.ic_shuffle, L.s("Shuffle play", "এলোমেলো চালান"), v -> playShuffled(ad.items)), Ui.lp(Ui.dp(48), Ui.dp(48)));
+            r.addView(Ui.playDisc(this, L.s("Play all", "সব চালান"), v -> playFrom(ad.items, 0, false)), Ui.lp(Ui.dp(68), Ui.dp(68), 22, 0, 22, 0));
+            r.addView(round(R.drawable.ic_playlist_add, L.s("Copy to a new playlist", "নতুন প্লেলিস্টে কপি"), v -> copyAll(ad.items)), Ui.lp(Ui.dp(48), Ui.dp(48)));
         }
-        r.addView(Ui.icon(this, R.drawable.ic_shuffle, Ui.TEXT, L.s("Shuffle play", "এলোমেলো চালান"), v -> playShuffled(ad.items)),
-                Ui.lp(Ui.dp(48), Ui.dp(48)));
-        ImageView play = Ui.icon(this, R.drawable.ic_play, Ui.ON_ACCENT, L.s("Play all", "সব চালান"), v -> playFrom(ad.items, 0, false));
-        play.setBackground(Ui.ripple(Ui.round(Ui.ACCENT, 25), 25));
-        r.addView(play, Ui.lp(Ui.dp(48), Ui.dp(48), 8, 0, 0, 0));
-        head.addView(r);
+        head.addView(r, Ui.lp(-1, -2));
         l.addHeaderView(head, null, false);
         l.setAdapter(ad);
         p.view = box;
@@ -1059,6 +1088,7 @@ public class MainActivity extends Activity {
             ad.set(data);
             long ms = 0;
             for (Track t : data) ms += t.duration;
+            if (cover != null && !data.isEmpty()) Art.into(cover, data.get(0), 512);
             long min = ms / 60000;
             info.setText(L.n(data.size(), "song", "টি গান") + " · " + (min >= 60 ? Ui.bn(min / 60) + L.s(" hr ", " ঘণ্টা ") : "")
                     + Ui.bn(min % 60) + L.s(" min", " মিনিট"));
@@ -1072,6 +1102,68 @@ public class MainActivity extends Activity {
         return p;
     }
 
+    /** পাতার মাথা: মাঝখানে বড় ছবি, নিচে নাম ও তথ্য। */
+    private ImageView cover(LinearLayout head, String name, TextView info) {
+        head.setPadding(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(14));
+        head.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        FrameLayout f = new FrameLayout(this);
+        Ui.clip(f, 8);
+        f.setBackgroundColor(Ui.SURFACE);
+        ImageView i = new Pic(this);
+        i.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        f.addView(i, Ui.fill());
+        head.addView(f, Ui.lp(Ui.dp(212), Ui.dp(212)));
+        TextView t = Ui.text(this, name, 24, Ui.TEXT, true);
+        t.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        t.setGravity(android.view.Gravity.CENTER);
+        t.setMaxLines(2);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        head.addView(t, Ui.lp(-1, -2, 0, 16, 0, 0));
+        info.setGravity(android.view.Gravity.CENTER);
+        head.addView(info, Ui.lp(-1, -2, 0, 5, 0, 16));
+        return i;
+    }
+
+    private ImageView round(int icon, String label, View.OnClickListener l) {
+        ImageView v = Ui.icon(this, icon, Ui.TEXT, label, l);
+        v.setBackground(Ui.ripple(Ui.glass(24, false), 24));
+        return v;
+    }
+
+    private void copyAll(List<Track> from) {
+        List<Track> l = new ArrayList<>(from);
+        if (l.isEmpty()) return;
+        Dialogs.newPlaylist(this, n -> {
+            for (Track k : l) {
+                Store.remember(this, k);
+                Store.addToPlaylist(this, n, k.key());
+            }
+            toast(L.s(L.n(l.size(), "song", "") + " saved to '" + n + "'", Ui.bn(l.size()) + "টি গান '" + n + "'-এ রাখা হয়েছে"));
+        });
+    }
+
+    /** একই শিল্পী বা অ্যালবামের গান আগে, তারপর বাকিগুলো থেকে কয়েকটা। */
+    List<Track> near(Track t) {
+        List<Track> near = new ArrayList<>(), rest = new ArrayList<>();
+        for (Track x : Library.all) {
+            if (x.key().equals(t.key())) continue;
+            boolean same = !x.artist.equals(Library.unknown()) && x.artist.equalsIgnoreCase(t.artist) || !x.album.isEmpty() && x.album.equalsIgnoreCase(t.album);
+            (same ? near : rest).add(x);
+        }
+        Collections.shuffle(near);
+        Collections.shuffle(rest);
+        near.addAll(rest);
+        return new ArrayList<>(near.subList(0, Math.min(49, near.size())));
+    }
+
+    /** একটা গান থেকে মিক্স: আগে একই শিল্পী ও অ্যালবাম, তারপর বাকি গান এলোমেলো। */
+    void startMix(Track t) {
+        List<Track> l = near(t);
+        l.add(0, t);
+        playFrom(l, 0, false);
+        toast(L.s("Mix started", "মিক্স চালু হয়েছে"));
+    }
+
     private void sortMenu() {
         Dialogs.choose(this, L.s("Sort by", "যেভাবে সাজাবেন"), new String[]{L.s("Name", "নাম অনুযায়ী"), L.s("Newest first", "নতুন আগে"), L.s("Artist", "শিল্পী অনুযায়ী"), L.s("Longest first", "লম্বা আগে")},
                 (int) Store.num(this, "sort", 0), i -> {
@@ -1083,6 +1175,7 @@ public class MainActivity extends Activity {
 
     // ---------- খোঁজা ----------
 
+    /** অনলাইনে খোঁজা; tab 1 গান, 2 প্লেলিস্ট। ফোনের গান খোঁজা লাইব্রেরির ভেতরে। */
     void openSearch(String q, int tab) {
         nowPlaying.close();
         video.minimize();
@@ -1095,7 +1188,7 @@ public class MainActivity extends Activity {
         bar.addView(Ui.circle(this, R.drawable.ic_back, L.s("Back", "ফিরে যান"), x -> onBackPressed()),
                 Ui.lp(Ui.dp(44), Ui.dp(44), 0, 0, 10, 0));
         EditText e = new EditText(this);
-        e.setHint(L.s("Song, artist or album", "গান, শিল্পী বা অ্যালবাম"));
+        e.setHint(L.s("Search songs, artists, playlists", "গান, শিল্পী বা প্লেলিস্ট খুঁজুন"));
         e.setHintTextColor(Ui.SUB);
         e.setTextColor(Ui.TEXT);
         e.setTextSize(16);
@@ -1108,9 +1201,6 @@ public class MainActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         int[] at = {tab};
         String[] sent = {""};
-        Lists.Tracks local = new Lists.Tracks(this, null);
-        ListView ll = Lists.list(this);
-        ll.setAdapter(local);
         Lists.Online on = new Lists.Online(this);
         String[] sentList = {""};
         LinearLayout plBox = Ui.col(this);
@@ -1119,11 +1209,7 @@ public class MainActivity extends Activity {
         Runnable update = () -> {
             String s = e.getText().toString().trim();
             box.removeAllViews();
-            if (at[0] == 0 && !s.isEmpty()) {
-                local.set(Library.search(s));
-                box.addView(local.items.isEmpty() ? Ui.empty(this, R.drawable.ic_search, L.s("Not on this phone", "ফোনে এই গান নেই"),
-                        L.s("Try the YouTube tab.", "YouTube ট্যাবে খুঁজে দেখুন।"), null, null) : ll);
-            } else if (at[0] == 1 && !s.isEmpty() && s.equals(sent[0])) {
+            if (at[0] == 1 && !s.isEmpty() && s.equals(sent[0])) {
                 box.addView(on.view);
             } else if (at[0] == 2 && !s.isEmpty() && s.equals(sentList[0])) {
                 box.addView(pl);
@@ -1145,9 +1231,9 @@ public class MainActivity extends Activity {
             }
             update.run();
         };
-        v.addView(Ui.tabs(this, new String[]{L.s("On phone", "ফোনে"), "YouTube", L.s("Playlists", "প্লেলিস্ট")}, tab, i -> {
-            at[0] = i;
-            if (i > 0) submit.run();
+        v.addView(Ui.tabs(this, new String[]{L.s("Songs", "গান"), L.s("Playlists", "প্লেলিস্ট")}, tab - 1, i -> {
+            at[0] = i + 1;
+            submit.run();
             update.run();
         }));
         v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -1159,7 +1245,7 @@ public class MainActivity extends Activity {
         e.setOnEditorActionListener((t, a, k) -> { submit.run(); return true; });
         e.setTag(submit);
         p.view = v;
-        p.player = () -> { local.notifyDataSetChanged(); on.adapter.notifyDataSetChanged(); };
+        p.player = on.adapter::notifyDataSetChanged;
         push(p);
         e.setText(q);
         e.setSelection(q.length());
@@ -1175,7 +1261,7 @@ public class MainActivity extends Activity {
     private View recentSearches(EditText e) {
         List<String> old = Store.strings(this, "searches");
         if (old.isEmpty()) {
-            return Ui.empty(this, R.drawable.ic_search, L.s("What do you want to hear?", "কী শুনতে চান?"), L.s("Type a name and press search on the keyboard.", "নাম লিখে কীবোর্ডের খোঁজা বোতাম চাপুন।"), null, null);
+            return Ui.empty(this, R.drawable.ic_search, L.s("What do you want to hear?", "কী শুনতে চান?"), L.s("Type a name and press search on the keyboard. To find songs on this phone, open Library.", "নাম লিখে কীবোর্ডের খোঁজা বোতাম চাপুন। ফোনের গান খুঁজতে লাইব্রেরি খুলুন।"), null, null);
         }
         ScrollView sc = new ScrollView(this);
         LinearLayout v = Ui.col(this);
@@ -1346,10 +1432,10 @@ public class MainActivity extends Activity {
     private TextView value(String s) { return Ui.text(this, s, 14, Ui.SUB, false); }
 
     private LinearLayout section(LinearLayout v, String name) {
-        v.addView(Ui.text(this, name, 14, Ui.ACCENT, true), Ui.lp(-1, -2, 14, 22, 0, 8));
+        v.addView(Ui.text(this, name, 14, Ui.SUB, true), Ui.lp(-1, -2, 14, 22, 0, 8));
         LinearLayout c = Ui.col(this);
-        c.setBackground(Ui.glass(20, false));
-        Ui.clip(c, 20);
+        c.setBackground(Ui.glass(12, false));
+        Ui.clip(c, 12);
         v.addView(c);
         return c;
     }
@@ -1447,6 +1533,11 @@ public class MainActivity extends Activity {
         miniClose.setContentDescription(v ? L.s("Close video", "ভিডিও বন্ধ করুন") : L.s("Stop song", "গান বন্ধ করুন"));
         if (m != null) {
             Art.into(miniArt, m, m.online() ? 320 : 160);
+            String key = m.key();
+            if (!key.equals(miniOf)) {
+                miniOf = key;
+                Art.load(this, m, 160, b -> { if (key.equals(miniOf)) mini.setBackgroundColor(Ui.toneOf(b)); });
+            }
             miniTitle.setText(m.title);
             miniSub.setText(!v && service.live() ? (service.loading() ? L.s("Connecting…", "সংযোগ হচ্ছে…") : L.s("Live radio", "লাইভ রেডিও")) : m.artist);
             boolean on = v ? video.playing() : service.isPlaying();

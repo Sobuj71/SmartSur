@@ -10,13 +10,11 @@ import android.graphics.ColorFilter;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
@@ -41,11 +39,10 @@ import java.util.Locale;
 final class Ui {
 
     static int BG, BAR, SURFACE, TEXT, SUB, LINE, ACCENT, ON_ACCENT, HEART;
-    private static int GLASS1, GLASS2, EDGE;
     static boolean light;
     private static float density = 1;
 
-    static String[] themes() { return new String[]{L.s("Dark blue", "গাঢ় নীল"), L.s("Pure black", "পুরো কালো"), L.s("Light", "হালকা")}; }
+    static String[] themes() { return new String[]{L.s("Dark", "গাঢ়"), L.s("Pure black", "পুরো কালো"), L.s("Light", "হালকা")}; }
     static String[] accentNames() { return new String[]{L.s("Cyan", "সায়ান"), L.s("Blue", "নীল"), L.s("Violet", "বেগুনি"), L.s("Magenta", "ম্যাজেন্টা"), L.s("Orange", "কমলা"), L.s("Green", "সবুজ")}; }
     static final int[] ACCENTS = {0xFF22D3EE, 0xFF5B9BFF, 0xFFA07BF5, 0xFFD85BEB, 0xFFF08A3C, 0xFF3DDC84};
     private static final int[] ACCENTS_LIGHT =
@@ -64,19 +61,16 @@ final class Ui {
         ACCENT = light ? ACCENTS_LIGHT[a] : ACCENTS[a];
         ON_ACCENT = light ? Color.WHITE : 0xFF0B0E1E;
         if (theme == 0) {
-            BG = 0xFF0D111D; BAR = 0xFF1C2333; SURFACE = 0xFF283145;
-            TEXT = 0xFFF2F5FF; SUB = 0xFF9FA9BD; LINE = 0xFF2B3448;
+            BG = 0xFF030303; BAR = 0xFF212121; SURFACE = 0xFF2A2A2A;
+            TEXT = 0xFFFFFFFF; SUB = 0xFFAAAAAA; LINE = 0xFF2A2A2A;
         } else if (theme == 1) {
             BG = 0xFF000000; BAR = 0xFF121212; SURFACE = 0xFF1C1C1E;
             TEXT = 0xFFF5F5F5; SUB = 0xFFA0A0A6; LINE = 0xFF2A2A2D;
         } else {
-            BG = 0xFFF7F8FC; BAR = 0xFFFFFFFF; SURFACE = 0xFFE9ECF6;
-            TEXT = 0xFF14172B; SUB = 0xFF5A6184; LINE = 0xFFDCE0EE;
+            BG = 0xFFFFFFFF; BAR = 0xFFFFFFFF; SURFACE = 0xFFEFEFF2;
+            TEXT = 0xFF0F0F0F; SUB = 0xFF606060; LINE = 0xFFE5E5E5;
         }
-        HEART = light ? 0xFFD6336C : 0xFFFF8A94;
-        GLASS1 = light ? 0xF5FFFFFF : 0x2BFFFFFF;
-        GLASS2 = light ? 0xCCFFFFFF : 0x14FFFFFF;
-        EDGE = light ? 0x1F14172B : 0x26FFFFFF;
+        HEART = TEXT;
     }
 
     static int dp(float v) { return Math.round(v * density); }
@@ -148,37 +142,29 @@ final class Ui {
         return g;
     }
 
-    /** কাচের মতো আধা-স্বচ্ছ পাত; on হলে মূল রঙের ছোঁয়া। */
+    /** হালকা ভরাট পাত; on হলে একটু উজ্জ্বল। */
     static GradientDrawable glass(float radius, boolean on) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, on
-                ? new int[]{alpha(ACCENT, light ? 60 : 74), alpha(light ? ACCENT : 0xFFFFFF, light ? 28 : 34)}
-                : new int[]{GLASS1, GLASS2});
-        g.setCornerRadius(dp(radius));
-        g.setStroke(Math.max(1, dp(1)), on ? alpha(ACCENT, 120) : EDGE);
-        return g;
+        return round(alpha(TEXT, on ? 44 : light ? 16 : 26), radius);
     }
 
     /** নিচ থেকে ওঠা প্যানেলের পটভূমি। */
     static GradientDrawable sheet() {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{light ? BAR : SURFACE, BAR});
-        float r = dp(26);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(BAR);
+        float r = dp(16);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        g.setStroke(Math.max(1, dp(1)), EDGE);
         return g;
     }
 
-    /** তালিকার সারিকে আলাদা কার্ড বানায়; View-এর নিজের padding ঠিক রেখে। */
+    /** তালিকার সারি: সাদামাটা, শুধু চলতি গানেরটা হালকা উজ্জ্বল। */
     static void card(View v, boolean on) {
-        int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
-        v.setBackground(new InsetDrawable(ripple(glass(16, on), 16), dp(12), dp(4), dp(12), dp(4)));
-        v.setPadding(l, t, r, b);
+        v.setBackground(ripple(on ? round(alpha(TEXT, 24), 0) : null, 0));
     }
 
     static ImageView circle(Context c, int res, String label, View.OnClickListener l) {
         ImageView v = icon(c, res, TEXT, label, l);
-        v.setBackground(ripple(glass(24, false), 24));
-        v.setPadding(dp(11), dp(11), dp(11), dp(11));
+        v.setBackground(ripple(null, 24));
+        v.setPadding(dp(10), dp(10), dp(10), dp(10));
         return v;
     }
 
@@ -202,7 +188,7 @@ final class Ui {
     static LinearLayout chip(Context c, int res, String s, String label, View.OnClickListener l) {
         LinearLayout r = row(c);
         r.setGravity(Gravity.CENTER);
-        r.setPadding(dp(15), 0, dp(15), 0);
+        r.setPadding(dp(14), 0, dp(15), 0);
         r.setBackground(ripple(round(alpha(TEXT, light ? 20 : 30), 20), 20));
         if (res != 0) {
             ImageView i = icon(c, res, TEXT, null, null);
@@ -245,27 +231,6 @@ final class Ui {
         t.setSelected(true);
         t.setHorizontalFadingEdgeEnabled(true);
         return t;
-    }
-
-    /** আভাসহ বড় গোল বোতাম; ৯২dp জায়গায় বসে। */
-    static ImageView playButton(Context c, String label, View.OnClickListener l) {
-        ImageView v = icon(c, R.drawable.ic_play, TEXT, label, l);
-        GradientDrawable halo = new GradientDrawable();
-        halo.setShape(GradientDrawable.OVAL);
-        halo.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        halo.setGradientRadius(dp(46));
-        halo.setColors(new int[]{alpha(ACCENT, 150), alpha(ACCENT, 120), alpha(ACCENT, 0)});
-        GradientDrawable disc = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                light ? new int[]{0xFFFFFFFF, 0xFFE9EEF6} : new int[]{0xFF56647A, 0xFF2C3547});
-        disc.setShape(GradientDrawable.OVAL);
-        disc.setStroke(dp(2), light ? ACCENT : mix(ACCENT, 0xFFFFFFFF, .45f));
-        LayerDrawable d = new LayerDrawable(new Drawable[]{halo, disc});
-        int in = dp(10);
-        d.setLayerInset(1, in, in, in, in);
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(TEXT, 38)), d, round(Color.WHITE, 46)));
-        v.setPadding(dp(28), dp(28), dp(28), dp(28));
-        press(v);
-        return v;
     }
 
     static int mix(int a, int b, float k) {
@@ -345,7 +310,7 @@ final class Ui {
         return a;
     }
 
-    /** পুরো পর্দার পটভূমি: গাঢ় রঙে দুই কোণে হালকা আভা। যে পাতাতেই বসুক, আভা এক জায়গায় থাকে। */
+    /** পুরো পর্দার পটভূমি: ওপরে হালকা রঙের আভা, নিচে মিলিয়ে যায়। যে পাতাতেই বসুক, আভা এক জায়গায় থাকে। */
     static final class Backdrop extends Drawable {
         private final View v;   // null হলে পুরো window
         private static android.graphics.Bitmap ready;
@@ -377,18 +342,12 @@ final class Ui {
                 Canvas c = new Canvas(b);
                 c.drawColor(BG);
                 c.scale(b.getWidth() / (float) w, b.getHeight() / (float) h);
-                glow(c, w, h * .12f, w * .95f, light ? 34 : 62, w, h);
-                glow(c, 0, h * .84f, w * .9f, light ? 26 : 48, w, h);
+                p.setShader(new android.graphics.LinearGradient(0, 0, w * .25f, h * .36f, new int[]{mix(BG, ACCENT, light ? .16f : .26f), mix(BG, 0xFF7A3FC4, light ? .05f : .1f), BG}, null, Shader.TileMode.CLAMP));
+                c.drawRect(0, 0, w, h, p);
                 ready = b;
                 readyFor = k;
             }
             return ready;
-        }
-
-        private void glow(Canvas c, float x, float y, float r, int a, float w, float h) {
-            if (r <= 0) return;
-            p.setShader(new RadialGradient(x, y, r, alpha(ACCENT, a), alpha(ACCENT, 0), Shader.TileMode.CLAMP));
-            c.drawRect(0, 0, w, h, p);
         }
 
         @Override public void setAlpha(int a) { }
@@ -431,10 +390,10 @@ final class Ui {
     }
 
     static TextView pill(Context c, String s, boolean on, View.OnClickListener l) {
-        TextView t = text(c, s, 14, on ? ON_ACCENT : TEXT, true);
+        TextView t = text(c, s, 14, on ? BG : TEXT, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(14), dp(9), dp(14), dp(9));
-        t.setBackground(ripple(on ? round(ACCENT, 20) : glass(20, false), 20));
+        t.setBackground(ripple(on ? round(TEXT, 8) : glass(8, false), 8));
         t.setOnClickListener(l);
         return t;
     }
@@ -489,49 +448,34 @@ final class Ui {
         return s;
     }
 
-    /** নিচে দাগওয়ালা ট্যাব। */
+    /** পাশাপাশি বাছাইয়ের বোতাম; বাছা থাকলে ভরাট। */
     static View tabs(Context c, String[] names, int selected, Pick pick) {
         HorizontalScrollView sc = new HorizontalScrollView(c);
         sc.setHorizontalScrollBarEnabled(false);
-        boolean few = names.length < 5;   // বেশি ট্যাব হলে পাশে সরানো যায়
-        sc.setFillViewport(few);
         LinearLayout row = row(c);
-        List<LinearLayout> cells = new ArrayList<>();
+        row.setPadding(dp(16), dp(6), dp(8), dp(10));
+        List<TextView> cells = new ArrayList<>();
         Pick mark = i -> {
             for (int k = 0; k < cells.size(); k++) {
                 boolean on = k == i;
-                TextView t = (TextView) cells.get(k).getChildAt(0);
-                t.setTextColor(on ? TEXT : SUB);
-                cells.get(k).setBackground(ripple(on ? glass(19, true) : null, 19));
-                cells.get(k).setSelected(on);
-                cells.get(k).getChildAt(1).setBackground(on ? round(ACCENT, 2) : null);
+                TextView t = cells.get(k);
+                t.setTextColor(on ? BG : TEXT);
+                t.setBackground(ripple(on ? round(TEXT, 8) : glass(8, false), 8));
+                t.setSelected(on);
             }
             View cell = cells.get(i);
             sc.post(() -> sc.smoothScrollTo(cell.getLeft() - dp(60), 0));
         };
         for (int i = 0; i < names.length; i++) {
             int at = i;
-            LinearLayout cell = col(c);
-            TextView t = text(c, names[i], 14.5f, SUB, true);
-            t.setGravity(Gravity.CENTER);
+            TextView t = pill(c, names[i], false, v -> { mark.at(at); pick.at(at); });
             t.setSingleLine(true);
-            t.setPadding(dp(few ? 8 : 16), dp(10), dp(few ? 8 : 16), dp(6));
-            cell.addView(t, lp(few ? -1 : -2, -2));
-            LinearLayout.LayoutParams under = lp(dp(26), dp(3), 0, 0, 0, 2);
-            under.gravity = Gravity.CENTER_HORIZONTAL;
-            cell.addView(new View(c), under);
-            cell.setOnClickListener(v -> { mark.at(at); pick.at(at); });
-            cells.add(cell);
-            row.addView(cell, new LinearLayout.LayoutParams(-2, -2, few ? 1f : 0f));
+            cells.add(t);
+            row.addView(t, lp(-2, -2, 0, 0, 8, 0));
         }
         mark.at(selected);
         sc.addView(row);
-        LinearLayout box = col(c);
-        sc.setBackground(glass(22, false));
-        sc.setPadding(dp(3), dp(3), dp(3), dp(3));
-        clip(sc, 22);
-        box.addView(sc, lp(-1, -2, 12, 4, 12, 6));
-        return box;
+        return sc;
     }
 
     /** তথ্য আসার আগে সেই আকারের হালকা দপদপে খসড়া। wide: পাশাপাশি কার্ড, নাহলে সারি। */
@@ -547,18 +491,18 @@ final class Ui {
             @Override protected void onDraw(Canvas k) {
                 for (int i = 0; i < n; i++) {
                     if (cards) {
-                        box(k, 16 + i * 208, 4, 196, 110, 16);
-                        box(k, 18 + i * 208, 124, 150, 12, 6);
-                        box(k, 18 + i * 208, 143, 90, 10, 5);
+                        box(k, 16 + i * 164, 4, 152, 152, 6);
+                        box(k, 16 + i * 164, 166, 130, 12, 4);
+                        box(k, 16 + i * 164, 185, 80, 10, 4);
                     } else {
-                        box(k, 22, 13 + i * 96, 128, 74, 12);
-                        box(k, 166, 26 + i * 96, 170, 13, 6);
-                        box(k, 166, 49 + i * 96, 100, 11, 5);
+                        box(k, 16, 8 + i * 68, 52, 52, 4);
+                        box(k, 84, 18 + i * 68, 190, 12, 4);
+                        box(k, 84, 40 + i * 68, 120, 10, 4);
                     }
                 }
             }
         };
-        v.setLayoutParams(lp(-1, dp(cards ? 160 : 96 * n)));
+        v.setLayoutParams(lp(-1, dp(cards ? 210 : 68 * n)));
         v.setContentDescription(L.s("Loading…", "আনা হচ্ছে…"));
         return v;
     }

@@ -28,9 +28,12 @@ ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=300:duration=40" -b:a 64k 
 # গানের কথা পড়া যাচ্ছে কি না দেখতে নিজের লেখা দুই লাইন
 pip install -q mutagen --break-system-packages 2>/dev/null || pip install -q mutagen
 python3 - <<'P'
-from mutagen.id3 import ID3, USLT
+from mutagen.id3 import ID3, SYLT, USLT
 for f, enc, v in (("songs/Music/t1.mp3", 3, 4), ("songs/Music/t4.mp3", 1, 3)):
     t = ID3(f)
     t.add(USLT(encoding=enc, lang="ben", desc="", text="SmartSur test line one\nপরীক্ষার দ্বিতীয় লাইন"))
     t.save(f, v2_version=v)
+t = ID3("songs/Download/t6.mp3")
+t.add(SYLT(encoding=3, lang="eng", format=2, type=1, desc="", text=[(f"timed line {i}", 1500 + 2500 * i) for i in range(1, 40)]))
+t.save("songs/Download/t6.mp3", v2_version=4)
 P

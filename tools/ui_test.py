@@ -68,8 +68,12 @@ def playing():
     m = re.search(r"SmartSur.*?state=PlaybackState \{state=(?:PLAYING\()?(\d)", sh("dumpsys", "media_session"), re.S)
     return bool(m) and m.group(1) == "3"
 
+NAV = ("হোম", "আবিষ্কার", "রেডিও", "লাইব্রেরি", "Home", "Explore", "Radio", "Library")
+
 def menu(item):
-    tap("মেনু"); tap(item, 2, True)
+    if item not in NAV:
+        tap("মেনু")
+    tap(item, 2, True)
 
 def finish():
     crash = sh("logcat", "-d", "-b", "crash")
@@ -127,22 +131,57 @@ def lang(menu_name, settings, choice):
 
 def language():
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
-    check("প্রথমবার English", find("Discover") is not None)
-    shot("L1_home_en"); tap("On phone"); shot("L1b_home_phone_en"); english_only("Home (phone)"); tap("All")
-    for item in ["Discover", "Library", "Radio", "Favorites", "Playlists", "History", "My YouTube", "Settings"]:
-        tap("Menu"); tap(item, 7 if item == "Radio" else 2, True); shot("L2_" + item.replace(" ", "_") + "_en"); english_only(item) if item != "Discover" else None
+    check("প্রথমবার English", find("Explore") is not None)
+    shot("L1_home_en"); english_only("Home")
+    for item in ["Explore", "Library", "Radio", "Favorites", "Playlists", "History", "My YouTube", "Settings"]:
+        if item not in NAV: tap("Menu")
+        tap(item, 7 if item == "Radio" else 2, True); shot("L2_" + item.replace(" ", "_") + "_en"); english_only(item) if item != "Explore" else None
     sh("input", "swipe", "500", "1900", "500", "300"); time.sleep(1.5); shot("L3_settings2_en"); english_only("Settings নিচে")
-    tap("Menu"); english_only("মেনু"); tap("Library", 2, True)
-    for t in ["Albums", "Artists", "Folders", "Songs"]:
-        tap(t); english_only(t)
-    tap("Blue Morning", 3); tap("Open player", 2, True); shot("L4_player_en"); english_only("player"); tap("Open queue"); shot("L4b_queue_en"); english_only("queue"); back(); tap("Lyrics", 2); shot("L4c_lyrics_en"); check("গানের কথা পড়া", find("SmartSur test line one") is not None); tap("Song", 1)
+    tap("Menu"); shot("L3b_menu_en"); english_only("মেনু"); back(); tap("Library", 2, True)
+    for t in ["Playlists", "Albums", "Artists", "Folders", "For you"]:
+        tap(t); shot("L3_lib_" + t.replace(" ", "_")); english_only(t)
+    sh("input", "swipe", "200", "560", "1000", "560", "200"); time.sleep(1); tap("Songs")
+    tap("Blue Morning", 3); tap("Open player", 2, True); shot("L4_player_en"); english_only("player"); tap("Open queue"); shot("L4b_queue_en"); english_only("queue"); tap("Related", 2); shot("L4d_related_en"); english_only("related"); tap("Lyrics", 2); shot("L4c_lyrics_en"); check("গানের কথা পড়া", find("SmartSur test line one") is not None); back()
     tap("Sleep timer"); shot("L5_sleep_en"); english_only("sleep timer"); back()
     tap("More", 1.5); shot("L6_menu_en"); english_only("player মেনু"); tap("Equalizer"); english_only("equalizer"); back(); back()
     lang("Menu", "Settings", "বাংলা"); shot("L7_settings_bn")
     check("বাংলায় বদলেছে", find("চেহারা") is not None)
-    tap("মেনু"); shot("L8_drawer_bn"); check("মেনু বাংলায়", find("লাইব্রেরি") is not None); back()
+    tap("মেনু"); shot("L8_menu_bn"); check("মেনু বাংলায়", find("প্লেলিস্ট") is not None); back()
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
     check("বন্ধ করে খুললেও বাংলা", find("আবিষ্কার") is not None); shot("L9_home_bn")
+
+def library_search():
+    """ফোনের গান খোঁজা লাইব্রেরির ভেতরে: লিখলেই ফল, Back-এ মোছে।"""
+    menu("লাইব্রেরি"); tap("লাইব্রেরিতে খুঁজুন"); sh("input", "text", "blue"); time.sleep(1.5); shot("22_search_phone")
+    check("লাইব্রেরিতে খোঁজা", find("Blue Morning") is not None and find("Night Drive") is None)
+    sh("input", "keyevent", "111"); time.sleep(1); tap("খোঁজা মুছুন"); check("খোঁজা মুছলে সব গান", find("Night Drive") is not None)
+
+def look():
+    """নতুন চেহারার প্রতিটা পাতা, লাইন ধরে চলা গানের কথা, আর লাইব্রেরির খোঁজা।"""
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(10); shot("A0_home")
+    sh("input", "swipe", "500", "1700", "500", "600"); time.sleep(1.5); shot("A1_home2")
+    menu("আবিষ্কার"); time.sleep(3); shot("A2_explore"); menu("রেডিও"); time.sleep(4); shot("A3_radio")
+    library_search(); shot("A4_library"); tap("Evening Loop", 3); shot("A5_mini")
+    tap("player খুলুন", 2, True); shot("A6_player"); tap("গানের কথা", 2); shot("A7_lyrics")
+    def lit():
+        sh("cmd", "media_session", "dispatch", "pause"); time.sleep(.5)
+        return next((n.get("text") for n in dump() if n.get("selected") == "true" and n.get("text", "").startswith("timed line")), None)
+    sh("cmd", "media_session", "dispatch", "play"); time.sleep(1); one = lit(); sh("cmd", "media_session", "dispatch", "play"); time.sleep(6); two = lit(); shot("A8_lyrics_later")
+    check("গানের কথা গানের সাথে এগোয়", one != two and two is not None, f"{one} → {two}")
+    tap("timed line 2", 1); three = lit(); check("লাইনে চাপলে গান সেখানে যায়", three == "timed line 2", str(three))
+    back(); back(); tap("Blue Morning", 3); tap("player খুলুন", 2, True); tap("গানের কথা", 2); shot("A9_plain")
+    tap("গানের সাথে মেলান", 1.5); shot("A10_sync")
+    n = find("লাইন শুরু হলো")
+    if n is not None:
+        x, y = center(n)
+        sh("cmd", "media_session", "dispatch", "play")
+        for _ in range(2): time.sleep(1.5); sh("input", "tap", str(x), str(y))
+        time.sleep(2); check("নিজে মেলানো গানের কথা থাকে", find("গানের সাথে মেলান") is None and find("SmartSur test line one") is not None); shot("A11_synced")
+    tap("কাছাকাছি", 1.5); shot("A12_related"); back(); back()
+    tap("অ্যালবাম"); shot("A13_albums"); tap("শিল্পী"); n = find("পরীক্ষা শিল্পী")
+    if n is not None: x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(2); shot("A14_artist"); back()
+    tap("মেনু"); shot("A15_menu"); back()
+    menu("সেটিংস"); tap("থিম"); tap("হালকা", 3); shot("A16_light_settings"); menu("হোম"); time.sleep(3); shot("A17_light_home"); tap("player খুলুন", 2, True); shot("A18_light_player")
 
 def home_used():
     """কয়েকটা গান বারবার চালিয়ে "বেশি শোনা" ও সপ্তাহের অংশ দেখা।"""
@@ -150,8 +189,10 @@ def home_used():
     menu("লাইব্রেরি"); tap("Blue Morning", 3)
     for k in ["next", "next", "previous", "previous", "next", "next"]:
         sh("cmd", "media_session", "dispatch", k); time.sleep(1.5)
-    menu("হোম"); time.sleep(5); seen = set()
-    for i in range(11):
+    menu("হোম"); time.sleep(5); shot("60_dial"); check("স্পিড ডায়ালে শোনা গান", find("Blue Morning") is not None)
+    tap("Blue Morning", 2); check("স্পিড ডায়াল থেকে চলে", playing())
+    menu("লাইব্রেরি"); sh("input", "swipe", "1000", "560", "100", "560", "200"); time.sleep(1); tap("আপনার জন্য", 2); seen = set()
+    for i in range(5):
         for s in ["আপনার বেশি শোনা গান", "আপনার এই সপ্তাহ"]:
             if s not in seen and find(s) is not None:
                 seen.add(s)
@@ -217,10 +258,10 @@ def smooth_video():
     def move(x1, y1, x2, y2, ms=300, wait=1.5):
         sh("input", "swipe", *[str(int(v)) for v in (x1, y1, x2, y2, ms)]); time.sleep(wait)
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(9)
-    tap("YouTube", 2); n = find("বাংলাদেশে এখন জনপ্রিয়")
+    n = find("ঝটপট বাছাই")
     if n is None:
         results.append("FAIL  হোমে YouTube সারি আসেনি (সীমা শেষ হতে পারে)"); shot("90_none"); return
-    y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .08))); time.sleep(12); shot("90_video")
+    y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .05))); time.sleep(12); shot("90_video")
     check("ভিডিও পাতা", find("পরের ভিডিও") is not None)
     n = find("এরপর"); x, y = center(n)
     move(x, y, x, h * .4); shot("91_video_list"); check("ভিডিওর তালিকা ওঠে, ভিডিও থাকে", center(find("এরপর"))[1] < y - h * .1)
@@ -278,6 +319,8 @@ def main():
         smooth(); smooth_video(); finish(); return
     if os.environ.get("ONLY") == "back":
         back_test(); finish(); return
+    if os.environ.get("ONLY") == "look":
+        look(); finish(); return
     if os.environ.get("ONLY") == "home":
         home_used(); finish(); return
     if os.environ.get("ONLY") == "signin":
@@ -286,24 +329,24 @@ def main():
 
 def everything():
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
-    shot("00_home"); check("হোমে মিক্স", find("আজকের মিক্স") is not None)
+    shot("00_home"); check("হোমে স্পিড ডায়াল", find("স্পিড ডায়াল") is not None)
     for i in range(4):
         sh("input", "swipe", "500", "1700", "500", "500"); time.sleep(1.2); shot(f"00_home_{i}")
-    tap("রেডিও", 4, True); back(); check("Back-এ হোমে ফেরে, আগের জায়গায়", find("হোম") is not None and find("ফোনের গান") is None); tap("হোম", 2, True); check("হোম আবার চাপলে ওপরে", find("ফোনের গান") is not None)
-    tap("YouTube", 4); shot("00_home_yt"); tap("সব"); tap("আজকের মিক্স", 2); shot("00_mix"); check("মিক্সের গান", find("Night Drive") is not None); back()
+    tap("রেডিও", 4, True); back(); check("Back-এ হোমে ফেরে, আগের জায়গায়", find("হোম") is not None and find("স্পিড ডায়াল") is None); tap("হোম", 2, True); check("হোম আবার চাপলে ওপরে", find("স্পিড ডায়াল") is not None)
+    menu("লাইব্রেরি"); sh("input", "swipe", "1000", "560", "100", "560", "200"); time.sleep(1); tap("আপনার জন্য", 2); shot("00_for_you"); tap("আজকের মিক্স", 2); shot("00_mix"); check("মিক্সের গান", find("Night Drive") is not None); back()
     menu("আবিষ্কার"); time.sleep(6); shot("01_discover")
     def playlist_node():
-        return next((x for x in nodes() if re.fullmatch("[০-৯]+টি", x.get("text", ""))), None)
+        return next((x for x in nodes() if x.get("text", "").startswith("প্লেলিস্ট •")), None)
     check("হোমে YouTube প্লেলিস্ট", playlist_node() is not None)
     tap("বাংলাদেশ", 6)
     check("আবিষ্কার পাতায় YouTube তালিকা", find("ভিউ") is not None)
-    tap("মেনু"); shot("02_drawer")
-    tap("লাইব্রেরি", 2, True); shot("03_songs")
+    tap("মেনু"); shot("02_menu"); back()
+    tap("লাইব্রেরি", 2, True); sh("input", "swipe", "100", "560", "1000", "560", "200"); time.sleep(1); tap("গান"); shot("03_songs")
     check("কল রেকর্ডিং লুকানো", find("+8801700000000_20260912_152008") is None)
     tap("অ্যালবাম"); shot("04_albums")
     tap("শিল্পী"); shot("05_artists")
     tap("ফোল্ডার"); shot("06_folders")
-    tap("গান"); tap("Blue Morning", 4)
+    sh("input", "swipe", "100", "560", "1000", "560", "200"); time.sleep(1); tap("গান"); tap("Blue Morning", 4)
     check("গান বাজছে", playing())
     shot("07_mini")
     tap("player খুলুন", 2); shot("08_now")
@@ -316,7 +359,7 @@ def everything():
     sh("input", "draganddrop", str(w - 70), str(int(h * .62)), str(w - 70), str(int(h * .41)), "1500"); time.sleep(1.5)
     after = [x.get("text") for x in nodes()]
     check("queue টেনে সাজানো", before != after); shot("09c_queue_moved"); back(); check("Back-এ শুধু তালিকা নামে", find("তালিকা খুলুন") is not None)
-    tap("গানের কথা", 2); shot("09d_lyrics"); tap("গান", 1, True)
+    tap("গানের কথা", 2); shot("09d_lyrics"); back()
     tap("Sleep timer"); shot("10_sleep"); tap("১৫ মিনিট"); tap("শুরু")
     tap("গতি ও পিচ"); tap("1.25×"); shot("11_speed"); check("1.25× গতিতে বাজছে", playing()); tap("স্বাভাবিকে ফেরান"); back()
     tap("আরও"); shot("12_player_menu"); tap("ইকুয়ালাইজার"); tap("Rock"); shot("13_equalizer"); back()
@@ -332,9 +375,9 @@ def everything():
     menu("সেটিংস"); shot("19_settings")
     tap("থিম"); tap("হালকা", 3); shot("20_light")
     menu("লাইব্রেরি"); shot("21_light_songs")
-    menu("সেটিংস"); tap("থিম"); tap("গাঢ় নীল", 3)
-    menu("লাইব্রেরি"); tap("খুঁজুন"); sh("input", "text", "blue"); time.sleep(1.5); shot("22_search_phone")
-    tap("YouTube", 6); shot("23_search_youtube")
+    menu("সেটিংস"); tap("থিম"); tap("গাঢ়", 3)
+    library_search()
+    tap("খুঁজুন"); sh("input", "text", "blue"); sh("input", "keyevent", "66"); time.sleep(6); shot("23_search_youtube")
     check("YouTube খোঁজা", find("ভিউ") is not None)
     back(); sh("input", "keyevent", "111"); shot("23b_after"); menu("আবিষ্কার"); time.sleep(4)
     n = playlist_node()

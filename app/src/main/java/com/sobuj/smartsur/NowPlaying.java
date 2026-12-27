@@ -4,7 +4,6 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.ActivityNotFoundException;
-import android.content.Context;
 import android.content.Intent;
 import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
@@ -19,13 +18,12 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.util.List;
 
-/** পুরো পর্দার player: কাচের বোতাম, ছবির রঙের আভা, ঢেউ, শব্দের মাত্রা ও "এরপর" প্যানেল। */
+/** পুরো পর্দার player: ছবির রঙের আভা, আর নিচ থেকে ওঠা "এরপর", "গানের কথা" ও "কাছাকাছি" পাতা। */
 final class NowPlaying {
 
     private static final int TOP = 66, PEEK = 60;   // তালিকা কত নিচে থামে, বন্ধ থাকলে কতটুকু দেখা যায়
@@ -35,17 +33,22 @@ final class NowPlaying {
     private final Ui.Tint tint;
     private final GradientDrawable sheet = new GradientDrawable();
     private final GradientDrawable fade = new GradientDrawable();
-    private float radius = Ui.dp(12);
+    private float radius = Ui.dp(8);
     private final MainActivity a;
     private final ImageView art, heart, play, shuffle, repeat, sleep, miniPlay;
-    private final TextView title, artist, now, total, speed, count, songTab, lyricTab, thumbTitle, thumbSub, words;
+    private final TextView title, artist, now, total, speed, count, from, thumbTitle, thumbSub;
     private final LinearLayout bar, rest, compact, panel, head, hr;
-    private final TextView peek;
-    private final ScrollView wordsBox;
+    private final TextView[] tabs = new TextView[3];   // এরপর, গানের কথা, কাছাকাছি গান
+    private final View[] pages = new View[3];
+    private final FrameLayout body;
+    private final LyricView lyric;
+    private final Lists.Tracks near;
+    private int tab = 0;
+    private String nearOf = "";
     private final SeekBar seek;
     private final Lists.QueueList list;
-    private boolean open = false, dragging = false, queueOpen = false, lyricsOn = false;
-    private String shown = "", wordsOf = "";
+    private boolean open = false, dragging = false, queueOpen = false;
+    private String shown = "";
 
     NowPlaying(MainActivity a) {
         this.a = a;
@@ -68,23 +71,21 @@ final class NowPlaying {
         bar.setTranslationZ(Ui.dp(20));   // ছবি বড় হলেও বোতাম ওপরে থাকে
         bar.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(4));
         bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize", "নামান"), v -> close()), sq(44));
-        FrameLayout mid = new FrameLayout(a);
-        LinearLayout seg = Ui.row(a);
-        seg.setBackground(Ui.round(Ui.light ? 0x1A000000 : 0x38000000, 20));
-        seg.setPadding(Ui.dp(3), Ui.dp(3), Ui.dp(3), Ui.dp(3));
-        songTab = tab(L.s("Song", "গান"), v -> lyrics(false));
-        lyricTab = tab(L.s("Lyrics", "গানের কথা"), v -> lyrics(true));
-        seg.addView(songTab, Ui.lp(-2, -1));
-        seg.addView(lyricTab, Ui.lp(-2, -1));
-        mid.addView(seg, Ui.frame(-2, Ui.dp(40), Gravity.CENTER));
+        LinearLayout mid = Ui.col(a);
+        TextView cap = Ui.text(a, L.s("Now playing", "এখন চলছে"), 12, Ui.SUB, false);
+        cap.setGravity(Gravity.CENTER);
+        from = Ui.oneLine(Ui.text(a, "", 14, Ui.TEXT, true));
+        from.setGravity(Gravity.CENTER);
+        mid.addView(cap, Ui.lp(-1, -2));
+        mid.addView(from, Ui.lp(-1, -2));
         LinearLayout.LayoutParams mp = Ui.grow();
-        mp.setMargins(Ui.dp(10), 0, Ui.dp(10), 0);
+        mp.setMargins(Ui.dp(52), 0, Ui.dp(4), 0);
         bar.addView(mid, mp);
         bar.addView(Ui.icon(a, R.drawable.ic_cast, Ui.TEXT, L.s("Cast", "টিভিতে দেখান"), v -> system(Settings.ACTION_CAST_SETTINGS)), sq(44));
         bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("More", "আরও"), v -> Dialogs.player(a)), Ui.lp(Ui.dp(44), Ui.dp(44), 8, 0, 0, 0));
         page.addView(bar);
 
-        // ছবি, পেছনে তারই রঙের আভা; গানের কথাও এখানেই
+        // ছবি, পেছনে তারই রঙের আভা
         hero = new FrameLayout(a);
         hero.setClipChildren(false);
         art = new ImageView(a);
@@ -105,19 +106,9 @@ final class NowPlaying {
             }
             view.post(this::place);
         });
-        wordsBox = new ScrollView(a);
-        wordsBox.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 18), 14));
-        words = Ui.text(a, "", 18, Ui.TEXT, true);
-        words.setLineSpacing(Ui.dp(6), 1f);
-        words.setPadding(Ui.dp(20), Ui.dp(18), Ui.dp(20), Ui.dp(18));
-        wordsBox.addView(words);
-        wordsBox.setVisibility(View.GONE);
-        FrameLayout.LayoutParams wp = Ui.frame(-1, -1, Gravity.CENTER);
-        wp.setMargins(Ui.dp(20), Ui.dp(12), Ui.dp(20), Ui.dp(12));
-        hero.addView(wordsBox, wp);
         page.addView(hero, new LinearLayout.LayoutParams(-1, 0, 1f));
         hero.setOnTouchListener(new Hold(true));
-        hero.setOnClickListener(v -> { if (!lyricsOn && listAt == 0) zoomTo(zoom > .5f ? 0 : 1); });
+        hero.setOnClickListener(v -> { if (listAt == 0) zoomTo(zoom > .5f ? 0 : 1); });
         art.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> view.post(this::place));
         rest.setPadding(0, 0, 0, Ui.dp(12));
         page.addView(rest, Ui.lp(-1, -2));
@@ -224,29 +215,35 @@ final class NowPlaying {
         panel = Ui.col(a);
         panel.setClickable(true);
         head = Ui.col(a);
-        View grab = new View(a);
-        grab.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 90), 2));
-        LinearLayout.LayoutParams gp = Ui.lp(Ui.dp(40), Ui.dp(4), 0, 9, 0, 0);
-        gp.gravity = Gravity.CENTER_HORIZONTAL;
-        head.addView(grab, gp);
-        FrameLayout hf = new FrameLayout(a);
-        peek = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
-        peek.setGravity(Gravity.CENTER);
-        hf.addView(peek, Ui.fill());
-        peek.setPadding(Ui.dp(28), 0, Ui.dp(28), Ui.dp(4));
-        hr = Ui.row(a);
-        hr.setPadding(Ui.dp(20), 0, Ui.dp(12), 0);
-        hr.addView(Ui.text(a, L.s("Up Next", "এরপর"), 17, Ui.TEXT, true));
-        count = Ui.text(a, "", 15, Ui.SUB, false);
-        hr.addView(count, Ui.lp(-2, -2, 8, 0, 0, 0));
-        hr.addView(new View(a), Ui.gap());
-        hr.addView(Ui.icon(a, R.drawable.ic_playlist_add, Ui.TEXT, L.s("Save queue as playlist", "queue প্লেলিস্ট হিসেবে রাখুন"), v -> Dialogs.saveQueue(a)), sq(46));
-        hf.addView(hr, Ui.fill());
-        head.addView(hf, Ui.lp(-1, Ui.dp(47)));
+        LinearLayout tr = Ui.row(a);
+        tr.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
+        String[] tn = {L.s("Up next", "এরপর"), L.s("Lyrics", "গানের কথা"), L.s("Related", "কাছাকাছি")};
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            TextView t = Ui.oneLine(Ui.text(a, tn[i], 14, Ui.SUB, true));
+            t.setGravity(Gravity.CENTER);
+            t.setOnTouchListener(new Hold(false));
+            t.setOnClickListener(v -> {
+                boolean same = tab == k;
+                pick(k);
+                if (!queueOpen) queue(true); else if (same) queue(false);
+            });
+            tabs[i] = t;
+            tr.addView(t, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        head.addView(tr, Ui.lp(-1, Ui.dp(PEEK - 8)));
         head.setOnTouchListener(new Hold(false));
-        head.setOnClickListener(v -> queue(!queueOpen));
-        head.setContentDescription(L.s("Open queue", "তালিকা খুলুন"));
-        panel.addView(head, Ui.lp(-1, -2, 0, 0, 0, 4));
+        panel.addView(head, Ui.lp(-1, -2, 0, 4, 0, 4));
+        body = new FrameLayout(a);
+        panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        LinearLayout up = Ui.col(a);
+        hr = Ui.row(a);
+        hr.setPadding(Ui.dp(18), 0, Ui.dp(8), 0);
+        count = Ui.text(a, "", 14, Ui.SUB, false);
+        hr.addView(count, Ui.grow());
+        hr.addView(Ui.icon(a, R.drawable.ic_playlist_add, Ui.TEXT, L.s("Save queue as playlist", "queue প্লেলিস্ট হিসেবে রাখুন"), v -> Dialogs.saveQueue(a)), sq(44));
+        up.addView(hr);
         list = new Lists.QueueList(a) {
             @Override List<Track> q() { return a.service == null ? java.util.Collections.emptyList() : a.service.queue(); }
             @Override int cur() { return a.service.index(); }
@@ -254,13 +251,27 @@ final class NowPlaying {
             @Override void move(int from, int to) { a.service.move(from, to); }
             @Override void remove(int i) { a.service.removeAt(i); }
         };
-        panel.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        up.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        lyric = new LyricView(a);
+        near = new Lists.Tracks(a, null);
+        android.widget.ListView nl = Lists.list(a);
+        LinearLayout nh = Ui.row(a);
+        nh.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(12), Ui.dp(8));
+        TextView nt = Ui.text(a, L.s("More like this", "এর কাছাকাছি গান"), 20, Ui.TEXT, true);
+        nh.addView(nt, Ui.grow());
+        nh.addView(Ui.pill(a, L.s("Search online", "অনলাইনে খুঁজুন"), false, v -> { if (a.current() != null) a.openSearch(a.current().title, 1); }));
+        nl.addHeaderView(nh, null, false);
+        nl.setAdapter(near);
+        pages[0] = up;
+        pages[1] = lyric;
+        pages[2] = nl;
+        for (View v : pages) body.addView(v, Ui.fill());
         FrameLayout.LayoutParams pp = Ui.frame(-1, -1, Gravity.TOP);
         pp.topMargin = Ui.dp(TOP);
         view.addView(panel, pp);
         view.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
         tinted();
-        lyrics(false);
+        pick(0);
     }
 
     private interface Act { void on(PlayerService s); }
@@ -290,15 +301,6 @@ final class NowPlaying {
         if (open) a.bars(1 - view.getTranslationY() / Math.max(1, a.root.getHeight()), tint.top);
     }
 
-    private TextView tab(String s, View.OnClickListener l) {
-        TextView t = Ui.text(a, s, 14, Ui.TEXT, true);
-        t.setGravity(Gravity.CENTER);
-        t.setSingleLine(true);
-        t.setPadding(Ui.dp(14), 0, Ui.dp(14), 0);
-        t.setOnClickListener(l);
-        return t;
-    }
-
     private void system(String action) {
         try {
             a.startActivity(new Intent(action));
@@ -307,34 +309,34 @@ final class NowPlaying {
         }
     }
 
-    // ---------- গানের কথা ----------
+    // ---------- নিচের পাতাগুলো ----------
 
-    private void lyrics(boolean on) {
-        lyricsOn = on;
-        for (TextView t : new TextView[]{songTab, lyricTab}) {
-            boolean me = (t == lyricTab) == on;
-            t.setSelected(me);
-            t.setTextColor(me ? Ui.TEXT : Ui.SUB);
-            t.setBackground(Ui.ripple(me ? Ui.round(Ui.alpha(Ui.TEXT, 44), 17) : null, 17));
-        }
-        if (on) zoom = 0;
-        place();
-        wordsBox.setVisibility(on ? View.VISIBLE : View.GONE);
+    private void pick(int k) {
+        tab = k;
+        for (int i = 0; i < 3; i++) pages[i].setVisibility(i == k ? View.VISIBLE : View.GONE);
+        mark();
         Track t = a.current();
-        if (!on || t == null || wordsOf.equals(t.key())) return;
-        String k = t.key();
-        wordsOf = k;
-        words.setText(L.s("Loading…", "আনা হচ্ছে…"));
-        Context app = a.getApplicationContext();
-        new Thread(() -> {
-            String s = Lyrics.read(app, t.uri);
-            a.runOnUiThread(() -> {
-                if (!wordsOf.equals(k)) return;
-                words.setTextColor(s.isEmpty() ? Ui.SUB : Ui.TEXT);
-                words.setText(s.isEmpty() ? L.s("This song's file has no lyrics in it.", "এই গানের ফাইলে গানের কথা রাখা নেই।") : s);
-                wordsBox.scrollTo(0, 0);
-            });
-        }).start();
+        if (t == null || t.radio()) return;
+        if (k == 1) lyric.load(t);
+        if (k == 2 && !nearOf.equals(t.key())) {
+            nearOf = t.key();
+            near.set(a.near(t));
+        }
+        lyric.shown(k == 1 && queueOpen && open);
+    }
+
+    private void mark() {
+        for (int i = 0; i < 3; i++) {
+            boolean on = queueOpen && i == tab;
+            tabs[i].setSelected(on);
+            tabs[i].setTextColor(on || !queueOpen ? Ui.TEXT : Ui.SUB);
+            GradientDrawable g = Ui.round(on ? Ui.TEXT : 0, 1);
+            android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{g});
+            d.setLayerGravity(0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
+            d.setLayerHeight(0, Ui.dp(2));
+            tabs[i].setBackground(d);
+        }
+        tabs[0].setContentDescription(queueOpen ? L.s("Close queue", "তালিকা বন্ধ করুন") : L.s("Open queue", "তালিকা খুলুন"));
     }
 
     // ---------- নড়াচড়া ----------
@@ -375,9 +377,9 @@ final class NowPlaying {
         float p = listAt, w = view.getWidth(), s0 = art.getWidth();
         panel.setTranslationY(travel() * (1 - p));
         sheet.setAlpha((int) (255 * Math.min(1, p * 4)));   // নামানো অবস্থায় আলাদা পাত নয়, শুধু হাতল ও নাম
-        peek.setAlpha(Math.max(0, 1 - p * 5));
-        hr.setAlpha(Math.min(1, Math.max(0, p * 4 - .4f)));
-        hr.setVisibility(p < .1f ? View.INVISIBLE : View.VISIBLE);
+        body.setAlpha(Math.min(1, p * 3));
+        body.setVisibility(p == 0 ? View.INVISIBLE : View.VISIBLE);
+        lyric.shown(p > .5f && tab == 1 && open);
         float out = Math.max(0, 1 - p * 2.2f), in = Math.max(0, (p - .6f) / .4f);
         // মিলিয়ে যাওয়ার সময় একবার আঁকা ছবিটাই সরে, তাই প্রতি ফ্রেমে কাজ কম
         int layer = out > 0 && out < 1 ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
@@ -392,7 +394,6 @@ final class NowPlaying {
         rest.setVisibility(out == 0 ? View.INVISIBLE : View.VISIBLE);
         compact.setAlpha(in);
         compact.setVisibility(in == 0 ? View.INVISIBLE : View.VISIBLE);
-        wordsBox.setAlpha(out);
         if (s0 == 0) return;
         float x0 = art.getLeft(), y0 = hero.getTop() + art.getTop();
         float size = Ui.lerp(Ui.lerp(s0, w, zoom), Ui.dp(46), p);
@@ -404,8 +405,8 @@ final class NowPlaying {
         art.setScaleY(k);
         art.setTranslationX(x - x0 + side * (1 - p));
         art.setTranslationY(y - y0);
-        art.setAlpha((lyricsOn ? in : 1) * (1 - Math.min(.7f, Math.abs(side) / Math.max(1, w))));
-        radius = Ui.lerp(Ui.lerp(Ui.dp(12), 0, zoom), Ui.dp(6), p) / k;
+        art.setAlpha((1 - Math.min(.7f, Math.abs(side) / Math.max(1, w))));
+        radius = Ui.lerp(Ui.lerp(Ui.dp(8), 0, zoom), Ui.dp(4), p) / k;
         art.invalidateOutline();
         fade.setAlpha((int) (255 * zoom * (1 - p)));
     }
@@ -416,7 +417,7 @@ final class NowPlaying {
             list.setSelection(Math.max(0, a.service.index() - 1));
         }
         queueOpen = to == 1;
-        head.setContentDescription(queueOpen ? L.s("Close queue", "তালিকা বন্ধ করুন") : L.s("Open queue", "তালিকা খুলুন"));
+        mark();
         listAnim = run(listAnim, listAt, to, time(Math.abs(to - listAt) * travel(), speed), v -> { listAt = v; place(); }, null);
     }
 
@@ -455,7 +456,6 @@ final class NowPlaying {
             pinch = !picture ? null : new ScaleGestureDetector(a, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 private float z;
                 @Override public boolean onScaleBegin(ScaleGestureDetector d) {
-                    if (lyricsOn) return false;
                     stop(zoomAnim);
                     z = zoom;
                     pinched = true;
@@ -486,7 +486,7 @@ final class NowPlaying {
 
         @Override void to(float d, boolean sideways) {
             if (sideways) {
-                if (!picture || lyricsOn || listAt > 0) return;
+                if (!picture || listAt > 0) return;
                 side = d;
                 place();
                 return;
@@ -504,7 +504,7 @@ final class NowPlaying {
 
         @Override void end(float d, float v, boolean sideways) {
             if (sideways) {
-                if (picture && !lyricsOn && listAt == 0) swiped(d, v);
+                if (picture && listAt == 0) swiped(d, v);
             } else if (down) {
                 if (v > Ui.dp(700) || view.getTranslationY() > view.getHeight() * .28f && v > -Ui.dp(300)) leave(v);
                 else openTo(0, v, null);
@@ -533,12 +533,14 @@ final class NowPlaying {
             stop(listAnim);
             listAt = 0;
             queueOpen = false;
-            head.setContentDescription(L.s("Open queue", "তালিকা খুলুন"));
+            mark();
             place();
         });
     }
 
     boolean isOpen() { return open; }
+
+    void lyricFile(android.net.Uri u) { lyric.file(u); }
 
     /** Back চাপলে আগে তালিকা নামে, তারপর player। */
     void back() { if (queueOpen) queue(false); else close(); }
@@ -581,12 +583,12 @@ final class NowPlaying {
         if (!shown.equals(t.key())) {
             shown = t.key();
             title.setText(t.title);
-            artist.setText(t.album.isEmpty() || t.album.equals(t.artist) || t.radio() ? t.artist : t.artist + " · " + t.album);
+            artist.setText(t.artist);
             thumbTitle.setText(t.title);
             thumbSub.setText(t.artist);
-            lyricTab.setVisibility(t.radio() ? View.GONE : View.VISIBLE);
-            songTab.setText(t.radio() ? L.s("Live radio", "লাইভ রেডিও") : L.s("Song", "গান"));
-            lyrics(lyricsOn && !t.radio());
+            from.setText(t.radio() ? L.s("Live radio", "লাইভ রেডিও") : t.album.isEmpty() ? L.s("Library", "লাইব্রেরি") : t.album);
+            for (int i = 1; i < 3; i++) tabs[i].setVisibility(t.radio() ? View.GONE : View.VISIBLE);
+            pick(t.radio() ? 0 : tab);
             Art.load(a, t, 512, b -> {
                 if (!shown.equals(t.key())) return;
                 art.setImageBitmap(b);
@@ -597,18 +599,19 @@ final class NowPlaying {
         Ui.tint(heart, fav ? R.drawable.ic_heart : R.drawable.ic_heart_off, fav ? Ui.HEART : Ui.TEXT);
         Ui.tint(miniPlay, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
         Ui.tint(play, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.BG);
-        Track nx = s.index() + 1 < s.queue().size() ? s.queue().get(s.index() + 1) : null;
-        peek.setText(nx == null ? L.s("Up Next", "এরপর") : L.s("Up next: ", "এরপর: ") + nx.title);
         int r = s.getRepeat();
         Ui.tint(repeat, r == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
-                r == PlayerService.REPEAT_OFF ? Ui.SUB : Ui.ACCENT);
-        Ui.tint(shuffle, R.drawable.ic_shuffle, s.isShuffle() ? Ui.ACCENT : Ui.SUB);
-        count.setText(Ui.bn("(" + (s.index() + 1) + " / " + s.queue().size() + ")"));
+                r == PlayerService.REPEAT_OFF ? Ui.alpha(Ui.TEXT, 120) : Ui.TEXT);
+        Ui.tint(shuffle, R.drawable.ic_shuffle, s.isShuffle() ? Ui.TEXT : Ui.alpha(Ui.TEXT, 120));
+        count.setText(Ui.bn((s.index() + 1) + " / " + s.queue().size()));
         Ui.tint(sleep, R.drawable.ic_sleep, s.sleepAt() > 0 || s.sleepAtEnd() ? Ui.ACCENT : Ui.TEXT);
         float sp = s.speed();
         speed.setText(Ui.times(sp));
         speed.setTextColor(sp == 1f ? Ui.TEXT : Ui.ACCENT);
-        if (open) list.changed();
+        if (open) {
+            list.changed();
+            near.notifyDataSetChanged();
+        }
     }
 
     void tick() {

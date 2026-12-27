@@ -43,8 +43,8 @@ final class Dialogs {
                     .format(new Date(System.currentTimeMillis() + min[0] * 60000L))) + L.s("", " টায়"));
             for (int i = 0; i < chips.size(); i++) {
                 boolean on = i < opts.length ? !end[0] && opts[i] == min[0] : end[0];
-                chips.get(i).setBackground(Ui.ripple(on ? Ui.round(Ui.ACCENT, 20) : Ui.glass(20, false), 20));
-                chips.get(i).setTextColor(on ? Ui.ON_ACCENT : Ui.TEXT);
+                chips.get(i).setBackground(Ui.ripple(on ? Ui.round(Ui.TEXT, 20) : Ui.glass(20, false), 20));
+                chips.get(i).setTextColor(on ? Ui.BG : Ui.TEXT);
             }
         };
         bar[0] = Ui.slider(a, 119, min[0] - 1, v -> { min[0] = v + 1; end[0] = false; show.run(); });
@@ -222,6 +222,7 @@ final class Dialogs {
                 if (a.service != null) a.service.playNext(t);
                 a.toast(L.s("Will play after this track", "এই গানের পরে বাজবে"));
             });
+            s.item(R.drawable.ic_radio, L.s("Start mix", "মিক্স চালু করুন"), null, false, () -> a.startMix(t));
             s.item(R.drawable.ic_playlist, L.s("Add to queue", "queue-র শেষে যোগ"), null, false, () -> {
                 if (a.service != null) a.service.enqueue(t);
                 a.toast(L.s("Added to queue", "queue-তে যোগ হয়েছে"));
@@ -230,6 +231,18 @@ final class Dialogs {
         s.item(fav ? R.drawable.ic_heart : R.drawable.ic_heart_off,
                 fav ? L.s("Remove from favorites", "পছন্দ থেকে সরান") : L.s("Add to favorites", "পছন্দে যোগ"), null, fav, () -> a.toggleFav(t));
         s.item(R.drawable.ic_playlist_add, L.s("Add to playlist", "প্লেলিস্টে যোগ"), null, false, () -> addTo(a, t));
+        boolean pin = Store.strings(a, "pins").contains(t.key());
+        s.item(R.drawable.ic_pin, pin ? L.s("Unpin from speed dial", "স্পিড ডায়াল থেকে সরান") : L.s("Pin to speed dial", "স্পিড ডায়ালে রাখুন"), null, pin, () -> {
+            List<String> l = Store.strings(a, "pins");
+            l.remove(t.key());
+            if (!pin) {
+                Store.remember(a, t);
+                l.add(0, t.key());
+            }
+            Store.setStrings(a, "pins", l);
+            a.toast(pin ? L.s("Removed from speed dial", "স্পিড ডায়াল থেকে সরানো হয়েছে") : L.s("Pinned to Home", "হোমের স্পিড ডায়ালে রাখা হয়েছে"));
+            a.refreshPage();
+        });
         if (playlist != null) {
             s.item(R.drawable.ic_delete, L.s("Remove from this playlist", "এই প্লেলিস্ট থেকে সরান"), null, false, () -> {
                 Store.removeFromPlaylist(a, playlist, t.key());

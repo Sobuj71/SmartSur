@@ -31,7 +31,7 @@ final class Lists {
         return l;
     }
 
-    /** ফোনের গান: চৌকো ছবি। YouTube: চওড়া ছবি ও সময়। */
+    /** চৌকো ছবি, নাম, আর এক লাইনে শিল্পী ও সময়। */
     static final class Tracks extends BaseAdapter {
         final List<Track> items = new ArrayList<>();
         private final MainActivity a;
@@ -52,15 +52,13 @@ final class Lists {
         @Override public int getCount() { return items.size(); }
         @Override public Object getItem(int i) { return items.get(i); }
         @Override public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 2; }
-        @Override public int getItemViewType(int i) { return items.get(i).online() ? 1 : 0; }
 
         @Override
         public View getView(int i, View v, ViewGroup parent) {
             Track t = items.get(i);
             Row r;
             if (v == null) {
-                r = new Row(a, t.online());
+                r = new Row(a);
                 v = r.root;
                 v.setTag(r);
             } else {
@@ -69,11 +67,9 @@ final class Lists {
             boolean cur = a.isCurrent(t);
             Art.into(r.art, t, t.online() ? 320 : 160);
             r.title.setText(t.title);
-            r.title.setTextColor(cur ? Ui.ACCENT : Ui.TEXT);
+            r.bars.setVisibility(cur ? View.VISIBLE : View.GONE);
             if (t.online()) {
-                r.sub.setText(t.stats.isEmpty() ? t.artist : t.artist + "\n" + t.stats);
-                r.time.setText(Ui.time(t.duration));
-                r.time.setVisibility(t.duration > 0 ? View.VISIBLE : View.GONE);
+                r.sub.setText(t.artist + (t.stats.isEmpty() ? "" : " • " + t.stats) + (t.duration > 0 ? " • " + Ui.time(t.duration) : ""));
             } else {
                 r.sub.setText(t.line());
             }
@@ -90,34 +86,27 @@ final class Lists {
 
     static final class Row {
         final LinearLayout root;
-        final ImageView art, more;
-        final TextView title, sub, time;
+        final ImageView art, more, bars;
+        final TextView title, sub;
         Boolean on;
 
-        Row(MainActivity a, boolean wide) {
+        Row(MainActivity a) {
             root = Ui.row(a);
-            root.setPadding(Ui.dp(22), Ui.dp(13), Ui.dp(14), Ui.dp(13));
+            root.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(6), Ui.dp(8));
             FrameLayout box = new FrameLayout(a);
-            Ui.clip(box, 12);
+            Ui.clip(box, 4);
             box.setBackgroundColor(Ui.SURFACE);
             art = new Pic(a);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             box.addView(art, Ui.fill());
-            time = Ui.text(a, "", 12, 0xFFFFFFFF, true);
-            time.setPadding(Ui.dp(6), Ui.dp(2), Ui.dp(6), Ui.dp(2));
-            time.setBackground(Ui.round(0xCC101010, 5));
-            time.setVisibility(View.GONE);
-            FrameLayout.LayoutParams tp = Ui.frame(-2, -2, Gravity.BOTTOM | Gravity.END);
-            tp.setMargins(0, 0, Ui.dp(5), Ui.dp(5));
-            box.addView(time, tp);
-            root.addView(box, Ui.lp(Ui.dp(wide ? 136 : 52), Ui.dp(wide ? 77 : 52)));
+            bars = Ui.icon(a, R.drawable.ic_bars, 0xFFFFFFFF, null, null);
+            bars.setBackgroundColor(0x8C000000);
+            bars.setVisibility(View.GONE);
+            box.addView(bars, Ui.fill());
+            root.addView(box, Ui.lp(Ui.dp(52), Ui.dp(52)));
             LinearLayout c = Ui.col(a);
-            title = Ui.text(a, "", wide ? 15 : 16, Ui.TEXT, true);
-            title.setMaxLines(2);
-            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            sub = Ui.text(a, "", 13, Ui.SUB, false);
-            sub.setMaxLines(wide ? 2 : 1);
-            sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            title = Ui.oneLine(Ui.text(a, "", 16, Ui.TEXT, true));
+            sub = Ui.oneLine(Ui.text(a, "", 14, Ui.SUB, false));
             c.addView(title);
             c.addView(sub, Ui.lp(-1, -2, 0, 3, 0, 0));
             LinearLayout.LayoutParams p = Ui.grow();
@@ -243,49 +232,15 @@ final class Lists {
 
     // ---------- YouTube প্লেলিস্ট ----------
 
-    /** স্তূপ করা ছবির মতো প্লেলিস্ট সারি। */
     static View playlistRow(MainActivity a, YouTube.Playlist p) {
-        LinearLayout r = Ui.row(a);
-        r.setPadding(Ui.dp(22), Ui.dp(10), Ui.dp(22), Ui.dp(14));
-        Ui.card(r, false);
-        FrameLayout f = new FrameLayout(a);
-        for (int i = 2; i > 0; i--) {
-            View back = new View(a);
-            back.setBackground(Ui.round(Ui.alpha(Ui.SUB, i == 2 ? 60 : 110), 9));
-            FrameLayout.LayoutParams bp = Ui.frame(-1, Ui.dp(40), Gravity.TOP);
-            bp.setMargins(Ui.dp(7 * i), Ui.dp(8 - 4 * i), Ui.dp(7 * i), 0);
-            f.addView(back, bp);
-        }
-        FrameLayout box = new FrameLayout(a);
-        Ui.clip(box, 9);
-        box.setBackgroundColor(Ui.SURFACE);
-        ImageView art = new Pic(a);
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Art.into(art, new Track(p.id, p.title, p.channel, p.thumb, 0, ""), 320);
-        box.addView(art, Ui.fill());
-        if (p.count > 0) {
-            TextView n = Ui.text(a, Ui.bn(p.count) + L.s("", "টি"), 12, 0xFFFFFFFF, true);
-            n.setPadding(Ui.dp(7), Ui.dp(2), Ui.dp(7), Ui.dp(2));
-            n.setBackground(Ui.round(0xCC101010, 5));
-            FrameLayout.LayoutParams np = Ui.frame(-2, -2, Gravity.BOTTOM | Gravity.END);
-            np.setMargins(0, 0, Ui.dp(5), Ui.dp(5));
-            box.addView(n, np);
-        }
-        FrameLayout.LayoutParams xp = Ui.frame(-1, -1, Gravity.TOP);
-        xp.topMargin = Ui.dp(8);
-        f.addView(box, xp);
-        r.addView(f, Ui.lp(Ui.dp(136), Ui.dp(85)));
-        LinearLayout c = Ui.col(a);
-        TextView t = Ui.text(a, p.title, 15, Ui.TEXT, true);
-        t.setMaxLines(2);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        c.addView(t);
-        c.addView(Ui.oneLine(Ui.text(a, p.channel, 13, Ui.SUB, false)), Ui.lp(-1, -2, 0, 3, 0, 0));
-        LinearLayout.LayoutParams cp = Ui.grow();
-        cp.setMarginStart(Ui.dp(14));
-        r.addView(c, cp);
-        r.setOnClickListener(v -> a.openYtPlaylist(p));
-        return r;
+        Row r = new Row(a);
+        Art.into(r.art, new Track(p.id, p.title, p.channel, p.thumb, 0, ""), 160);
+        r.title.setText(p.title);
+        r.sub.setText(L.s("Playlist", "প্লেলিস্ট") + " • " + (p.count > 0 ? L.n(p.count, "song", "টি গান") + " • " : "") + p.channel);
+        r.more.setVisibility(View.GONE);
+        Ui.card(r.root, false);
+        r.root.setOnClickListener(v -> a.openYtPlaylist(p));
+        return r.root;
     }
 
     /** খোঁজা প্লেলিস্টগুলো box-এ বসায়; প্রথমে first-টি, বাকিটা বোতামে। */
