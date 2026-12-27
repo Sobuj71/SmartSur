@@ -37,7 +37,7 @@ final class NowPlaying {
     private final MainActivity a;
     private final ImageView art, heart, play, shuffle, repeat, sleep, miniPlay;
     private final TextView title, artist, now, total, speed, count, from, thumbTitle, thumbSub;
-    private final LinearLayout bar, rest, compact, panel, head, hr;
+    private final LinearLayout seg, words, bar, rest, compact, panel, head, hr;
     private final TextView[] tabs = new TextView[3];   // এরপর, গানের কথা, কাছাকাছি গান
     private final View[] pages = new View[3];
     private final FrameLayout body;
@@ -70,19 +70,29 @@ final class NowPlaying {
         bar = Ui.row(a);
         bar.setTranslationZ(Ui.dp(20));   // ছবি বড় হলেও বোতাম ওপরে থাকে
         bar.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(4));
-        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize", "নামান"), v -> close()), sq(44));
-        LinearLayout mid = Ui.col(a);
-        TextView cap = Ui.text(a, L.s("Now playing", "এখন চলছে"), 12, Ui.SUB, false);
-        cap.setGravity(Gravity.CENTER);
-        from = Ui.oneLine(Ui.text(a, "", 14, Ui.TEXT, true));
-        from.setGravity(Gravity.CENTER);
-        mid.addView(cap, Ui.lp(-1, -2));
-        mid.addView(from, Ui.lp(-1, -2));
+        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize", "নামান"), v -> close()), sq(48));
+        // মাঝখানে গান / ভিডিও; ভিডিও চাপলে এই গানের ভিডিও খোঁজা হয়
+        FrameLayout mid = new FrameLayout(a);
+        seg = Ui.row(a);
+        seg.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 18), 21));
+        ImageView song = Ui.icon(a, R.drawable.ic_headphones, Ui.TEXT, null, null);
+        song.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 60), 21));
+        song.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(9));
+        seg.addView(song, Ui.lp(Ui.dp(58), Ui.dp(42)));
+        ImageView clip = Ui.icon(a, R.drawable.ic_video, Ui.alpha(Ui.TEXT, 170), L.s("Find the video", "এই গানের ভিডিও খুঁজুন"), v -> {
+            Track t = a.current();
+            if (t != null) a.openSearch(t.artist.equals(Library.unknown()) ? t.title : t.title + " " + t.artist, 1);
+        });
+        clip.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(9));
+        seg.addView(clip, Ui.lp(Ui.dp(58), Ui.dp(42)));
+        mid.addView(seg, Ui.frame(-2, Ui.dp(42), Gravity.CENTER));
+        from = Ui.oneLine(Ui.text(a, L.s("Live radio", "লাইভ রেডিও"), 15, Ui.TEXT, true));
+        mid.addView(from, Ui.frame(-2, -2, Gravity.CENTER));
         LinearLayout.LayoutParams mp = Ui.grow();
-        mp.setMargins(Ui.dp(52), 0, Ui.dp(4), 0);
+        mp.setMarginStart(Ui.dp(48));   // ডানে দুটো বোতাম, তাই ঠিক মাঝে রাখতে
         bar.addView(mid, mp);
-        bar.addView(Ui.icon(a, R.drawable.ic_cast, Ui.TEXT, L.s("Cast", "টিভিতে দেখান"), v -> system(Settings.ACTION_CAST_SETTINGS)), sq(44));
-        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("More", "আরও"), v -> Dialogs.player(a)), Ui.lp(Ui.dp(44), Ui.dp(44), 8, 0, 0, 0));
+        bar.addView(Ui.icon(a, R.drawable.ic_cast, Ui.TEXT, L.s("Cast", "টিভিতে দেখান"), v -> system(Settings.ACTION_CAST_SETTINGS)), sq(48));
+        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("More", "আরও"), v -> Dialogs.player(a)), sq(48));
         page.addView(bar);
 
         // ছবি, পেছনে তারই রঙের আভা
@@ -143,6 +153,8 @@ final class NowPlaying {
         });
         heart = (ImageView) like.getChildAt(0);
         acts.addView(like);
+        words = Ui.chip(a, R.drawable.ic_lyrics, L.s("Lyrics", "গানের কথা"), L.s("Show lyrics", "কথা দেখুন"), v -> { pick(1); queue(true); });
+        acts.addView(words);
         acts.addView(Ui.chip(a, R.drawable.ic_playlist_add, L.s("Save", "রাখুন"), L.s("Add to playlist", "প্লেলিস্টে যোগ"), v -> { if (a.current() != null) Dialogs.addTo(a, a.current()); }));
         LinearLayout nap = Ui.chip(a, R.drawable.ic_sleep, null, "Sleep timer", v -> Dialogs.sleep(a));
         sleep = (ImageView) nap.getChildAt(0);
@@ -586,7 +598,9 @@ final class NowPlaying {
             artist.setText(t.artist);
             thumbTitle.setText(t.title);
             thumbSub.setText(t.artist);
-            from.setText(t.radio() ? L.s("Live radio", "লাইভ রেডিও") : t.album.isEmpty() ? L.s("Library", "লাইব্রেরি") : t.album);
+            from.setVisibility(t.radio() ? View.VISIBLE : View.GONE);
+            seg.setVisibility(t.radio() ? View.GONE : View.VISIBLE);
+            words.setVisibility(t.radio() ? View.GONE : View.VISIBLE);
             for (int i = 1; i < 3; i++) tabs[i].setVisibility(t.radio() ? View.GONE : View.VISIBLE);
             pick(t.radio() ? 0 : tab);
             Art.load(a, t, 512, b -> {

@@ -79,7 +79,7 @@ final class VideoPage {
         LinearLayout bar = Ui.row(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(6));
-        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize video", "ছোট করুন"), v -> minimize()), sq(44));
+        bar.addView(Ui.icon(a, R.drawable.ic_down, Ui.TEXT, L.s("Minimize video", "ছোট করুন"), v -> minimize()), sq(48));
         bar.addView(new View(a), Ui.gap());
 
         audioBtn = Ui.text(a, "Audio-only", 12, Ui.TEXT, true);
@@ -87,10 +87,18 @@ final class VideoPage {
         audioBtn.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
         audioBtn.setBackground(Ui.ripple(Ui.stroke(Ui.SUB, 16), 16));
         audioBtn.setOnClickListener(v -> setAudioOnly(!audioOnly));
-        bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 6, 0, 6, 0));
+        bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 48, 0, 0, 0));
+        bar.addView(new View(a), Ui.gap());
+        bar.addView(Ui.icon(a, R.drawable.ic_cast, Ui.TEXT, L.s("Cast", "টিভিতে দেখান"), v -> {
+            try {
+                a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS));
+            } catch (android.content.ActivityNotFoundException | SecurityException e) {
+                a.toast(L.s("This phone doesn't have that screen", "এই ফোনে এই সুবিধা নেই"));
+            }
+        }), sq(48));
         audioOnly = Store.flag(a, "audio_only", false);
 
-        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(42));
+        bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(48));
         page.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
         bar.setOnTouchListener(new Hold());
         mid = Ui.col(a);

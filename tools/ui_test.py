@@ -162,7 +162,7 @@ def look():
     sh("input", "swipe", "500", "1700", "500", "600"); time.sleep(1.5); shot("A1_home2")
     menu("আবিষ্কার"); time.sleep(3); shot("A2_explore"); menu("রেডিও"); time.sleep(4); shot("A3_radio")
     library_search(); shot("A4_library"); tap("Evening Loop", 3); shot("A5_mini")
-    tap("player খুলুন", 2, True); shot("A6_player"); tap("গানের কথা", 2); shot("A7_lyrics")
+    tap("player খুলুন", 2, True); shot("A6_player"); tap("কথা দেখুন", 2); shot("A7_lyrics")
     def lit():
         sh("cmd", "media_session", "dispatch", "pause"); time.sleep(.5)
         return next((n.get("text") for n in dump() if n.get("selected") == "true" and n.get("text", "").startswith("timed line")), None)
@@ -177,7 +177,11 @@ def look():
         sh("cmd", "media_session", "dispatch", "play")
         for _ in range(2): time.sleep(1.5); sh("input", "tap", str(x), str(y))
         time.sleep(2); check("নিজে মেলানো গানের কথা থাকে", find("গানের সাথে মেলান") is None and find("SmartSur test line one") is not None); shot("A11_synced")
-    tap("কাছাকাছি", 1.5); shot("A12_related"); back(); back()
+    tap("কাছাকাছি", 1.5); shot("A12_related"); back()
+    tap("এই গানের ভিডিও খুঁজুন", 7); shot("A12b_video_search"); check("ভিডিও বোতামে খোঁজা খোলে", find("Blue Morning Test Tone") is not None)
+    rows = [x for x in nodes() if " • " in x.get("text", "")]
+    if rows: x, y = center(rows[0]); sh("input", "tap", str(x), str(y)); time.sleep(8); shot("A12c_video"); back(); tap("ভিডিও বন্ধ করুন", 2)
+    back(); tap("Blue Morning", 3)
     tap("অ্যালবাম"); shot("A13_albums"); tap("শিল্পী"); n = find("পরীক্ষা শিল্পী")
     if n is not None: x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(2); shot("A14_artist"); back()
     tap("মেনু"); shot("A15_menu"); back()
