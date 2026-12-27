@@ -46,7 +46,10 @@ final class VideoPage {
     private String nearOf = "", infoOf = "";
     private YouTube.Info info;
     private TextView likes, comments;
-    private LinearLayout talkBtn;
+    private LinearLayout talkBtn, nextBox, fullBtn;
+    private static final int NEXT_HEAD = 40, NEXT_ROW = 66;
+    private final Lists.Row[] nexts = new Lists.Row[4];
+    private boolean wide = false;   // নিজের বোতামে পুরো পর্দা
     private final android.graphics.drawable.GradientDrawable sheet = new android.graphics.drawable.GradientDrawable();
     private float pageY = 0;
     private final Ui.Tint tint;
@@ -137,7 +140,7 @@ final class VideoPage {
         audioHero.addView(heroRow, Ui.fill());
         audioHero.setVisibility(View.GONE);
         heroSlot.addView(audioHero, Ui.fill());
-        page.addView(heroSlot, new LinearLayout.LayoutParams(-1, 0, 1f));
+        page.addView(heroSlot, Ui.lp(-1, vh));   // ভিডিও ঠিক বারের নিচে, ফাঁকা ছাড়া
         heroSlot.setOnTouchListener(new Hold());
         heroSlot.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
 
@@ -149,7 +152,7 @@ final class VideoPage {
         page.addView(note);
 
         LinearLayout nr = Ui.row(a);
-        nr.setPadding(Ui.dp(24), Ui.dp(6), Ui.dp(20), Ui.dp(14));
+        nr.setPadding(Ui.dp(24), Ui.dp(18), Ui.dp(20), Ui.dp(14));
         LinearLayout names = Ui.col(a);
         title = Ui.big(a);
         sub = Ui.oneLine(Ui.text(a, "", 16, Ui.SUB, false));
@@ -169,11 +172,13 @@ final class VideoPage {
         likes.setVisibility(View.GONE);
         like.addView(likes, Ui.lp(-2, -2, 8, 0, 0, 0));
         acts.addView(like);
+        fullBtn = Ui.chip(a, R.drawable.ic_full, L.s("Full screen", "বড় পর্দা"), L.s("Show full screen", "ভিডিও বড় পর্দায়"), v -> wide(true));
+        acts.addView(fullBtn);
         LinearLayout talk = talkBtn = Ui.chip(a, R.drawable.ic_comment, L.s("Comments", "কমেন্ট"), L.s("Show comments", "কমেন্ট দেখুন"), v -> talk());
         comments = (TextView) talk.getChildAt(1);
         acts.addView(talk);
         acts.addView(Ui.chip(a, R.drawable.ic_playlist_add, L.s("Save", "রাখুন"), L.s("Save video to playlist", "ভিডিও প্লেলিস্টে রাখুন"), v -> Dialogs.addTo(a, current())));
-        acts.addView(Ui.chip(a, R.drawable.ic_tune, "Quality", L.s("Video quality", "ভিডিওর quality"), v -> quality()));
+        acts.addView(Ui.chip(a, R.drawable.ic_quality, "Quality", L.s("Video quality", "ভিডিওর quality"), v -> quality()));
         acts.addView(Ui.chip(a, R.drawable.ic_share, L.s("Share", "শেয়ার"), L.s("Share video", "ভিডিও শেয়ার"), v -> Dialogs.share(a, current())));
         acts.addView(Ui.chip(a, R.drawable.ic_sleep, null, L.s("Video sleep timer", "ভিডিওর sleep timer"), v -> Dialogs.sleep(a)));
         acts.addView(Ui.chip(a, R.drawable.ic_back10, null, L.s("Video back 10 seconds", "ভিডিও ১০ সেকেন্ড পেছনে"), v -> seekTo(pos - 10)));
@@ -211,7 +216,27 @@ final class VideoPage {
         ctl.addView(skip(R.drawable.ic_next, L.s("Next video", "পরের ভিডিও"), v -> next()), cell());
         ctl.addView(repeat, cell());
         mid.addView(ctl);
-        page.addView(mid, Ui.lp(-1, -2));
+
+        // বাকি জায়গায় পরের কয়েকটা গান; যতটা ধরে ততটাই
+        nextBox = Ui.col(a);
+        LinearLayout nh = Ui.row(a);
+        nh.setPadding(Ui.dp(24), 0, Ui.dp(20), 0);
+        nh.addView(Ui.text(a, L.s("Coming up", "এর পরের গান"), 17, Ui.TEXT, true), Ui.grow());
+        TextView whole = Ui.text(a, L.s("See all", "সব দেখুন"), 13, Ui.TEXT, true);
+        whole.setPadding(Ui.dp(13), Ui.dp(7), Ui.dp(13), Ui.dp(7));
+        whole.setBackground(Ui.ripple(Ui.stroke(Ui.alpha(Ui.TEXT, 60), 17), 17));
+        whole.setOnClickListener(v -> { pick(0); listTo(1, 0); });
+        nh.addView(whole);
+        nextBox.addView(nh, Ui.lp(-1, Ui.dp(NEXT_HEAD)));
+        for (int i = 0; i < nexts.length; i++) {
+            nexts[i] = new Lists.Row(a);
+            nexts[i].root.setPadding(Ui.dp(24), Ui.dp(8), Ui.dp(14), Ui.dp(8));
+            Ui.card(nexts[i].root, false);
+            nextBox.addView(nexts[i].root, Ui.lp(-1, Ui.dp(NEXT_ROW)));
+        }
+        nextBox.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::showNext); });
+        mid.addView(nextBox, new LinearLayout.LayoutParams(-1, 0, 1f));
+        page.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         panel = Ui.col(a);
         panel.setClickable(true);
@@ -323,7 +348,7 @@ final class VideoPage {
         mid.setAlpha(out);
         mid.setTranslationY(-travel() * .3f * p);
         mid.setVisibility(out == 0 ? View.INVISIBLE : View.VISIBLE);
-        if (big && !inPip) stage.setTranslationY(pageY + Math.max(0, heroSlot.getHeight() - videoHeight()) / 2f * (1 - p));
+        if (big && !inPip && !wide) stage.setTranslationY(pageY);
     }
 
     private ImageView skip(int res, String label, View.OnClickListener l) {
@@ -389,6 +414,45 @@ final class VideoPage {
                 listTo((Math.abs(v) > Ui.dp(500) ? v < 0 : listAt > (from > .5f ? .75f : .25f)) ? 1 : 0, v);
             }
         }
+    }
+
+    private void showNext() {
+        int h = nextBox.getHeight(), fit = Math.max(0, (h - Ui.dp(NEXT_HEAD)) / Ui.dp(NEXT_ROW));
+        int left = Math.min(Math.min(fit, nexts.length), queue.size() - index - 1);
+        nextBox.getChildAt(0).setVisibility(left > 0 ? View.VISIBLE : View.INVISIBLE);
+        for (int i = 0; i < nexts.length; i++) {
+            Lists.Row r = nexts[i];
+            r.root.setVisibility(i < left ? View.VISIBLE : View.GONE);
+            if (i >= left) continue;
+            int at = index + 1 + i;
+            Track t = queue.get(at);
+            Art.into(r.art, t, 160);
+            r.title.setText(t.title);
+            r.sub.setText(t.artist);
+            r.root.setOnClickListener(v -> go(at));
+            r.more.setOnClickListener(v -> a.trackMenu(t, null));
+        }
+    }
+
+    /** ভিডিও পুরো পর্দায়, ফোন আড়াআড়ি; Back-এ ফেরে। */
+    private void wide(boolean on) {
+        if (wide == on || on && (!active || !big || audioOnly || inPip)) return;
+        wide = on;
+        if (on) {
+            stage.setLayoutParams(Ui.frame(-1, -1, Gravity.TOP));
+            stage.setElevation(Ui.dp(20));
+            stage.setTranslationY(0);
+            a.root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            return;
+        }
+        a.root.setSystemUiVisibility(0);
+        a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        FrameLayout.LayoutParams p = Ui.frame(-1, videoHeight(), Gravity.TOP);
+        p.topMargin = Ui.dp(BAR);
+        stage.setLayoutParams(p);
+        stage.setElevation(0);
+        place();
     }
 
     // ---------- নিচের দুই পাতা, লাইক ও কমেন্ট ----------
@@ -555,6 +619,7 @@ final class VideoPage {
     }
 
     private void applyStageVisibility() {
+        if (fullBtn != null) fullBtn.setVisibility(audioOnly ? View.GONE : View.VISIBLE);
         if (!active || (!big && !inPip)) {
             stage.setVisibility(View.GONE);
             audioHero.setVisibility(View.GONE);
@@ -691,6 +756,7 @@ final class VideoPage {
 
     void minimize() {
         if (!big) return;
+        wide(false);
         big = false;
         FrameLayout.LayoutParams p = Ui.frame(Ui.dp(MINI_W), Ui.dp(MINI_H), Gravity.BOTTOM | Gravity.END);
         p.setMargins(0, 0, Ui.dp(10), Ui.dp(76));
@@ -753,6 +819,10 @@ final class VideoPage {
             if (cb != null) cb.onCustomViewHidden();
             return true;
         }
+        if (wide) {
+            wide(false);
+            return true;
+        }
         if (big && listAt > .5f) {
             listTo(0, 0);
             return true;
@@ -777,6 +847,7 @@ final class VideoPage {
         Ui.tint(shuffle, R.drawable.ic_shuffle, unshuffled != null ? Ui.ACCENT : Ui.SUB);
         count.setText(Ui.bn((index + 1) + " / " + queue.size()));
         near.adapter.notifyDataSetChanged();
+        showNext();
         list.changed();
         a.refreshPlayer();
     }
@@ -928,6 +999,7 @@ final class VideoPage {
 
     
     void setPip(boolean inPip) {
+        wide(false);
         this.inPip = inPip;
         if (inPip) stage.setTranslationY(0);
         else view.post(this::place);
