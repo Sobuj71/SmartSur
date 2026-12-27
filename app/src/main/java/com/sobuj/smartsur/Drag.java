@@ -34,6 +34,13 @@ abstract class Drag implements View.OnTouchListener {
             speed = VelocityTracker.obtain();
         }
         if (speed == null) return true;
+        // ফোন ব্যস্ত থাকলে কয়েকটা নড়া একসাথে আসে; সেগুলোও গতির হিসাবে ধরা
+        for (int i = 0; act == MotionEvent.ACTION_MOVE && i < e.getHistorySize(); i++) {
+            MotionEvent old = MotionEvent.obtain(e.getDownTime(), e.getHistoricalEventTime(i), act,
+                    e.getHistoricalX(i) + e.getRawX() - e.getX(), e.getHistoricalY(i) + e.getRawY() - e.getY(), 0);
+            speed.addMovement(old);
+            old.recycle();
+        }
         // view নিজেই সরে, তাই পর্দার হিসাবে গতি মাপা
         MotionEvent raw = MotionEvent.obtain(e.getDownTime(), e.getEventTime(), act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_UP
                 ? act : MotionEvent.ACTION_MOVE, e.getRawX(), e.getRawY(), 0);
@@ -58,6 +65,7 @@ abstract class Drag implements View.OnTouchListener {
             else if (axis == 2) to(e.getRawY() - y, false);
         } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
             if (!dead && axis != 0) {
+                if (act == MotionEvent.ACTION_UP) to(axis == 1 ? e.getRawX() - x : e.getRawY() - y, axis == 1);   // আঙুল যেখানে ছাড়ল, সেখান পর্যন্ত
                 speed.computeCurrentVelocity(1000);
                 end(axis == 1 ? dx : dy, act == MotionEvent.ACTION_CANCEL ? 0 : axis == 1 ? speed.getXVelocity() : speed.getYVelocity(), axis == 1);
             } else if (!dead && act == MotionEvent.ACTION_UP) {
