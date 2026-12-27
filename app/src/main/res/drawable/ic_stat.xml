@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="914" android:viewportHeight="914">
+    <!-- নোটিফিকেশনের ছোট আইকন: লোগোর এক রঙের রূপ -->
+    <group android:translateX="-508" android:translateY="-275">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="76"
+            android:pathData="M965,313 a419,419 0 1,1 -0.1,0 z"/>
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="100" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M1122,512 H925 C855,512 820,552 820,604 C820,622 824,636 832,648 M1098,816 C1106,829 1110,843 1110,860 C1110,912 1075,952 1005,952 H808"/>
+        <path android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="36" android:strokeLineJoin="round"
+            android:pathData="M905,642 L1068,732 L905,822 Z"/>
+    </group>
+</vector>

@@ -57,6 +57,10 @@ def tap(s, wait=1.5, last=False):
         results.append(f"FAIL  পাওয়া যায়নি: {s}")
     return ok
 
+def song_rows():
+    # গানের সারিতে হয় "ভিউ", নয়তো উৎস "YouTube Music" লেখা থাকে
+    return find("ভিউ") is not None or find("YouTube Music") is not None
+
 def back():
     sh("input", "keyevent", "4")
     time.sleep(1.2)
@@ -499,7 +503,7 @@ def everything():
         return next((x for x in nodes() if x.get("text", "").startswith("প্লেলিস্ট •")), None)
     check("হোমে YouTube প্লেলিস্ট", playlist_node() is not None)
     tap("বাংলাদেশ", 6)
-    check("আবিষ্কার পাতায় YouTube তালিকা", find("ভিউ") is not None)
+    check("আবিষ্কার পাতায় YouTube তালিকা", song_rows())
     tap("মেনু"); shot("02_menu"); back()
     tap("লাইব্রেরি", 2, True); sh("input", "swipe", "100", "480", "1000", "480", "200"); time.sleep(1); tap("গান"); shot("03_songs")
     check("কল রেকর্ডিং লুকানো", find("+8801700000000_20260912_152008") is None)
@@ -538,7 +542,7 @@ def everything():
     menu("সেটিংস"); tap("থিম"); tap("গাঢ়", 3)
     library_search()
     tap("খুঁজুন"); sh("input", "text", "blue"); sh("input", "keyevent", "66"); time.sleep(6); shot("23_search_youtube")
-    check("YouTube খোঁজা", find("ভিউ") is not None)
+    check("YouTube খোঁজা", song_rows())
     back(); sh("input", "keyevent", "111"); shot("23b_after"); menu("আবিষ্কার"); time.sleep(4)
     n = playlist_node()
     if n is not None:
@@ -566,7 +570,15 @@ def everything():
     tap("খুঁজুন"); sh("input", "text", "lofi"); time.sleep(1); tap("প্লেলিস্ট", 7, True); shot("32_search_playlists")
     check("প্লেলিস্ট খোঁজা", playlist_node() is not None)
     sh("cmd", "media_session", "dispatch", "pause"); radio()
-    menu("হোম"); time.sleep(3); shot("44_home_used"); check("আবার শুনুন", find("সব দেখুন: আবার শুনুন") is not None)
+    # রেডিওর পরে player খোলা থাকে, তাই অ্যাপ নতুন করে খোলা
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(10); shot("44_home_used")
+    seen = False
+    for i in range(6):
+        seen = find("সব দেখুন: আবার শুনুন") is not None
+        if seen:
+            break
+        sh("input", "swipe", "500", "1500", "500", "900"); time.sleep(1.2)
+    check("আবার শুনুন", seen)
     for i in range(5):
         sh("input", "swipe", "500", "1500", "500", "500"); time.sleep(1.2); shot(f"44_home_used_{i}")
     signin()

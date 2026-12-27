@@ -646,7 +646,7 @@ public class PlayerService extends Service {
                         .putExtra("player", true),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-        return b.setSmallIcon(R.drawable.ic_note)
+        return b.setSmallIcon(R.drawable.ic_stat)
                 .setLargeIcon(art)
                 .setColor(Ui.ACCENTS[5])
                 .setContentTitle(t.title)

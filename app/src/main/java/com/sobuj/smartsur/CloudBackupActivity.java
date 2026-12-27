@@ -643,7 +643,7 @@ public class CloudBackupActivity extends Activity {
     private TextView text(String s, int sp, String hex, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(sp);
+        t.setTextSize(Ui.size(sp));
         t.setTextColor(Color.parseColor(hex));
         if (bold) t.setTypeface(null, Typeface.BOLD);
         return t;
