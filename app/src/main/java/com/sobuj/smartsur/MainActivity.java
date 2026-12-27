@@ -464,6 +464,21 @@ public class MainActivity extends Activity {
         return false;
     }
 
+
+    private Page wrapRefresh(Page p) {
+        if (p == null || p.view == null) return p;
+        androidx.swiperefreshlayout.widget.SwipeRefreshLayout srl = new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
+        srl.setColorSchemeColors(Ui.TEXT, 0xFF1DB954);
+        srl.setProgressBackgroundColorSchemeColor(0xFF1E1E1E);
+        srl.addView(p.view);
+        srl.setOnRefreshListener(() -> {
+            if (p.refresh != null) p.refresh.run();
+            handler.postDelayed(() -> srl.setRefreshing(false), 1200);
+        });
+        p.view = srl;
+        return p;
+    }
+
     private Page makeRoot(int id) {
         return id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
                 : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
