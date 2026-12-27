@@ -403,7 +403,7 @@ def notif():
         if p is None: results.append("FAIL  পাওয়া যায়নি: " + names[0]); return
         awake = "mWakefulness=Awake" in sh("dumpsys", "power")
         if not awake: sh("input", "keyevent", "224"); time.sleep(1.5)
-        sh("input", "tap", str(p[0]), str(p[1])); time.sleep(2); results.append(f"info  চাপ {names[0]}: জেগে={awake} চলছে={playing()} {title()}")
+        sh("input", "tap", str(p[0]), str(p[1])); time.sleep(2); results.append(f"info  চাপ {names[0]}: {p} চলছে={playing()} {title()} | " + " ".join(re.findall(r"SmartSurCb: (\S+)", sh("logcat", "-d", "-s", "SmartSurCb"))[-4:]))
     PLAY, NEXT, LIKE, SHUT = ("চালান", "Play"), ("পরের", "Next track", "Next"), ("পছন্দ",), ("বন্ধ করুন",)
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8); menu("লাইব্রেরি"); tap("Blue Morning", 4)
     r = note(); check("নোটিফিকেশন আছে", "MediaStyle" in r)

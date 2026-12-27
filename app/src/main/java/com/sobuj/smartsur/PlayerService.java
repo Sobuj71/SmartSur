@@ -112,10 +112,10 @@ public class PlayerService extends Service {
         channel();
         session = new MediaSession(this, "SmartSur");
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { if (extActive && extToggle != null) extToggle.run(); else resume(); }
-            @Override public void onPause() { if (extActive && extToggle != null) extToggle.run(); else pause(); }
+            @Override public void onPlay() { if (BuildConfig.DEBUG) android.util.Log.i("SmartSurCb", "play@" + android.os.SystemClock.elapsedRealtime() / 100); if (extActive && extToggle != null) extToggle.run(); else resume(); }
+            @Override public void onPause() { if (BuildConfig.DEBUG) android.util.Log.i("SmartSurCb", "pause@" + android.os.SystemClock.elapsedRealtime() / 100); if (extActive && extToggle != null) extToggle.run(); else pause(); }
             @Override public void onStop() { if (extActive && extClose != null) extClose.run(); else close(); }
-            @Override public void onSkipToNext() { if (extActive && extNext != null) extNext.run(); else next(); }
+            @Override public void onSkipToNext() { if (BuildConfig.DEBUG) android.util.Log.i("SmartSurCb", "next@" + android.os.SystemClock.elapsedRealtime() / 100); if (extActive && extNext != null) extNext.run(); else next(); }
             @Override public void onSkipToPrevious() { if (extActive && extPrev != null) extPrev.run(); else prev(); }
             @Override public void onSeekTo(long pos) { seekTo((int) pos); }
             @Override public void onCustomAction(String a, android.os.Bundle x) {
