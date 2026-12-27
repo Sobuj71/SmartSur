@@ -251,6 +251,7 @@ public class CloudBackupActivity extends Activity {
                         } else {
                             int items = BackupClient.importStoreJson(this, data);
                             toast("Backup restored (" + items + " items)");
+                            refreshUi();
                             setStatus("Restore successful");
                         }
                     } else {
