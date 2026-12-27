@@ -385,6 +385,34 @@ def backup():
     fill("pin@test.com", "4321"); tap("Sign in now", 6); check("PIN-এ ঢুকে কোড আসে", code() is not None); tap("I saved it", 2)
     shot("K11_pin"); check("PIN-এর বদলে পাসওয়ার্ড চায়", find("Replace your PIN with a password") is not None)
 
+def notif():
+    """নোটিফিকেশন ও লক স্ক্রিন: গান চালিয়ে দুই জায়গাতেই দেখা যায় ও বোতাম কাজ করে কি না।"""
+    def note(): return "".join(re.findall(r"NotificationRecord\(.*?pkg=com\.sobuj\.smartsur.*?(?=NotificationRecord\(|\Z)", sh("dumpsys", "notification", "--noredact"), re.S)[:1])
+    def lock(): sh("input", "keyevent", "223"); time.sleep(2); sh("input", "keyevent", "224"); time.sleep(2.5)
+    def title():
+        m = re.search(r"SmartSur.*?description=([^,\n]*)", sh("dumpsys", "media_session"), re.S); return m.group(1) if m else ""
+    def hit(*names):
+        n = next((x for x in dump() if x.get("content-desc") in names or x.get("text") in names), None)
+        if n is None: results.append("FAIL  পাওয়া যায়নি: " + names[0]); return False
+        x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(2); return True
+    sh("settings", "put", "secure", "lock_screen_show_notifications", "1")
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8); menu("লাইব্রেরি"); tap("Blue Morning", 4)
+    r = note(); check("নোটিফিকেশন আছে", "MediaStyle" in r, r[:300])
+    imp = re.search(r"mImportance=(\w+)", r); imp = imp.group(1) if imp else ""
+    check("নীরব দলে পড়ে না", imp in ("3", "DEFAULT"), imp); check("লক স্ক্রিনে পুরোটা দেখাতে বলা", "vis=PUBLIC" in r); check("media নিয়ন্ত্রণ হিসেবে চেনানো", "category=transport" in r)
+    sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); shot("N1_panel"); check("প্যানেলে গানের নাম", any(x.get("text") == "Blue Morning" for x in dump()))
+    hit("থামান", "Pause"); check("প্যানেল থেকে থামে", not playing()); hit("চালান", "Play"); check("প্যানেল থেকে চলে", playing())
+    was = title(); hit("পরের", "Next track", "Next"); check("প্যানেল থেকে পরের গান", title() != was, title())
+    sh("cmd", "statusbar", "collapse"); time.sleep(1)
+    lock(); shot("N2_lock"); now = title()
+    locked = "mDreamingLockscreen=true" in sh("dumpsys", "window") or "isKeyguardShowing=true" in sh("dumpsys", "window"); check("ফোন সত্যিই লক", locked)
+    check("লক স্ক্রিনে গান", any(x.get("text") and x.get("text") in now for x in dump()), now)
+    hit("থামান", "Pause"); check("লক স্ক্রিন থেকে থামে", not playing()); shot("N3_lock_paused"); hit("চালান", "Play"); check("লক স্ক্রিন থেকে চলে", playing())
+    hit("পছন্দ", "Like"); time.sleep(1); shot("N4_lock_like")
+    sh("wm", "dismiss-keyguard"); time.sleep(2)
+    sh("input", "keyevent", "3"); time.sleep(1); sh("cmd", "statusbar", "expand-notifications"); time.sleep(2); hit("থামান", "Pause"); time.sleep(1); shot("N5_paused")
+    hit("বন্ধ করুন", "Close player"); time.sleep(1); check("বন্ধ করলে সরে যায়", "MediaStyle" not in note()); sh("cmd", "statusbar", "collapse")
+
 def perf():
     """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""
     sh("sh", "-c", "'cd /sdcard/Music; for i in $(seq 1 60); do for f in t1 t2 t3 t4; do [ -f $f.mp3 ] && cp $f.mp3 p_${i}_$f.mp3; done; done; content call --uri content://media --method scan_volume --arg external_primary'")
@@ -440,6 +468,8 @@ def main():
         video_info(); finish(); return
     if os.environ.get("ONLY") == "look":
         look(); finish(); return
+    if os.environ.get("ONLY") == "notif":
+        notif(); finish(); return
     if os.environ.get("ONLY") == "home":
         home_used(); finish(); return
     if os.environ.get("ONLY") == "signin":
