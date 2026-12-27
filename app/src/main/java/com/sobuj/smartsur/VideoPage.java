@@ -72,7 +72,7 @@ final class VideoPage {
     private WebChromeClient.CustomViewCallback fullDone;
     private int index = -1, loop = PlayerService.REPEAT_OFF;
     private boolean active = false, big = false, ready = false, playing = false, dragging = false;
-    private boolean hidden = false, audioOnly = false, inPip = false, userPaused = false;
+    private boolean hidden = false, audioOnly = true, inPip = false, userPaused = false;
     private float pos = 0, dur = 0;
     private String asked = "", shownArt = "";
 
@@ -98,7 +98,7 @@ final class VideoPage {
         audioBtn.setGravity(Gravity.CENTER);
         audioBtn.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(4));
         audioBtn.setBackground(Ui.ripple(Ui.stroke(Ui.SUB, 16), 16));
-        audioBtn.setOnClickListener(v -> setAudioOnly(!audioOnly));
+        audioBtn.setVisibility(View.GONE); audioBtn.setOnClickListener(null);
         bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 48, 0, 0, 0));
         bar.addView(new View(a), Ui.gap());
         bar.addView(Ui.icon(a, R.drawable.ic_cast, Ui.TEXT, L.s("Cast", "টিভিতে দেখান"), v -> {
@@ -108,7 +108,7 @@ final class VideoPage {
                 a.toast(L.s("This phone doesn't have that screen", "এই ফোনে এই সুবিধা নেই"));
             }
         }), sq(48));
-        audioOnly = Store.flag(a, "audio_only", false);
+        audioOnly = true;
 
         bar.addView(Ui.icon(a, R.drawable.ic_more, Ui.TEXT, L.s("Video menu", "ভিডিওর মেনু"), v -> a.trackMenu(current(), null)), sq(48));
         page.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
@@ -315,7 +315,7 @@ final class VideoPage {
         stage.setBackgroundColor(0xFF000000);
         stage.setVisibility(View.GONE);
         tinted();
-        setAudioOnly(audioOnly);
+        setAudioOnly(true);
     }
 
     // ---------- আঙুলের সাথে নড়া ----------
