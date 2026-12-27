@@ -314,12 +314,17 @@ def backup():
     def cloud(): return sqlite3.connect("/tmp/backup.db").execute("SELECT data_json, updated_at FROM backups").fetchone()
     def start(): sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(9)
     def page(): sh("am", "start", "-W", "-n", f"{PKG}/.CloudBackupActivity"); time.sleep(3)
-    def sign():
-        f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
-        for n, v in zip(f, ("me@test.com", "482915")):
-            if n.get("text") == v: continue
-            x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(1); sh("input", "text", v)
-        sh("input", "keyevent", "111"); time.sleep(1); tap("Continue with Email & PIN", 5)
+    def fill(*vals):
+        for i, v in enumerate(vals):
+            f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
+            if i >= len(f) or f[i].get("text") == v: continue
+            x, y = center(f[i]); sh("input", "tap", str(x), str(y)); time.sleep(1); sh("input", "text", v); time.sleep(.5)
+            sh("input", "keyevent", "111"); time.sleep(1)
+    def code():
+        n = next((x for x in nodes() if re.fullmatch(r"([A-Z2-9]{5}-){3}[A-Z2-9]{5}", x.get("text", ""))), None)
+        return n.get("text") if n is not None else None
+    word = "first-pass-1"
+    def sign(): fill("me@test.com", word); tap("Sign in now", 5)
     a = ids(); blue, night = a["Blue Morning"], a["Night Drive"]
     j = lambda o: html.escape(json.dumps(o, ensure_ascii=False))
     song = {"t": "Online Song", "a": "Someone", "i": "", "d": 1000, "s": "", "u": "https://www.youtube.com/watch?v=abcdefghijk"}
@@ -327,7 +332,8 @@ def backup():
 <string name="yt:abcdefghijk">{j(song)}</string><string name="playlists">{j({"Trip": [night, blue]})}</string>
 <string name="l_pins">{j([blue])}</string><string name="plays">{j({blue: 7})}</string><long name="n_sort" value="1" /><long name="n_theme" value="1" />''')
     sh(f"mkdir -p /data/data/{PKG}/files/lyrics; echo 'my own words' > /data/data/{PKG}/files/lyrics/{hashed(blue)}.lrc; chown -R $(stat -c %u:%g /data/data/{PKG}) /data/data/{PKG}/files; restorecon -R /data/data/{PKG}")
-    start(); page(); shot("K1_signin"); sign(); shot("K2_in"); check("লগইন হয়", find("Backup Now") is not None)
+    start(); page(); shot("K1_signin"); tap("New here? Create an account"); fill("me@test.com", word); shot("K1b_signup"); tap("Create my account", 5)
+    first = code(); shot("K2_code"); check("নতুন অ্যাকাউন্টে উদ্ধার কোড দেখায়", first is not None); tap("I saved it", 2); check("লগইন হয়", find("Backup Now") is not None)
     tap("Backup Now", 5); shot("K3_done"); c = cloud(); check("server-এ ব্যাকআপ জমে", c is not None)
     o = json.loads(c[0]) if c else {}
     check("সব কিছু যায়", len(o.get("fav", [])) == 2 and "Trip" in o.get("playlists", {}) and o.get("pins") and o.get("lyrics") and o.get("settings", {}).get("n_theme") == 1, str(o)[:300])
@@ -345,7 +351,7 @@ def backup():
     check("প্লেলিস্ট ফেরে, না থাকা গান মনে থাকে", len(trip) == 2 and trip[0].startswith("lost:") and trip[1] == nb, str(trip))
     check("স্পিড ডায়াল, গণনা, সেটিংস", json.loads(p.get("l_pins", "[]")) == [nb] and json.loads(p.get("plays", "{}")).get(nb) == 7 and p.get("n_theme") == "1", str(p)[:400])
     check("নিজের গানের কথা", "my own words" in sh("cat", f"/data/data/{PKG}/files/lyrics/{hashed(nb)}.lrc"))
-    back(); time.sleep(5); shot("K5_app"); check("ফেরানোর পর অ্যাপে ফেরা যায়", find("Settings") is not None and find("Continue with Email & PIN") is None)
+    back(); time.sleep(5); shot("K5_app"); check("ফেরানোর পর অ্যাপে ফেরা যায়", find("Settings") is not None and find("Sign in now") is None)
     sh("am", "force-stop", PKG)
     sh("cp", "/data/local/tmp/" + os.path.basename(pn), pn); scan(pn); nn = ids().get("Night Drive")
     start(); time.sleep(2); trip = json.loads(prefs().get("playlists", "{}")).get("Trip", [])
@@ -359,8 +365,27 @@ def backup():
     check("দিন পেরোলে নিজে ব্যাকআপ হয়", cloud()[1] > was)
     # লগইনের মেয়াদ শেষ
     write("smartsur_cloud_prefs", base.replace(q["token"], "bad.token") + f'<long name="last_backup_at" value="{was}" />'); start(); page(); tap("Backup Now", 5); shot("K6_expired")
-    check("মেয়াদ শেষে আবার লগইন চায়, ইমেইল মনে থাকে", find("me@test.com") is not None and find("Continue with Email & PIN") is not None)
+    check("মেয়াদ শেষে আবার লগইন চায়, ইমেইল মনে থাকে", find("me@test.com") is not None and find("Sign in now") is not None)
     sign(); check("আবার লগইন হয়", find("Backup Now") is not None)
+    # পাসওয়ার্ড বদল
+    tap("Change password", 2); fill("second-pass-2", "second-pass-X"); tap("Save password", 2); check("না মিললে নেয় না", find("Same password again") is not None or find("Save password") is not None)
+    back(); tap("Change password", 2) if find("Save password") is None else None
+    f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
+    if f and f[0].get("text"): back(); tap("Change password", 2)
+    fill("second-pass-2", "second-pass-2"); shot("K7_change"); tap("Save password", 5); check("পাসওয়ার্ড বদলায়, লগইন থাকে", find("Password changed") is not None and find("Backup Now") is not None)
+    tap("Backup Now", 5); check("বদলের পর ব্যাকআপ চলে", find("Backup complete") is not None)
+    tap("Sign Out", 2); sign(); check("পুরোনো পাসওয়ার্ড চলে না", find("Wrong email or password") is not None)
+    # ভুলে গেলে
+    tap("Forgot password?", 2); fill("me@test.com", first or "x", "third-pass-3"); shot("K8_forgot"); tap("Set new password", 5)
+    second = code(); shot("K9_newcode"); check("উদ্ধার কোডে নতুন পাসওয়ার্ড, নতুন কোড", second is not None and second != first); tap("I saved it", 2)
+    check("ভুলে গেলেও ব্যাকআপে ফেরা যায়", find("Backup Now") is not None and find("Restored") is not None); shot("K10_back")
+    # আগের PIN-এর অ্যাকাউন্ট
+    import hashlib
+    db = sqlite3.connect("/tmp/backup.db"); db.execute("INSERT INTO users (id, email, auth_type, pin_hash, created_at) VALUES ('old', 'pin@test.com', 'pin', ?, 1)", (hashlib.sha256(b"pin@test.com:4321").hexdigest(),)); db.commit(); db.close()
+    tap("Sign Out", 2); f = [n for n in nodes() if n.get("class") == "android.widget.EditText"][0]
+    if f.get("text") not in ("", "Email address"): x, y = center(f); sh("input", "tap", str(x), str(y)); sh("input", "keyevent", "123"); [sh("input", "keyevent", "67") for _ in range(30)]
+    fill("pin@test.com", "4321"); tap("Sign in now", 6); check("PIN-এ ঢুকে কোড আসে", code() is not None); tap("I saved it", 2)
+    shot("K11_pin"); check("PIN-এর বদলে পাসওয়ার্ড চায়", find("Replace your PIN with a password") is not None)
 
 def perf():
     """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""

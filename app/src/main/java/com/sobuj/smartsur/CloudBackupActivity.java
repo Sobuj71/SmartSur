@@ -1,6 +1,9 @@
 package com.sobuj.smartsur;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -13,7 +16,9 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -34,12 +39,17 @@ public class CloudBackupActivity extends Activity {
     private ImageView avatarView;
     private TextView statusText, emailText, lastBackupText;
     private LinearLayout loginCard, accountCard;
-    private EditText emailInput;
+    private static final int LOGIN = 0, SIGNUP = 1, RESET = 2;
+    private int mode = LOGIN;
+    private EditText emailInput, passInput, codeInput;
+    private TextView formTitle, formNote, formSwap, formForgot;
+    private Button formGo;
     private Button btnOff, btnDaily, btnWeekly, btnMonthly;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        L.init(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.parseColor("#0B0F14"));
         scroll.setFillViewport(true);
@@ -58,47 +68,28 @@ public class CloudBackupActivity extends Activity {
 
         // Login Card (shown when signed out)
         loginCard = card();
-        loginCard.addView(text(L.s("Sign in / Create Account (Email + PIN)", "লগইন বা নতুন অ্যাকাউন্ট (ইমেইল + PIN)"), 15, "#FFFFFF", true));
-
-        emailInput = input(L.s("Email address", "ইমেইল"), InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText pinInput = input(L.s("PIN (new: 6+ digits)", "PIN (নতুন হলে ৬+ সংখ্যা)"), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        formTitle = text("", 17, "#FFFFFF", true);
+        loginCard.addView(formTitle);
+        formNote = text("", 13, "#8FA3B0", false);
+        formNote.setPadding(0, dp(6), 0, 0);
+        loginCard.addView(formNote);
+        emailInput = input(L.s("Email address", "ইমেইল"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        codeInput = input(L.s("Recovery code", "উদ্ধার কোড"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        passInput = password("");
         loginCard.addView(emailInput);
-        loginCard.addView(pinInput);
-
-        Button btnPinLogin = primaryButton(L.s("Continue with Email & PIN", "এগিয়ে যান"));
-        btnPinLogin.setOnClickListener(v -> {
-            String em = emailInput.getText().toString().trim();
-            String pin = pinInput.getText().toString().trim();
-            if (em.isEmpty() || pin.length() < 4) {
-                toast(L.s("Enter your email and PIN", "ইমেইল ও PIN দিন"));
-                return;
-            }
-            setStatus(L.s("Connecting...", "সংযোগ হচ্ছে…"));
-            new Thread(() -> {
-                try {
-                    JSONObject res = BackupClient.loginWithPin(this, em, pin);
-                    runOnUiThread(() -> {
-                        if (res.has("token")) {
-                            toast(L.s("Signed in successfully", "লগইন হয়েছে"));
-                            refreshUi();
-                            pinInput.setText("");
-                            android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                            im.hideSoftInputFromWindow(scroll.getWindowToken(), 0);
-                            sync(false);   // লগইনের পরই ক্লাউডের সাথে মেলানো
-                        } else {
-                            toast(problem(res));
-                            setStatus(L.s("Login failed", "লগইন হয়নি"));
-                        }
-                    });
-                } catch (Exception e) {
-                    runOnUiThread(() -> {
-                        toast(L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"));
-                        setStatus(L.s("Connection error", "সংযোগ হয়নি"));
-                    });
-                }
-            }).start();
-        });
-        loginCard.addView(btnPinLogin);
+        loginCard.addView(codeInput);
+        loginCard.addView(passInput);
+        loginCard.addView(eye(passInput));
+        formGo = primaryButton("");
+        formGo.setOnClickListener(v -> submit());
+        loginCard.addView(formGo);
+        formSwap = link();
+        formForgot = link();
+        formSwap.setOnClickListener(v -> form(mode == LOGIN ? SIGNUP : LOGIN));
+        formForgot.setOnClickListener(v -> form(RESET));
+        loginCard.addView(formSwap);
+        loginCard.addView(formForgot);
+        form(LOGIN);
         root.addView(loginCard);
 
         // Account Card (shown when signed in)
@@ -143,6 +134,17 @@ public class CloudBackupActivity extends Activity {
         btnRestore.setOnClickListener(v -> doRestore());
         accountCard.addView(btnRestore);
 
+        Button btnPass = secondaryButton(L.s("Change password", "পাসওয়ার্ড বদলান"));
+        btnPass.setOnClickListener(v -> changePassword(false));
+        accountCard.addView(btnPass);
+        Button btnCode = secondaryButton(L.s("New recovery code", "নতুন উদ্ধার কোড"));
+        btnCode.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(L.s("Get a new recovery code?", "নতুন উদ্ধার কোড নেবেন?"))
+                .setMessage(L.s("Your old code will stop working.", "আগের কোডটা আর কাজ করবে না।"))
+                .setNegativeButton(L.s("Cancel", "বাতিল"), null)
+                .setPositiveButton(L.s("Get code", "কোড নিন"), (d, w) -> freshCode(null)).show());
+        accountCard.addView(btnCode);
+
         // Schedule section
         TextView schedLabel = text(L.s("Auto-backup (when you open the app)", "অটো-ব্যাকআপ (অ্যাপ খুললে)"), 14, "#FFFFFF", true);
         schedLabel.setPadding(0, dp(16), 0, dp(8));
@@ -177,6 +179,187 @@ public class CloudBackupActivity extends Activity {
         root.addView(accountCard);
         setContentView(scroll);
         refreshUi();
+    }
+
+    // ---------- লগইন, নতুন অ্যাকাউন্ট, পাসওয়ার্ড ভুলে গেলে ----------
+
+    private void form(int m) {
+        mode = m;
+        codeInput.setVisibility(m == RESET ? View.VISIBLE : View.GONE);
+        formTitle.setText(m == LOGIN ? L.s("Sign in", "লগইন") : m == SIGNUP ? L.s("Create account", "নতুন অ্যাকাউন্ট") : L.s("Forgot password", "পাসওয়ার্ড ভুলে গেছি"));
+        formNote.setText(m == LOGIN ? L.s("Had a PIN before? Type it as the password once.", "আগে PIN ছিল? পাসওয়ার্ডের ঘরে সেটাই একবার দিন।")
+                : m == SIGNUP ? L.s("Password: at least 8 characters.", "পাসওয়ার্ড অন্তত ৮ অক্ষরের দিন।")
+                : L.s("Type the recovery code you saved, then choose a new password.", "লিখে রাখা উদ্ধার কোডটা দিন, তারপর নতুন পাসওয়ার্ড দিন।"));
+        passInput.setHint(m == RESET ? L.s("New password", "নতুন পাসওয়ার্ড") : L.s("Password", "পাসওয়ার্ড"));
+        formGo.setText(m == LOGIN ? L.s("Sign in now", "লগইন করুন") : m == SIGNUP ? L.s("Create my account", "অ্যাকাউন্ট খুলুন") : L.s("Set new password", "নতুন পাসওয়ার্ড বসান"));
+        formSwap.setText(m == LOGIN ? L.s("New here? Create an account", "নতুন? অ্যাকাউন্ট খুলুন") : L.s("Back to sign in", "লগইনে ফিরে যান"));
+        formForgot.setText(L.s("Forgot password?", "পাসওয়ার্ড ভুলে গেছেন?"));
+        formForgot.setVisibility(m == RESET ? View.GONE : View.VISIBLE);
+    }
+
+    private void submit() {
+        int m = mode;
+        String em = emailInput.getText().toString().trim(), pw = passInput.getText().toString(), code = codeInput.getText().toString().trim();
+        if (em.isEmpty() || pw.length() < 4 || m == RESET && code.isEmpty()) {
+            toast(L.s("Fill in every box", "সব ঘর পূরণ করুন"));
+            return;
+        }
+        if (m != LOGIN && pw.length() < 8) {
+            toast(L.s("Use at least 8 characters", "অন্তত ৮ অক্ষর দিন"));
+            return;
+        }
+        setStatus(L.s("Connecting...", "সংযোগ হচ্ছে…"));
+        formGo.setEnabled(false);
+        new Thread(() -> {
+            JSONObject got = null;
+            try {
+                got = BackupClient.enter(this, m == LOGIN ? "login" : m == SIGNUP ? "signup" : "reset", em, pw, code);
+            } catch (Exception e) {
+                offline();
+            }
+            JSONObject res = got;
+            runOnUiThread(() -> {
+                formGo.setEnabled(true);
+                if (res == null || isFinishing()) return;
+                if (!res.has("token")) {
+                    toast(problem(res));
+                    setStatus(problem(res));
+                    return;
+                }
+                passInput.setText("");
+                codeInput.setText("");
+                form(LOGIN);
+                InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                im.hideSoftInputFromWindow(loginCard.getWindowToken(), 0);
+                refreshUi();
+                sync(false);   // লগইনের পরই ক্লাউডের সাথে মেলানো
+                Runnable then = res.optBoolean("weak") ? () -> changePassword(true) : null;
+                if (res.has("recovery")) showCode(res.optString("recovery"), then);
+                else if (!res.optBoolean("has_recovery")) freshCode(then);
+                else if (then != null) then.run();
+            });
+        }).start();
+    }
+
+    private void freshCode(Runnable then) {
+        new Thread(() -> {
+            try {
+                JSONObject r = BackupClient.recovery(this);
+                runOnUiThread(() -> {
+                    if (r.has("recovery")) {
+                        showCode(r.optString("recovery"), then);
+                    } else {
+                        toast(problem(r));
+                        refreshUi();
+                    }
+                });
+            } catch (Exception e) {
+                offline();
+            }
+        }).start();
+    }
+
+    /** কোডটা শুধু এখনই দেখা যায়; ফোনে জমা রাখা হয় না। */
+    private void showCode(String code, Runnable then) {
+        if (isFinishing()) return;
+        TextView t = text(code, 21, "#FFFFFF", true);
+        t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setTextIsSelectable(true);
+        t.setPadding(dp(16), dp(22), dp(16), dp(10));
+        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(L.s("Save your recovery code", "উদ্ধার কোডটা লিখে রাখুন"))
+                .setMessage(L.s("If you forget your password, only this code can set a new one. It is shown once. Write it down somewhere safe and don't share it.",
+                        "পাসওয়ার্ড ভুলে গেলে শুধু এই কোড দিয়েই নতুন পাসওয়ার্ড বসানো যাবে। কোডটা একবারই দেখানো হয়। নিরাপদ জায়গায় লিখে রাখুন, কাউকে দেবেন না।"))
+                .setView(t).setCancelable(false)
+                .setNeutralButton(L.s("Copy", "কপি"), null)
+                .setPositiveButton(L.s("I saved it", "লিখে রেখেছি"), (x, w) -> { if (then != null) then.run(); }).create();
+        d.show();
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {   // কপির পরও খোলা থাকে
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            ClipData c = ClipData.newPlainText("SmartSur", code);
+            if (android.os.Build.VERSION.SDK_INT >= 24) {
+                android.os.PersistableBundle hide = new android.os.PersistableBundle();
+                hide.putBoolean("android.content.extra.IS_SENSITIVE", true);
+                c.getDescription().setExtras(hide);
+            }
+            cm.setPrimaryClip(c);
+            toast(L.s("Copied", "কপি হয়েছে"));
+        });
+    }
+
+    private void changePassword(boolean fromPin) {
+        if (isFinishing()) return;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), 0, dp(20), 0);
+        EditText one = password(L.s("New password", "নতুন পাসওয়ার্ড")), two = password(L.s("Same password again", "আবার একই পাসওয়ার্ড"));
+        box.addView(one);
+        box.addView(two);
+        box.addView(eye(one, two));
+        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(fromPin ? L.s("Replace your PIN with a password", "PIN-এর বদলে পাসওয়ার্ড দিন") : L.s("Change password", "পাসওয়ার্ড বদলান"))
+                .setMessage(L.s("At least 8 characters. Other phones will be signed out.", "অন্তত ৮ অক্ষর। অন্য ফোনে লগইন করা থাকলে সেখান থেকে বের হয়ে যাবে।"))
+                .setView(box)
+                .setNegativeButton(fromPin ? L.s("Later", "পরে") : L.s("Cancel", "বাতিল"), null)
+                .setPositiveButton(L.s("Save password", "রাখুন"), null).create();
+        d.show();
+        Button save = d.getButton(AlertDialog.BUTTON_POSITIVE);
+        save.setOnClickListener(v -> {
+            String p = one.getText().toString();
+            if (p.length() < 8) {
+                toast(L.s("Use at least 8 characters", "অন্তত ৮ অক্ষর দিন"));
+                return;
+            }
+            if (!p.equals(two.getText().toString())) {
+                toast(L.s("The two passwords don't match", "দুই ঘরের পাসওয়ার্ড মেলেনি"));
+                return;
+            }
+            save.setEnabled(false);
+            new Thread(() -> {
+                try {
+                    JSONObject r = BackupClient.changePassword(this, p);
+                    runOnUiThread(() -> {
+                        boolean ok = r.optBoolean("ok");
+                        String msg = ok ? L.s("Password changed", "পাসওয়ার্ড বদলেছে") : problem(r);
+                        toast(msg);
+                        setStatus(msg);
+                        refreshUi();
+                        if (ok || r.optInt("status") == 401) d.dismiss(); else save.setEnabled(true);
+                    });
+                } catch (Exception e) {
+                    offline();
+                    runOnUiThread(() -> save.setEnabled(true));
+                }
+            }).start();
+        });
+    }
+
+    private EditText password(String hint) {
+        EditText e = input(hint, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        e.setTypeface(Typeface.DEFAULT);
+        return e;
+    }
+
+    private CheckBox eye(EditText... boxes) {
+        CheckBox c = new CheckBox(this);
+        c.setText(L.s("Show password", "পাসওয়ার্ড দেখান"));
+        c.setTextColor(Color.parseColor("#9FB0BE"));
+        c.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#10B981")));
+        c.setOnCheckedChangeListener((v, on) -> {
+            for (EditText e : boxes) {
+                e.setTransformationMethod(on ? null : android.text.method.PasswordTransformationMethod.getInstance());
+                e.setSelection(e.getText().length());
+            }
+        });
+        return c;
+    }
+
+    private TextView link() {
+        TextView t = text("", 14, "#10B981", true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(8), dp(14), dp(8), dp(6));
+        return t;
     }
 
     private void pickAvatar() {
@@ -296,10 +479,14 @@ public class CloudBackupActivity extends Activity {
     }
 
     private String problem(JSONObject r) {
-        String c = r.optString("code"), e = r.optString("error");
+        String c = r.optString("code");
         if (c.equals("locked")) return L.s("Too many tries. Wait 15 minutes.", "অনেকবার ভুল হয়েছে। ১৫ মিনিট পরে চেষ্টা করুন।");
-        if (c.equals("short_pin")) return L.s("Choose a PIN of at least 6 digits", "নতুন অ্যাকাউন্টে অন্তত ৬ সংখ্যার PIN দিন");
-        if (c.equals("wrong_pin") || e.equals("Wrong PIN")) return L.s("Wrong email or PIN", "ইমেইল বা PIN ভুল");
+        if (c.equals("short_password")) return L.s("Use at least 8 characters", "অন্তত ৮ অক্ষর দিন");
+        if (c.equals("wrong_password")) return L.s("Wrong email or password", "ইমেইল বা পাসওয়ার্ড ভুল");
+        if (c.equals("wrong_code")) return L.s("Wrong email or recovery code", "ইমেইল বা উদ্ধার কোড ভুল");
+        if (c.equals("exists")) return L.s("This email already has an account. Sign in instead.", "এই ইমেইলে অ্যাকাউন্ট আছে, লগইন করুন।");
+        if (c.equals("bad_input")) return L.s("Enter a valid email", "ঠিক ইমেইল দিন");
+        if (r.has("db_connected")) return L.s("The backup server needs its new code first", "আগে server-এ নতুন কোড বসাতে হবে");
         if (r.optInt("status") == 401) return L.s("Please sign in again", "আবার লগইন করুন");
         return L.s("Something went wrong. Try again later.", "সমস্যা হয়েছে, পরে আবার চেষ্টা করুন।");
     }

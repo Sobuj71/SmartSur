@@ -77,11 +77,28 @@ public class BackupClient {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
     }
 
-    // 2. Email + PIN Login / Auto-Register
-    public static JSONObject loginWithPin(Context ctx, String email, String pin) throws Exception {
-        JSONObject body = new JSONObject().put("email", email).put("pin", pin);
-        JSONObject res = request("POST", "/auth/pin", body.toString(), null);
-        if (res.has("token")) saveSession(ctx, res);
+    /** how: login, signup বা reset। code শুধু reset-এ লাগে। */
+    static JSONObject enter(Context ctx, String how, String email, String password, String code) throws Exception {
+        JSONObject body = new JSONObject().put("email", email).put("password", password);
+        if (how.equals("reset")) body.put("code", code);
+        JSONObject res = request("POST", "/auth/" + how, body.toString(), null);
+        if (res.has("token")) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();   // আগের অ্যাকাউন্টের ছবি বা সময় যেন না থাকে
+            saveSession(ctx, res);
+        }
+        return res;
+    }
+
+    /** এই ফোনে লগইন থাকে, বাকি সব জায়গায় বাতিল হয়। */
+    static JSONObject changePassword(Context ctx, String password) throws Exception {
+        JSONObject res = request("POST", "/account/password", new JSONObject().put("password", password).toString(), getToken(ctx));
+        check(ctx, res);
+        return res;
+    }
+
+    static JSONObject recovery(Context ctx) throws Exception {
+        JSONObject res = request("POST", "/account/recovery", "{}", getToken(ctx));
+        check(ctx, res);
         return res;
     }
 

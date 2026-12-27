@@ -27,7 +27,7 @@ const ok = (n, c, x = "") => { console.log((c ? "ok    " : "FAIL  ") + n, c ? ""
 let r = await call("POST", "/auth/pin", { email: "Old@x.com ", pin: "1234" });
 ok("পুরোনো অ্যাকাউন্ট ৪ সংখ্যার PIN-এ ঢোকে, সময়সূচি আসে", r.token && r.schedule === "daily", r);
 const t = r.token;
-ok("hash নতুন ধরনে বদলায়", sql.prepare("SELECT pin_hash h FROM users WHERE id='u1'").get().h.startsWith("v2:"));
+ok("hash নতুন ধরনে বদলায়", sql.prepare("SELECT pin_hash h FROM users WHERE id='u1'").get().h.startsWith("v3:"));
 r = await call("POST", "/auth/pin", { email: "old@x.com", pin: "1234" }); ok("আবার ঢোকে", !!r.token, r);
 r = await call("GET", "/sync/restore", undefined, t); ok("আগের ব্যাকআপ আছে", r.data?.fav[0] === "yt:a", r);
 r = await call("POST", "/sync/backup", { fav: ["yt:বাংলা"] }, t); ok("ব্যাকআপ", r.ok, r);
@@ -38,7 +38,7 @@ r = await call("POST", "/profile/avatar", { avatar_base64: "data:image/jpeg;base
 r = await call("POST", "/sync/schedule", { schedule: "monthly" }, t); ok("সময়সূচি", r.ok, r);
 r = await call("POST", "/auth/pin", { email: "old@x.com", pin: "1234" }); ok("লগইনে ছবি ও সময়সূচি ফেরে", r.avatar_base64 && r.schedule === "monthly", r);
 r = await call("POST", "/auth/pin", { email: "goog@x.com", pin: "999999" }); ok("Google অ্যাকাউন্টে PIN দিয়ে ঢোকা যায় না", r.s === 401 && !r.token, r);
-r = await call("POST", "/auth/pin", { email: "new@x.com", pin: "1234" }); ok("নতুন অ্যাকাউন্টে ছোট PIN নয়", r.code === "short_pin", r);
+r = await call("POST", "/auth/pin", { email: "new@x.com", pin: "1234" }); ok("নতুন অ্যাকাউন্টে ছোট PIN নয়", r.code === "short_password", r);
 r = await call("POST", "/auth/pin", { email: "new@x.com", pin: "123456" }); ok("নতুন অ্যাকাউন্ট", !!r.token, r);
 r = await call("GET", "/sync/restore", undefined, r.token); ok("অন্যের ব্যাকআপ দেখা যায় না", r.ok && r.data === null, r);
 const p = Buffer.from(JSON.stringify({ uid: "u1", email: "old@x.com", exp: Date.now() + 1e9 })).toString("base64");
@@ -48,5 +48,27 @@ const many = await Promise.all(Array.from({ length: 12 }, (_, i) => call("POST",
 ok("৫ বারের পর আটকায়", many.filter((x) => x.s === 401).length === 5 && many.filter((x) => x.s === 429).length === 7, many.map((x) => x.s));
 r = await call("POST", "/auth/pin", { email: "old@x.com", pin: "1234" }); ok("আটকানো অবস্থায় ঠিক PIN-ও নয়", r.s === 429, r);
 sql.exec("UPDATE tries SET until = 1"); r = await call("POST", "/auth/pin", { email: "old@x.com", pin: "1234" }); ok("সময় পেরোলে আবার ঢোকে", !!r.token, r);
-r = await call("GET", "/", undefined); ok("চালু আছে", r.version === 2, r);
+// পাসওয়ার্ড
+r = await call("POST", "/auth/login", { email: "nobody@x.com", password: "whatever99" }); ok("না থাকা ইমেইলে অ্যাকাউন্ট খোলে না", r.code === "wrong_password", r);
+r = await call("POST", "/auth/signup", { email: "p@x.com", password: "short" }); ok("ছোট পাসওয়ার্ড নয়", r.code === "short_password", r);
+r = await call("POST", "/auth/signup", { email: "p@x.com", password: "first-pass" }); const t1 = r.token, code1 = r.recovery;
+ok("নতুন অ্যাকাউন্টে উদ্ধার কোড", t1 && /^([A-Z2-9]{5}-){3}[A-Z2-9]{5}$/.test(code1) && !r.weak, r);
+await call("POST", "/sync/backup", { fav: ["yt:keep"] }, t1);
+r = await call("POST", "/auth/signup", { email: "p@x.com", password: "other-pass" }); ok("একই ইমেইলে দুবার নয়", r.code === "exists", r);
+r = await call("POST", "/auth/login", { email: "p@x.com", password: "first-pass" }); ok("পাসওয়ার্ডে ঢোকা", r.token && r.has_recovery, r);
+await new Promise((d) => setTimeout(d, 5));
+r = await call("POST", "/account/password", { password: "second-pass" }, t1); const t2 = r.token; ok("পাসওয়ার্ড বদল", r.ok && t2, r);
+r = await call("GET", "/sync/restore", undefined, t1); ok("আগের লগইন বাতিল", r.s === 401, r);
+r = await call("GET", "/sync/restore", undefined, t2); ok("এই ফোনের লগইন থাকে", r.data?.fav[0] === "yt:keep", r);
+r = await call("POST", "/auth/login", { email: "p@x.com", password: "first-pass" }); ok("পুরোনো পাসওয়ার্ড চলে না", r.s === 401, r);
+r = await call("POST", "/auth/reset", { email: "p@x.com", code: "AAAAA-AAAAA-AAAAA-AAAAA", password: "third-pass" }); ok("ভুল কোডে নয়", r.code === "wrong_code", r);
+r = await call("POST", "/auth/reset", { email: "goog@x.com", code: "", password: "third-pass" }); ok("কোড না থাকা অ্যাকাউন্টে নয়", r.code === "wrong_code", r);
+r = await call("POST", "/auth/reset", { email: "p@x.com", code: code1.toLowerCase().replace(/-/g, " "), password: "third-pass" }); const t3 = r.token; ok("কোড দিয়ে নতুন পাসওয়ার্ড, নতুন কোড", t3 && r.recovery && r.recovery !== code1, r);
+r = await call("GET", "/sync/restore", undefined, t3); ok("ব্যাকআপ অটুট", r.data?.fav[0] === "yt:keep", r);
+r = await call("POST", "/auth/reset", { email: "p@x.com", code: code1, password: "fourth-pass" }); ok("একই কোড দুবার নয়", r.s === 401, r);
+r = await call("POST", "/auth/login", { email: "old@x.com", password: "1234" }); ok("পুরোনো PIN শেষবার চলে, বদলাতে বলে", r.token && r.weak && !r.has_recovery, r);
+r = await call("POST", "/account/recovery", {}, r.token); ok("উদ্ধার কোড নেওয়া", !!r.recovery, r);
+const rs = await Promise.all(Array.from({ length: 9 }, (_, i) => call("POST", "/auth/reset", { email: "old@x.com", code: "x" + i, password: "third-pass" }, null, "3.3.3." + i)));
+ok("কোড অনুমানও আটকায়", rs.filter((x) => x.s === 429).length === 4, rs.map((x) => x.s));
+r = await call("GET", "/", undefined); ok("চালু আছে", r.version === 3, r);
 process.exit(bad ? 1 : 0);

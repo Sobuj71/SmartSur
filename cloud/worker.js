@@ -3,8 +3,10 @@
 
 const DAY = 86400000;
 const TOKEN_LIFE = 60 * DAY;
+const ROUNDS = 10000;
 const MAX_BACKUP = 1500000;   // D1-এর এক সারির সীমা ২ MB
 const MAX_AVATAR = 200000;
+const MIN_PASSWORD = 8;
 const EMAIL_TRIES = 5, IP_TRIES = 30;
 
 /** D1 যে নামেই যুক্ত থাকুক; dashboard-এ নামটা আলাদা হতে পারে। */
@@ -31,11 +33,42 @@ function same(a, b) {
 const pack = (o) => btoa(String.fromCharCode(...enc.encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unpack = (s) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
 
+async function stretch(word, salt, rounds) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(word), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: rounds }, key, 256));
+}
+
+/** পাসওয়ার্ডের ছাপ; আসল পাসওয়ার্ড কোথাও রাখা হয় না। বিনা খরচের Workers-এর CPU সীমার মধ্যে থাকার মতো ধাপ। */
+async function seal(word) {
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  return "v3:" + ROUNDS + ":" + salt + ":" + (await stretch(word, salt, ROUNDS));
+}
+
+async function opens(stored, email, word) {
+  const [v, rounds, salt, hash] = stored.split(":");
+  return v === "v3" ? same(hash, await stretch(word, salt, Number(rounds))) : same(stored, await sha256(email + ":" + word));
+}
+
+const clean = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** ২০ অক্ষরের উদ্ধার কোড (১০০ bit); শুধু ছাপটা জমা থাকে, তাই একবারই দেখানো যায়। */
+async function newCode(db, secret, uid) {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const raw = Array.from(crypto.getRandomValues(new Uint8Array(20))).map((x) => abc[x & 31]).join("");
+  await db.prepare("INSERT INTO creds (user_id, code, since) VALUES (?, ?, 0) ON CONFLICT(user_id) DO UPDATE SET code = excluded.code")
+    .bind(uid, await hmac(secret, "code:" + raw)).run();
+  return raw.match(/.{5}/g).join("-");
+}
+
+const signOutOthers = (db, uid, now) =>
+  db.prepare("INSERT INTO creds (user_id, code, since) VALUES (?, NULL, ?) ON CONFLICT(user_id) DO UPDATE SET since = excluded.since").bind(uid, now).run();
+
 async function setup(env, db) {
   await db.batch([
     db.prepare("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, display_name TEXT, avatar_base64 TEXT, auth_type TEXT NOT NULL, pin_hash TEXT, created_at INTEGER NOT NULL, schedule TEXT DEFAULT 'weekly')"),
     db.prepare("CREATE TABLE IF NOT EXISTS backups (user_id TEXT PRIMARY KEY, data_json TEXT NOT NULL, size_bytes INTEGER NOT NULL, updated_at INTEGER NOT NULL)"),
     db.prepare("CREATE TABLE IF NOT EXISTS tries (who TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS creds (user_id TEXT PRIMARY KEY, code TEXT, since INTEGER NOT NULL DEFAULT 0)"),
     db.prepare("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
     db.prepare("INSERT OR IGNORE INTO meta (k, v) VALUES ('secret', ?)").bind(hex(crypto.getRandomValues(new Uint8Array(32)))),
   ]);
@@ -70,14 +103,17 @@ export default {
       const now = Date.now();
 
       const token = async (uid) => {
-        const p = pack({ uid, exp: now + TOKEN_LIFE });
+        const p = pack({ uid, iat: now, exp: now + TOKEN_LIFE });
         return p + "." + (await hmac(secret, "token:" + p));
       };
       const user = async () => {
         const [p, sig] = (request.headers.get("Authorization") || "").replace(/^Bearer /, "").split(".");
         if (!p || !sig || !same(sig, await hmac(secret, "token:" + p))) return null;
         const d = unpack(p);
-        return d.exp > now ? d : null;
+        if (!(d.exp > now)) return null;
+        // পাসওয়ার্ড বদলালে তার আগের সব লগইন বাতিল
+        const c = await db.prepare("SELECT since FROM creds WHERE user_id = ?").bind(d.uid).first();
+        return c && c.since > (d.iat || 0) ? null : d;
       };
       // মেয়াদ অর্ধেকের কম থাকলে সাথে নতুন token, যাতে ব্যবহার করলে কখনো বের না হয়ে যায়
       const renew = async (u) => (u.exp - now < TOKEN_LIFE / 2 ? { token: await token(u.uid) } : {});
@@ -93,36 +129,58 @@ export default {
         }
       };
 
-      if (is("POST", "/auth/pin")) {
+      // ---------- ঢোকা, নতুন অ্যাকাউন্ট, পাসওয়ার্ড ভুলে গেলে ----------
+      const profile = async (u, secretWord, more = {}) => {
+        const c = await db.prepare("SELECT code FROM creds WHERE user_id = ?").bind(u.id).first();
+        return json({
+          token: await token(u.id), email: u.email, user_id: u.id, display_name: u.display_name || null, avatar_base64: u.avatar_base64 || null,
+          schedule: u.schedule || "weekly", has_recovery: !!(c && c.code), weak: secretWord.length < MIN_PASSWORD, ...more,
+        });
+      };
+      // /auth/pin পুরোনো সংস্করণের অ্যাপের জন্য; অ্যাকাউন্ট না থাকলে সেটা নিজেই খোলে
+      if (request.method === "POST" && ["/auth/pin", "/auth/login", "/auth/signup", "/auth/reset"].includes(path)) {
         const b = await body(2000);
-        const email = String((b && b.o.email) || "").trim().toLowerCase(), pin = String((b && b.o.pin) || "");
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200 || pin.length < 4 || pin.length > 64) {
-          return json({ error: "Enter a valid email and PIN" }, 400);
+        const email = String((b && b.o.email) || "").trim().toLowerCase();
+        const word = String((b && (b.o.password || b.o.pin)) || "");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200 || word.length < 4 || word.length > 200) {
+          return json({ error: "Enter a valid email and password", code: "bad_input" }, 400);
         }
-        const ip = "ip:" + (request.headers.get("CF-Connecting-IP") || "?");
-        if ((await blocked(db, ip, IP_TRIES, now)) || (await blocked(db, "e:" + email, EMAIL_TRIES, now))) {
+        const old = path === "/auth/pin", reset = path === "/auth/reset", signup = path === "/auth/signup";
+        if ((signup || reset) && word.length < MIN_PASSWORD) return json({ error: "Use at least 8 characters", code: "short_password" }, 400);
+        const ip = "ip:" + (request.headers.get("CF-Connecting-IP") || "?"), who = (reset ? "r:" : "e:") + email;
+        if ((await blocked(db, ip, IP_TRIES, now)) || (await blocked(db, who, EMAIL_TRIES, now))) {
           return json({ error: "Too many tries. Wait 15 minutes.", code: "locked" }, 429);
         }
-        const hash = "v2:" + (await hmac(secret, "pin:" + email + ":" + pin));
-        let u = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
-        if (!u) {
-          if (pin.length < 6) return json({ error: "Choose a PIN of at least 6 digits", code: "short_pin" }, 400);
-          u = { id: crypto.randomUUID(), email };
-          await db.prepare("INSERT INTO users (id, email, auth_type, pin_hash, created_at) VALUES (?, ?, 'pin', ?, ?)").bind(u.id, email, hash, now).run();
-        } else {
-          const old = String(u.pin_hash || "");
-          const legacy = !old.startsWith("v2:");
-          if (u.auth_type !== "pin" || !old || !same(old, legacy ? await sha256(email + ":" + pin) : hash)) {
-            return json({ error: "Wrong email or PIN", code: "wrong_pin" }, 401);
-          }
-          if (legacy) await db.prepare("UPDATE users SET pin_hash = ? WHERE id = ?").bind(hash, u.id).run();
+        const forget = () => db.prepare("DELETE FROM tries WHERE who = ? OR until < ?").bind(who, now - DAY).run();
+        const u = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+
+        if (signup || (old && !u)) {
+          if (u) return json({ error: "This email already has an account", code: "exists" }, 409);
+          if (word.length < 6) return json({ error: "Use at least 6 characters", code: "short_password" }, 400);
+          const n = { id: crypto.randomUUID(), email };
+          await db.prepare("INSERT INTO users (id, email, auth_type, pin_hash, created_at) VALUES (?, ?, 'pin', ?, ?)").bind(n.id, email, await seal(word), now).run();
+          await forget();
+          return profile(n, word, signup ? { recovery: await newCode(db, secret, n.id), has_recovery: true } : {});
         }
-        await db.prepare("DELETE FROM tries WHERE who = ? OR until < ?").bind("e:" + email, now - DAY).run();
-        return json({ token: await token(u.id), email, user_id: u.id, display_name: u.display_name || null, avatar_base64: u.avatar_base64 || null, schedule: u.schedule || "weekly" });
+        if (reset) {
+          const c = u && (await db.prepare("SELECT code FROM creds WHERE user_id = ?").bind(u.id).first());
+          if (!c || !c.code || !same(c.code, await hmac(secret, "code:" + clean(b.o.code)))) return json({ error: "Wrong email or recovery code", code: "wrong_code" }, 401);
+          await db.prepare("UPDATE users SET pin_hash = ?, auth_type = 'pin' WHERE id = ?").bind(await seal(word), u.id).run();
+          const code = await newCode(db, secret, u.id);   // ব্যবহৃত কোড আর চলে না
+          await signOutOthers(db, u.id, now);
+          await db.prepare("DELETE FROM tries WHERE who IN (?, ?)").bind("r:" + email, "e:" + email).run();
+          return profile(u, word, { recovery: code, has_recovery: true });
+        }
+        if (!u || u.auth_type !== "pin" || !u.pin_hash || !(await opens(u.pin_hash, email, word))) {
+          return json({ error: "Wrong email or password", code: "wrong_password" }, 401);
+        }
+        if (!u.pin_hash.startsWith("v3:")) await db.prepare("UPDATE users SET pin_hash = ? WHERE id = ?").bind(await seal(word), u.id).run();
+        await forget();
+        return profile(u, word);
       }
 
-      const known = ["/sync/backup", "/sync/restore", "/profile/avatar", "/sync/schedule"];
-      if (!known.includes(path)) return json({ status: "SmartSur Backup API running", version: 2 }, path === "/" ? 200 : 404);
+      const known = ["/sync/backup", "/sync/restore", "/profile/avatar", "/sync/schedule", "/account/password", "/account/recovery"];
+      if (!known.includes(path)) return json({ status: "SmartSur Backup API running", version: 3 }, path === "/" ? 200 : 404);
       const me = await user();
       if (!me) return json({ ok: false, error: "Unauthorized" }, 401);
 
@@ -158,6 +216,16 @@ export default {
         await db.prepare("UPDATE users SET schedule = ? WHERE id = ?").bind(s, me.uid).run();
         return json({ ok: true, schedule: s });
       }
+
+      if (is("POST", "/account/password")) {
+        const b = await body(2000), word = String((b && b.o.password) || "");
+        if (word.length < MIN_PASSWORD || word.length > 200) return json({ ok: false, error: "Use at least 8 characters", code: "short_password" }, 400);
+        await db.prepare("UPDATE users SET pin_hash = ?, auth_type = 'pin' WHERE id = ?").bind(await seal(word), me.uid).run();
+        await signOutOthers(db, me.uid, now);
+        return json({ ok: true, token: await token(me.uid) });
+      }
+
+      if (is("POST", "/account/recovery")) return json({ ok: true, recovery: await newCode(db, secret, me.uid) });
       return json({ ok: false, error: "Method not allowed" }, 405);
     } catch (e) {
       console.error(e);
