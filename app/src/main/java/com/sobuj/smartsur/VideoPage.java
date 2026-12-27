@@ -422,6 +422,8 @@ final class VideoPage {
         nearOf = t.key();
         nearName.setText(L.s("More from ", "আরও: ") + t.artist);
         android.content.Context app = a.getApplicationContext();
+        String lead = t.artist.split(", | & | x |, | feat")[0].trim();   // অনেক শিল্পী হলে প্রথমজন
+        java.util.List<Track> known = known(t, lead);
         near.load(tok -> {
             YouTube.Info i = YouTube.info(app, t.videoId);
             YouTube.Page p = new YouTube.Page();
@@ -433,10 +435,30 @@ final class VideoPage {
                 }
             }
             // শুধু গানের channel-এর নিজের তালিকা থাকে না; তখন শিল্পীর নামে অ্যাপের সাধারণ খোঁজা
-            if (p.tracks.isEmpty() && tok.isEmpty()) p = YouTube.search(app, t.artist, "");
+            if (p.tracks.isEmpty() && tok.isEmpty()) {
+                try {
+                    p = YouTube.search(app, lead, "");
+                } catch (YouTube.ApiError e) {
+                    p = new YouTube.Page();   // আজকের সীমা শেষ হলে নিচেরটা
+                }
+            }
+            if (p.tracks.isEmpty() && tok.isEmpty()) p.tracks.addAll(known);
             p.tracks.removeIf(x -> x.key().equals(t.key()));
             return p;
         });
+    }
+
+    /** ইন্টারনেট ছাড়াই হাতে থাকা গান: একই শিল্পীর আগে, তারপর তালিকা, শোনা ও পছন্দের বাকিগুলো। */
+    private java.util.List<Track> known(Track t, String lead) {
+        java.util.List<Track> all = new java.util.ArrayList<>(queue), same = new java.util.ArrayList<>(), rest = new java.util.ArrayList<>();
+        all.addAll(Library.resolve(a, Store.recent(a)));
+        all.addAll(Library.resolve(a, Store.favs(a)));
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        seen.add(t.key());
+        for (Track x : all) if (x.online() && seen.add(x.key())) (!lead.isEmpty() && x.artist.contains(lead) ? same : rest).add(x);
+        java.util.Collections.shuffle(rest);
+        same.addAll(rest);
+        return new java.util.ArrayList<>(same.subList(0, Math.min(30, same.size())));
     }
 
     /** লাইক ও কমেন্টের সংখ্যা; না এলে শুধু বোতাম থাকে। */

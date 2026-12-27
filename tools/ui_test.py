@@ -283,9 +283,9 @@ def video_info():
         if find("কমেন্ট দেখুন") is not None: break
         tap("পরের ভিডিও", 5)
     tap("কমেন্ট দেখুন", 6); shot("V2_comments"); check("কমেন্ট আসে", find("লাইক") is not None); back()
-    tap("কাছাকাছি", 8); shot("V3_related"); check("কাছাকাছি গান আসে", find("আরও অপশন") is not None)
+    tap("কাছাকাছি", 8); shot("V3_related"); check("কাছাকাছি গান আসে", find("এখন আনা যাচ্ছে না") is None and sum(" • " in x.get("text", "") for x in nodes()) > 3)
     tap("এরপর", 2); shot("V4_next"); check("এরপর তালিকা", find("queue থেকে সরান") is not None)
-    back(); tap("আগের ভিডিও", 6); tap("কাছাকাছি", 8); shot("V6_related2"); check("আরেকটা গানের কাছাকাছি", find("আরও অপশন") is not None)
+    back(); tap("আগের ভিডিও", 6); tap("কাছাকাছি", 8); shot("V6_related2"); check("আরেকটা গানের কাছাকাছি", find("এখন আনা যাচ্ছে না") is None and sum(" • " in x.get("text", "") for x in nodes()) > 3)
     back(); shot("V5_back"); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None)
 
 def perf():
