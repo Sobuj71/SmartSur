@@ -319,7 +319,7 @@ def backup():
             f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
             if i >= len(f) or f[i].get("text") == v: continue
             x, y = center(f[i]); sh("input", "tap", str(x), str(y)); time.sleep(1); sh("input", "text", v); time.sleep(.5)
-            sh("input", "keyevent", "111"); time.sleep(1)
+            if "mInputShown=true" in sh("dumpsys", "input_method"): back()   # শুধু কীবোর্ড নামে
     def code():
         n = next((x for x in nodes() if re.fullmatch(r"([A-Z2-9]{5}-){3}[A-Z2-9]{5}", x.get("text", ""))), None)
         return n.get("text") if n is not None else None
@@ -368,10 +368,8 @@ def backup():
     check("মেয়াদ শেষে আবার লগইন চায়, ইমেইল মনে থাকে", find("me@test.com") is not None and find("Sign in now") is not None)
     sign(); check("আবার লগইন হয়", find("Backup Now") is not None)
     # পাসওয়ার্ড বদল
-    tap("Change password", 2); fill("second-pass-2", "second-pass-X"); tap("Save password", 2); check("না মিললে নেয় না", find("Same password again") is not None or find("Save password") is not None)
-    back(); tap("Change password", 2) if find("Save password") is None else None
-    f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
-    if f and f[0].get("text"): back(); tap("Change password", 2)
+    tap("Change password", 2); fill("second-pass-2", "second-pass-X"); tap("Save password", 2); check("না মিললে নেয় না", find("Save password") is not None)
+    tap("Cancel", 2); tap("Change password", 2)
     fill("second-pass-2", "second-pass-2"); shot("K7_change"); tap("Save password", 5); check("পাসওয়ার্ড বদলায়, লগইন থাকে", find("Password changed") is not None and find("Backup Now") is not None)
     tap("Backup Now", 5); check("বদলের পর ব্যাকআপ চলে", find("Backup complete") is not None)
     tap("Sign Out", 2); sign(); check("পুরোনো পাসওয়ার্ড চলে না", find("Wrong email or password") is not None)

@@ -303,6 +303,7 @@ public class CloudBackupActivity extends Activity {
                 .setView(box)
                 .setNegativeButton(fromPin ? L.s("Later", "পরে") : L.s("Cancel", "বাতিল"), null)
                 .setPositiveButton(L.s("Save password", "রাখুন"), null).create();
+        d.setCanceledOnTouchOutside(false);   // ভুল ছোঁয়ায় লেখা যেন না হারায়
         d.show();
         Button save = d.getButton(AlertDialog.BUTTON_POSITIVE);
         save.setOnClickListener(v -> {
