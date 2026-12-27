@@ -497,7 +497,7 @@ public class MainActivity extends Activity {
         Page p = new Page();
         LinearLayout v = Ui.col(this);
         Lists.Online on = new Lists.Online(this);
-        String[] region = {"BD", "IN", "US"};
+        String[] region = {"BD", "IN", "PK", "US"};
         FrameLayout box = new FrameLayout(this);
         View home = picks();
         Ui.Pick load = i -> {
@@ -505,7 +505,7 @@ public class MainActivity extends Activity {
             box.addView(i == 0 ? home : on.view);
             if (i > 0) on.load(tok -> YouTube.popular(this, region[i - 1], tok));
         };
-        v.addView(Ui.tabs(this, new String[]{L.s("Picks", "বাছাই"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("World", "বিশ্ব")}, 0, load));
+        v.addView(Ui.tabs(this, new String[]{L.s("Picks", "বাছাই"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("Pakistan", "পাকিস্তান"), L.s("World", "বিশ্ব")}, 0, load));
         v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
         p.view = v;
         p.player = on.adapter::notifyDataSetChanged;

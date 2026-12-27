@@ -200,6 +200,24 @@ public class YTMusicClient {
                 "Darshan Raval Jubin Nautiyal",
                 "Tamil Telugu Top Hits 2026"
             };
+        } else if ("PK".equalsIgnoreCase(region)) {
+            queries = new String[]{
+                "Top Songs Pakistan 2026",
+                "Pakistani Trending Songs 2026",
+                "Coke Studio Pakistan",
+                "Atif Aslam Hits",
+                "Rahat Fateh Ali Khan Hits",
+                "Ali Zafar Hits",
+                "Pakistani Drama OST Hits",
+                "Asim Azhar Young Stunners",
+                "Kaifi Khalil Songs",
+                "Shae Gill Pasoori Hits",
+                "Nusrat Fateh Ali Khan Qawwali",
+                "Punjabi Pakistan Hits 2026",
+                "Urdu Romantic Songs",
+                "Pakistani Indie Acoustic",
+                "New Pakistani Song 2026"
+            };
         } else {
             queries = new String[]{
                 "Top Hits 2026",
