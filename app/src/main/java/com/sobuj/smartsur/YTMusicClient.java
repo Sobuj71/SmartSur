@@ -171,7 +171,7 @@ public class YTMusicClient {
         } else {
             queries = new String[]{"Top Hits 2026", "Global Top Songs 2026", "Trending Music 2026"};
         }
-        List<Track> combined = new ArrayList<>();
+        List<Track> combined = new java.util.ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (String q : queries) {
             try {
