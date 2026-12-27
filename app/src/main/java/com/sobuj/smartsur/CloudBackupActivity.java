@@ -61,7 +61,7 @@ public class CloudBackupActivity extends Activity {
         loginCard.addView(text(L.s("Sign in / Create Account (Email + PIN)", "লগইন বা নতুন অ্যাকাউন্ট (ইমেইল + PIN)"), 15, "#FFFFFF", true));
 
         emailInput = input(L.s("Email address", "ইমেইল"), InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText pinInput = input(L.s("PIN (6+ digits for a new account)", "PIN (নতুন অ্যাকাউন্টে অন্তত ৬ সংখ্যা)"), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        EditText pinInput = input(L.s("PIN (new: 6+ digits)", "PIN (নতুন হলে ৬+ সংখ্যা)"), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         loginCard.addView(emailInput);
         loginCard.addView(pinInput);
 
@@ -82,6 +82,8 @@ public class CloudBackupActivity extends Activity {
                             toast(L.s("Signed in successfully", "লগইন হয়েছে"));
                             refreshUi();
                             pinInput.setText("");
+                            android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                            im.hideSoftInputFromWindow(scroll.getWindowToken(), 0);
                             sync(false);   // লগইনের পরই ক্লাউডের সাথে মেলানো
                         } else {
                             toast(problem(res));
@@ -202,7 +204,7 @@ public class CloudBackupActivity extends Activity {
                     JSONObject r = BackupClient.uploadAvatar(this, null, bmp);
                     runOnUiThread(() -> {
                         if (r.optBoolean("ok", false)) {
-                            avatarView.setImageBitmap(BackupClient.decodeAvatar(BackupClient.getAvatarBase64(this)));
+                            refreshUi();
                             toast(L.s("Profile picture updated", "ছবি রাখা হয়েছে"));
                             setStatus(L.s("Picture saved", "ছবি রাখা হয়েছে"));
                         } else {
@@ -335,7 +337,15 @@ public class CloudBackupActivity extends Activity {
         if (signedIn) {
             emailText.setText(email);
             Bitmap av = BackupClient.decodeAvatar(BackupClient.getAvatarBase64(this));
-            if (av != null) avatarView.setImageBitmap(av);
+            avatarView.setPadding(0, 0, 0, 0);
+            avatarView.setImageTintList(null);
+            if (av != null) {
+                avatarView.setImageBitmap(av);
+            } else {
+                avatarView.setPadding(dp(16), dp(16), dp(16), dp(16));
+                avatarView.setImageResource(R.drawable.ic_person);
+                avatarView.setImageTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#8FA3B0")));
+            }
 
             long last = getSharedPreferences("smartsur_cloud_prefs", MODE_PRIVATE).getLong("last_backup_at", 0);
             int size = getSharedPreferences("smartsur_cloud_prefs", MODE_PRIVATE).getInt("last_backup_size", 0);
