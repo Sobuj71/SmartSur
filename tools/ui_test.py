@@ -276,6 +276,7 @@ def smooth_video():
 
 def video_info():
     """YouTube player: লাইক-কমেন্টের সংখ্যা, কমেন্টের পাতা, আর নিচের দুই পাতা।"""
+    sh("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")   # Android-এর একবারের বার্তা
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(9)
     n = find("ঝটপট বাছাই"); size = re.findall(r"\d+", sh("wm", "size")); w, h = int(size[0]), int(size[1])
     y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .05))); time.sleep(12); shot("V1_page")
