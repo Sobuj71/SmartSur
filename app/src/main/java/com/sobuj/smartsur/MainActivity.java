@@ -1603,7 +1603,7 @@ public class MainActivity extends Activity {
     }
 
     private void restoreQueue() {
-        return; // অ্যাপ ওপেন করলে আগেরবারের লোকাল গান অটোমেটিক মিনি-প্লেয়ারে লোড হবে না
+        if (true) return;
         restored = true;
         List<String> keys = Store.strings(this, "queue");
         int i = (int) Store.num(this, "queue_i", -1);
