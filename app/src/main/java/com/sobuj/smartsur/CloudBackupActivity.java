@@ -185,6 +185,7 @@ public class CloudBackupActivity extends Activity {
 
     private void form(int m) {
         mode = m;
+        passInput.setText("");   // আগের পাতার পাসওয়ার্ড যেন নতুনটার সাথে না মেশে
         codeInput.setVisibility(m == RESET ? View.VISIBLE : View.GONE);
         formTitle.setText(m == LOGIN ? L.s("Sign in", "লগইন") : m == SIGNUP ? L.s("Create account", "নতুন অ্যাকাউন্ট") : L.s("Forgot password", "পাসওয়ার্ড ভুলে গেছি"));
         formNote.setText(m == LOGIN ? L.s("Had a PIN before? Type it as the password once.", "আগে PIN ছিল? পাসওয়ার্ডের ঘরে সেটাই একবার দিন।")
