@@ -39,11 +39,9 @@ public class CloudBackupActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.parseColor("#0B0F14"));
         scroll.setFillViewport(true);
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20), dp(24), dp(20), dp(28));
@@ -82,6 +80,7 @@ public class CloudBackupActivity extends Activity {
                         if (res.has("token")) {
                             toast("Signed in successfully");
                             refreshUi();
+                            doRestore(); // লগইন সফল হলেই অটো-রিস্টোর
                         } else {
                             toast(res.optString("error", "Login failed"));
                             setStatus("Login failed");
@@ -100,11 +99,9 @@ public class CloudBackupActivity extends Activity {
 
         // Account Card (shown when signed in)
         accountCard = card();
-
         LinearLayout profileRow = new LinearLayout(this);
         profileRow.setOrientation(LinearLayout.HORIZONTAL);
         profileRow.setGravity(Gravity.CENTER_VERTICAL);
-
         avatarView = new ImageView(this);
         avatarView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         GradientDrawable avatarBg = new GradientDrawable();
@@ -163,6 +160,7 @@ public class CloudBackupActivity extends Activity {
         btnLogout.setTextColor(Color.parseColor("#F87171"));
         btnLogout.setOnClickListener(v -> {
             BackupClient.clearSession(this);
+            avatarView.setImageDrawable(null);
             toast("Signed out");
             refreshUi();
         });
@@ -173,7 +171,6 @@ public class CloudBackupActivity extends Activity {
         accountCard.addView(btnLogout);
 
         root.addView(accountCard);
-
         setContentView(scroll);
         refreshUi();
     }
@@ -219,12 +216,8 @@ public class CloudBackupActivity extends Activity {
         setStatus("Backing up...");
         new Thread(() -> {
             try {
-                // Sample payload containing schedule & timestamp; can be wired to Store exports
-                JSONObject payload = new JSONObject()
-                        .put("app", "SmartSur")
-                        .put("saved_at", System.currentTimeMillis())
-                        .put("schedule", BackupClient.getSchedule(this));
-                JSONObject res = BackupClient.uploadBackup(this, payload.toString());
+                String storeJson = BackupClient.exportStoreJson(this);
+                JSONObject res = BackupClient.uploadBackup(this, storeJson);
                 runOnUiThread(() -> {
                     if (res.optBoolean("ok", false)) {
                         toast("Backup complete");
@@ -256,7 +249,8 @@ public class CloudBackupActivity extends Activity {
                             toast("No backup found yet");
                             setStatus("No cloud backup yet");
                         } else {
-                            toast("Backup restored (" + res.optInt("size_bytes", 0) + " bytes)");
+                            int items = BackupClient.importStoreJson(this, data);
+                            toast("Backup restored (" + items + " items)");
                             setStatus("Restore successful");
                         }
                     } else {
@@ -300,6 +294,9 @@ public class CloudBackupActivity extends Activity {
         accountCard.setVisibility(signedIn ? View.VISIBLE : View.GONE);
         if (signedIn) {
             emailText.setText(email);
+            Bitmap av = BackupClient.decodeAvatar(BackupClient.getAvatarBase64(this));
+            if (av != null) avatarView.setImageBitmap(av);
+
             long last = getSharedPreferences("smartsur_cloud_prefs", MODE_PRIVATE).getLong("last_backup_at", 0);
             int size = getSharedPreferences("smartsur_cloud_prefs", MODE_PRIVATE).getInt("last_backup_size", 0);
             if (last > 0) {
@@ -344,18 +341,17 @@ public class CloudBackupActivity extends Activity {
     private EditText input(String hint, int type) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setHintTextColor(Color.parseColor("#64748B"));
+        e.setHintTextColor(Color.parseColor("#6B7F8E"));
         e.setTextColor(Color.WHITE);
         e.setInputType(type);
         e.setPadding(dp(14), dp(12), dp(14), dp(12));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
-        bg.setColor(Color.parseColor("#0B0F14"));
-        bg.setStroke(dp(1), Color.parseColor("#243240"));
+        bg.setColor(Color.parseColor("#1B2632"));
         e.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(10);
+        lp.topMargin = dp(12);
         e.setLayoutParams(lp);
         return e;
     }
@@ -367,11 +363,11 @@ public class CloudBackupActivity extends Activity {
         b.setTextColor(Color.parseColor("#062318"));
         b.setTypeface(null, Typeface.BOLD);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(12));
+        bg.setCornerRadius(dp(14));
         bg.setColor(Color.parseColor("#10B981"));
         b.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(12);
         b.setLayoutParams(lp);
         return b;
@@ -383,12 +379,12 @@ public class CloudBackupActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(12));
+        bg.setCornerRadius(dp(14));
         bg.setColor(Color.parseColor("#1B2632"));
         b.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
-        lp.topMargin = dp(8);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
         b.setLayoutParams(lp);
         return b;
     }
@@ -398,23 +394,31 @@ public class CloudBackupActivity extends Activity {
         b.setText(label);
         b.setAllCaps(false);
         b.setTextSize(12);
+        b.setOnClickListener(v -> setSchedule(key));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), 1f);
         lp.rightMargin = dp(6);
         b.setLayoutParams(lp);
-        b.setOnClickListener(v -> setSchedule(key));
         return b;
     }
 
-    private TextView text(String s, int sp, String color, boolean bold) {
+    private TextView text(String s, int sp, String hex, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(sp);
-        t.setTextColor(Color.parseColor(color));
+        t.setTextColor(Color.parseColor(hex));
         if (bold) t.setTypeface(null, Typeface.BOLD);
         return t;
     }
 
-    private void setStatus(String s) { statusText.setText(s); }
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
-    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+    private void setStatus(String s) {
+        statusText.setText(s);
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
 }
