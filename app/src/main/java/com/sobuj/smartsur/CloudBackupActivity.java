@@ -63,7 +63,7 @@ public class CloudBackupActivity extends Activity {
         root.addView(title);
 
         statusText = text(L.s("Favorites, playlists, history, lyrics and settings", "পছন্দ, প্লেলিস্ট, হিস্টরি, গানের কথা ও সেটিংস"), 13, "#8FA3B0", false);
-        statusText.setPadding(0, dp(4), 0, dp(18));
+        statusText.setPadding(0, dp(4), 0, dp(16));
         root.addView(statusText);
 
         // Login Card (shown when signed out)
@@ -71,7 +71,7 @@ public class CloudBackupActivity extends Activity {
         formTitle = text("", 17, "#FFFFFF", true);
         loginCard.addView(formTitle);
         formNote = text("", 13, "#8FA3B0", false);
-        formNote.setPadding(0, dp(6), 0, 0);
+        formNote.setPadding(0, dp(8), 0, 0);
         loginCard.addView(formNote);
         emailInput = input(L.s("Email address", "ইমেইল"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         codeInput = input(L.s("Recovery code", "উদ্ধার কোড"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -122,7 +122,7 @@ public class CloudBackupActivity extends Activity {
         accountCard.addView(profileRow);
 
         lastBackupText = text(L.s("Last backup: Never", "শেষ ব্যাকআপ: এখনো হয়নি"), 13, "#9FB0BE", false);
-        lastBackupText.setPadding(0, dp(16), 0, dp(10));
+        lastBackupText.setPadding(0, dp(16), 0, dp(12));
         accountCard.addView(lastBackupText);
 
         // Backup & Restore buttons
@@ -267,7 +267,7 @@ public class CloudBackupActivity extends Activity {
         t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         t.setGravity(Gravity.CENTER);
         t.setTextIsSelectable(true);
-        t.setPadding(dp(16), dp(22), dp(16), dp(10));
+        t.setPadding(dp(16), dp(24), dp(16), dp(12));
         AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(L.s("Save your recovery code", "উদ্ধার কোডটা লিখে রাখুন"))
                 .setMessage(L.s("If you forget your password, only this code can set a new one. It is shown once. Write it down somewhere safe and don't share it.",
@@ -360,7 +360,7 @@ public class CloudBackupActivity extends Activity {
     private TextView link() {
         TextView t = text("", 14, "#10B981", true);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(8), dp(14), dp(8), dp(6));
+        t.setPadding(dp(8), dp(16), dp(8), dp(8));
         return t;
     }
 
@@ -564,7 +564,7 @@ public class CloudBackupActivity extends Activity {
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(18), dp(18), dp(18), dp(18));
+        c.setPadding(dp(16), dp(16), dp(16), dp(16));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(18));
         bg.setColor(Color.parseColor("#131B24"));
@@ -583,7 +583,7 @@ public class CloudBackupActivity extends Activity {
         e.setHintTextColor(Color.parseColor("#6B7F8E"));
         e.setTextColor(Color.WHITE);
         e.setInputType(type);
-        e.setPadding(dp(14), dp(12), dp(14), dp(12));
+        e.setPadding(dp(16), dp(12), dp(16), dp(12));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
         bg.setColor(Color.parseColor("#1B2632"));
@@ -634,7 +634,7 @@ public class CloudBackupActivity extends Activity {
         b.setAllCaps(false);
         b.setTextSize(12);
         b.setOnClickListener(v -> setSchedule(key));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1f);
         lp.rightMargin = dp(6);
         b.setLayoutParams(lp);
         return b;

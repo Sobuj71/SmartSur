@@ -26,7 +26,7 @@ final class Lists {
         l.setDivider(null);
         l.setSelector(android.R.color.transparent);
         l.setClipToPadding(false);
-        l.setPadding(0, Ui.dp(6), 0, Ui.dp(12));
+        l.setPadding(0, Ui.dp(8), 0, Ui.dp(12));
         l.setFastScrollEnabled(false);
         return l;
     }
@@ -92,9 +92,9 @@ final class Lists {
 
         Row(MainActivity a) {
             root = Ui.row(a);
-            root.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(6), Ui.dp(8));
+            root.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(8), Ui.dp(8));
             FrameLayout box = new FrameLayout(a);
-            Ui.clip(box, 4);
+            Ui.clip(box, 12);
             box.setBackgroundColor(Ui.SURFACE);
             art = new Pic(a);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -206,7 +206,7 @@ final class Lists {
         QRow(MainActivity a) {
             root = Ui.row(a);
             root.setTag(this);
-            root.setPadding(Ui.dp(18), Ui.dp(8), Ui.dp(10), Ui.dp(8));
+            root.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(12), Ui.dp(8));
             FrameLayout f = new FrameLayout(a);
             Ui.clip(f, 5);
             art = new Pic(a);
@@ -214,9 +214,9 @@ final class Lists {
             f.addView(art, Ui.fill());
             bars = Ui.icon(a, R.drawable.ic_bars, 0xFFFFFFFF, null, null);
             bars.setBackgroundColor(0x8C000000);
-            bars.setPadding(Ui.dp(11), Ui.dp(11), Ui.dp(11), Ui.dp(11));
+            bars.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(12), Ui.dp(12));
             f.addView(bars, Ui.fill());
-            root.addView(f, Ui.lp(Ui.dp(50), Ui.dp(50)));
+            root.addView(f, Ui.lp(Ui.dp(48), Ui.dp(48)));
             LinearLayout c = Ui.col(a);
             title = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
             sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
@@ -226,11 +226,11 @@ final class Lists {
             p.setMarginStart(Ui.dp(15));
             root.addView(c, p);
             remove = Ui.icon(a, R.drawable.ic_close, Ui.SUB, L.s("Remove from queue", "queue থেকে সরান"), x -> { });
-            remove.setPadding(Ui.dp(11), Ui.dp(12), Ui.dp(11), Ui.dp(12));
-            root.addView(remove, Ui.lp(Ui.dp(40), Ui.dp(42)));
+            remove.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(12), Ui.dp(12));
+            root.addView(remove, Ui.lp(Ui.dp(48), Ui.dp(48)));
             handle = Ui.icon(a, R.drawable.ic_drag, Ui.SUB, null, null);
-            handle.setPadding(Ui.dp(8), Ui.dp(9), Ui.dp(8), Ui.dp(9));
-            root.addView(handle, Ui.lp(Ui.dp(40), Ui.dp(42)));
+            handle.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
+            root.addView(handle, Ui.lp(Ui.dp(48), Ui.dp(48)));
         }
     }
 
@@ -320,7 +320,7 @@ final class Lists {
             list = list(a);
             more = Ui.pill(a, L.s("Show more", "আরও দেখান"), false, v -> run(next));
             LinearLayout foot = Ui.col(a);
-            foot.addView(more, Ui.lp(-1, -2, 16, 10, 16, 10));
+            foot.addView(more, Ui.lp(-1, -2, 16, 12, 16, 12));
             if (head != null) list.addHeaderView(head, null, false);
             list.addFooterView(foot, null, false);
             list.setAdapter(adapter);

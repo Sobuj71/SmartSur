@@ -44,7 +44,7 @@ final class Ui {
 
     static String[] themes() { return new String[]{L.s("Dark", "গাঢ়"), L.s("Pure black", "পুরো কালো"), L.s("Light", "হালকা")}; }
     static String[] accentNames() { return new String[]{L.s("Cyan", "সায়ান"), L.s("Blue", "নীল"), L.s("Violet", "বেগুনি"), L.s("Magenta", "ম্যাজেন্টা"), L.s("Orange", "কমলা"), L.s("Green", "সবুজ")}; }
-    static final int[] ACCENTS = {0xFF22D3EE, 0xFF5B9BFF, 0xFFA07BF5, 0xFFD85BEB, 0xFFF08A3C, 0xFF3DDC84};
+    static final int[] ACCENTS = {0xFF22D3EE, 0xFF5B9BFF, 0xFFA07BF5, 0xFFD85BEB, 0xFFF08A3C, 0xFF1ED760};
     private static final int[] ACCENTS_LIGHT =
             {0xFF0E7490, 0xFF2563EB, 0xFF6D3FD0, 0xFFA21CAF, 0xFFB45309, 0xFF15803D};
 
@@ -56,7 +56,7 @@ final class Ui {
         L.init(c);
         density = c.getResources().getDisplayMetrics().density;
         int theme = (int) Store.num(c, "theme", 0);
-        int a = (int) Store.num(c, "accent", 0);
+        int a = (int) Store.num(c, "accent", 5);
         light = theme == 2;
         ACCENT = light ? ACCENTS_LIGHT[a] : ACCENTS[a];
         ON_ACCENT = light ? Color.WHITE : 0xFF0B0E1E;
@@ -112,10 +112,15 @@ final class Ui {
                 : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
     }
 
+    /** চার মাপের অক্ষর: শিরোনাম ২২, মূল ১৬, সহায়ক ১৪, ছোট ১২। বড় সংখ্যা যেমন আছে তেমন। */
+    static float size(float sp) {
+        return sp >= 28 || sp < 9 ? sp : sp >= 19 ? 22 : sp >= 15 ? 16 : sp >= 13 ? 14 : 12;
+    }
+
     static TextView text(Context c, CharSequence s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(sp);
+        t.setTextSize(size(sp));
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return t;
@@ -164,21 +169,21 @@ final class Ui {
     static ImageView circle(Context c, int res, String label, View.OnClickListener l) {
         ImageView v = icon(c, res, TEXT, label, l);
         v.setBackground(ripple(null, 24));
-        v.setPadding(dp(10), dp(10), dp(10), dp(10));
+        v.setPadding(dp(12), dp(12), dp(12), dp(12));
         return v;
     }
 
     static ImageView capsule(Context c, int res, String label, View.OnClickListener l) {
         ImageView v = icon(c, res, TEXT, label, l);
         v.setBackground(ripple(glass(21, false), 21));
-        v.setPadding(dp(10), dp(10), dp(10), dp(10));
+        v.setPadding(dp(12), dp(12), dp(12), dp(12));
         return v;
     }
 
     /** বড় ভরাট গোল বোতাম: গাঢ় থিমে সাদা, হালকায় কালো। */
     static ImageView playDisc(Context c, String label, View.OnClickListener l) {
-        ImageView v = icon(c, R.drawable.ic_play, BG, label, l);
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(BG, 50)), round(light ? TEXT : 0xFFFFFFFF, 40), null));
+        ImageView v = icon(c, R.drawable.ic_play, ON_ACCENT, label, l);
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(ON_ACCENT, 50)), round(ACCENT, 40), null));
         v.setPadding(dp(20), dp(20), dp(20), dp(20));
         press(v);
         return v;
@@ -188,7 +193,7 @@ final class Ui {
     static LinearLayout chip(Context c, int res, String s, String label, View.OnClickListener l) {
         LinearLayout r = row(c);
         r.setGravity(Gravity.CENTER);
-        r.setPadding(dp(14), 0, dp(15), 0);
+        r.setPadding(dp(16), 0, dp(16), 0);
         r.setBackground(ripple(round(alpha(TEXT, light ? 20 : 30), 20), 20));
         if (res != 0) {
             ImageView i = icon(c, res, TEXT, null, null);
@@ -220,7 +225,7 @@ final class Ui {
         s.setProgressDrawable(d);
         s.setThumb(dot);
         s.setSplitTrack(false);
-        s.setPadding(dp(24), dp(10), dp(24), dp(6));
+        s.setPadding(dp(24), dp(12), dp(24), dp(8));
     }
 
     static TextView big(Context c) {
@@ -390,10 +395,11 @@ final class Ui {
     }
 
     static TextView pill(Context c, String s, boolean on, View.OnClickListener l) {
-        TextView t = text(c, s, 14, on ? BG : TEXT, true);
+        TextView t = text(c, s, 14, on ? ON_ACCENT : TEXT, true);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(14), dp(9), dp(14), dp(9));
-        t.setBackground(ripple(on ? round(TEXT, 8) : glass(8, false), 8));
+        t.setPadding(dp(16), dp(8), dp(16), dp(8));
+        t.setMinHeight(dp(48));
+        t.setBackground(ripple(on ? round(ACCENT, 24) : glass(24, false), 24));
         t.setOnClickListener(l);
         return t;
     }
@@ -453,7 +459,7 @@ final class Ui {
         HorizontalScrollView sc = new HorizontalScrollView(c);
         sc.setHorizontalScrollBarEnabled(false);
         LinearLayout row = row(c);
-        row.setPadding(dp(16), dp(6), dp(8), dp(10));
+        row.setPadding(dp(16), dp(8), dp(8), dp(12));
         List<TextView> cells = new ArrayList<>();
         Pick mark = i -> {
             for (int k = 0; k < cells.size(); k++) {
@@ -513,7 +519,7 @@ final class Ui {
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(32), dp(48), dp(32), dp(48));
         ImageView i = icon(c, icon, SUB, null, null);
-        i.setPadding(dp(18), dp(18), dp(18), dp(18));
+        i.setPadding(dp(16), dp(16), dp(16), dp(16));
         i.setBackground(glass(40, true));
         b.addView(i, lp(dp(80), dp(80)));
         TextView t = text(c, title, 18, TEXT, true);
@@ -541,7 +547,7 @@ final class Ui {
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
             LinearLayout box = col(a);
             box.setBackground(sheet());
-            box.setPadding(0, dp(18), 0, dp(12));
+            box.setPadding(0, dp(16), 0, dp(12));
             TextView t = text(a, title, 17, TEXT, true);
             t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);

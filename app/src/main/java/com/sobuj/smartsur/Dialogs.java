@@ -30,7 +30,7 @@ final class Dialogs {
         big.setGravity(Gravity.CENTER);
         at.setGravity(Gravity.CENTER);
         c.addView(big, Ui.lp(-1, -2));
-        c.addView(at, Ui.lp(-1, -2, 0, 2, 0, 14));
+        c.addView(at, Ui.lp(-1, -2, 0, 2, 0, 16));
         int left = s.sleepAt() > 0 ? (int) Math.max(1, (s.sleepAt() - System.currentTimeMillis() + 59999) / 60000) : 30;
         int[] min = {Math.min(120, left)};
         boolean[] end = {s.sleepAtEnd()};
@@ -90,7 +90,7 @@ final class Dialogs {
             g.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
             r.addView(Ui.pill(a, Ui.times(v / 100f), false, x -> set(sp, v)), g);
         }
-        c.addView(r, Ui.lp(-1, -2, 0, 6, 0, 10));
+        c.addView(r, Ui.lp(-1, -2, 0, 8, 0, 12));
         c.addView(Ui.pill(a, L.s("Reset to normal", "স্বাভাবিকে ফেরান"), false, v -> { set(sp, 100); set(pi, 100); }), Ui.lp(-1, -2, 4, 0, 4, 8));
         new Ui.Sheet(a, L.s("Speed & pitch", "গতি ও পিচ"), null).view(c).show();
     }
@@ -103,7 +103,7 @@ final class Dialogs {
         int cur = (int) Store.num(a, key, 100);
         TextView val = Ui.text(a, Ui.times(cur / 100f), 15, Ui.ACCENT, true);
         h.addView(val);
-        c.addView(h, Ui.lp(-1, -2, 4, 6, 4, 4));
+        c.addView(h, Ui.lp(-1, -2, 4, 8, 4, 4));
         SeekBar s = Ui.slider(a, 30, (cur - 50) / 5, v -> { });
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int v, boolean user) {
@@ -115,7 +115,7 @@ final class Dialogs {
             @Override public void onStartTrackingTouch(SeekBar b) { }
             @Override public void onStopTrackingTouch(SeekBar b) { }
         });
-        c.addView(s, Ui.lp(-1, -2, 0, 0, 0, 10));
+        c.addView(s, Ui.lp(-1, -2, 0, 0, 0, 12));
         return s;
     }
 
@@ -158,7 +158,7 @@ final class Dialogs {
             }), Ui.lp(-2, -2, 0, 0, 8, 0));
         }
         hs.addView(presets);
-        c.addView(hs, Ui.lp(-1, -2, 0, 4, 0, 14));
+        c.addView(hs, Ui.lp(-1, -2, 0, 4, 0, 16));
         for (int b = 0; b < n; b++) {
             int band = b, hz = eq.getCenterFreq((short) b) / 1000;
             bars[b] = band(a, c, hz >= 1000 ? hz / 1000 + " kHz" : hz + " Hz", hi - lo, fx.level(b) - lo,
@@ -321,7 +321,7 @@ final class Dialogs {
         e.setTextColor(Ui.TEXT);
         e.setHintTextColor(Ui.SUB);
         e.setBackground(Ui.glass(14, true));
-        e.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
+        e.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
         Ui.Sheet s = new Ui.Sheet(a, title, null);
         s.view(e).buttons(L.s("Cancel", "বাতিল"), null, ok, () -> {
             String n = e.getText().toString().trim();

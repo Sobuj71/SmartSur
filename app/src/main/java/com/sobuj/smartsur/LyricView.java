@@ -67,7 +67,7 @@ final class LyricView extends FrameLayout {
         box.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1f));
         foot = Ui.row(a);
         foot.setGravity(Gravity.CENTER);
-        foot.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(14));
+        foot.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(16));
         box.addView(foot);
         addView(box, Ui.fill());
     }
@@ -133,7 +133,7 @@ final class LyricView extends FrameLayout {
 
     private void draw() {
         col.removeAllViews();
-        col.setPadding(0, Ui.dp(18), 0, timed || marks != null ? Ui.dp(220) : Ui.dp(24));
+        col.setPadding(0, Ui.dp(16), 0, timed || marks != null ? Ui.dp(220) : Ui.dp(24));
         for (int i = 0; i < lines.size(); i++) {
             int k = i;
             String s = lines.get(i).text;
@@ -234,7 +234,7 @@ final class LyricView extends FrameLayout {
         e.setMinLines(6);
         e.setMaxLines(10);
         e.setBackground(Ui.glass(10, false));
-        e.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
+        e.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
         Ui.Sheet s = new Ui.Sheet(a, L.s("Lyrics", "গানের কথা"), t.title);
         s.view(e).buttons(L.s("Cancel", "বাতিল"), null, L.s("Save", "রাখুন"), () -> {
             String n = e.getText().toString().trim();
@@ -291,7 +291,7 @@ final class LyricView extends FrameLayout {
             a.toast(L.s("Lyrics synced", "গানের কথা মিলে গেছে"));
             keep(track, b.toString());
         });
-        tap.setPadding(Ui.dp(18), Ui.dp(16), Ui.dp(18), Ui.dp(16));
+        tap.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
         foot.addView(tap, Ui.lp(-2, -2, 4, 0, 4, 0));
         step();
     }

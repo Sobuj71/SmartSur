@@ -77,15 +77,15 @@ final class NowPlaying {
         seg.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 18), 21));
         ImageView song = Ui.icon(a, R.drawable.ic_headphones, Ui.TEXT, null, null);
         song.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 60), 21));
-        song.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(9));
-        seg.addView(song, Ui.lp(Ui.dp(58), Ui.dp(42)));
+        song.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
+        seg.addView(song, Ui.lp(Ui.dp(56), Ui.dp(48)));
         ImageView clip = Ui.icon(a, R.drawable.ic_video, Ui.alpha(Ui.TEXT, 170), L.s("Find the video", "এই গানের ভিডিও খুঁজুন"), v -> {
             Track t = a.current();
             if (t != null) a.openSearch(t.artist.equals(Library.unknown()) ? t.title : t.title + " " + t.artist, 1);
         });
-        clip.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(9));
-        seg.addView(clip, Ui.lp(Ui.dp(58), Ui.dp(42)));
-        mid.addView(seg, Ui.frame(-2, Ui.dp(42), Gravity.CENTER));
+        clip.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
+        seg.addView(clip, Ui.lp(Ui.dp(56), Ui.dp(48)));
+        mid.addView(seg, Ui.frame(-2, Ui.dp(48), Gravity.CENTER));
         from = Ui.oneLine(Ui.text(a, L.s("Live radio", "লাইভ রেডিও"), 15, Ui.TEXT, true));
         mid.addView(from, Ui.frame(-2, -2, Gravity.CENTER));
         LinearLayout.LayoutParams mp = Ui.grow();
@@ -125,7 +125,7 @@ final class NowPlaying {
 
         // বড় নাম; চাপলে শিল্পীর সব গান
         LinearLayout nr = Ui.row(a);
-        nr.setPadding(Ui.dp(24), Ui.dp(2), Ui.dp(20), Ui.dp(14));
+        nr.setPadding(Ui.dp(24), Ui.dp(2), Ui.dp(20), Ui.dp(16));
         nr.setOnTouchListener(new Hold(false));
         nr.setOnClickListener(v -> {
             Track t = a.current();
@@ -147,7 +147,7 @@ final class NowPlaying {
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout acts = Ui.row(a);
-        acts.setPadding(Ui.dp(24), 0, Ui.dp(14), 0);
+        acts.setPadding(Ui.dp(24), 0, Ui.dp(16), 0);
         LinearLayout like = Ui.chip(a, R.drawable.ic_heart_off, null, L.s("Favorite", "পছন্দ"), v -> {
             if (a.current() != null) a.toggleFav(a.current());
         });
@@ -196,7 +196,7 @@ final class NowPlaying {
         // চালানোর বোতাম
         LinearLayout ctl = Ui.row(a);
         ctl.setGravity(Gravity.CENTER);
-        ctl.setPadding(Ui.dp(10), Ui.dp(4), Ui.dp(10), Ui.dp(tall ? 14 : 2));
+        ctl.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(tall ? 14 : 2));
         shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, L.s("Shuffle", "এলোমেলো"), v -> with(PlayerService::toggleShuffle));
         repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, L.s("Repeat", "বারবার"), v -> with(PlayerService::cycleRepeat));
         play = Ui.playDisc(a, L.s("Play or pause", "চালান বা থামান"), v -> with(PlayerService::toggle));
@@ -209,7 +209,7 @@ final class NowPlaying {
 
         // ওপরের ছোট শিরোনাম, তালিকা পুরো উঠলে দেখা যায়
         compact = Ui.row(a);
-        compact.setPadding(Ui.dp(72), 0, Ui.dp(10), 0);
+        compact.setPadding(Ui.dp(72), 0, Ui.dp(12), 0);
         LinearLayout ct = Ui.col(a);
         thumbTitle = Ui.oneLine(Ui.text(a, "", 16, Ui.TEXT, true));
         thumbSub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
@@ -251,7 +251,7 @@ final class NowPlaying {
 
         LinearLayout up = Ui.col(a);
         hr = Ui.row(a);
-        hr.setPadding(Ui.dp(18), 0, Ui.dp(8), 0);
+        hr.setPadding(Ui.dp(16), 0, Ui.dp(8), 0);
         count = Ui.text(a, "", 14, Ui.SUB, false);
         hr.addView(count, Ui.grow());
         hr.addView(Ui.icon(a, R.drawable.ic_playlist_add, Ui.TEXT, L.s("Save queue as playlist", "queue প্লেলিস্ট হিসেবে রাখুন"), v -> Dialogs.saveQueue(a)), sq(44));
@@ -268,7 +268,7 @@ final class NowPlaying {
         near = new Lists.Tracks(a, null);
         android.widget.ListView nl = Lists.list(a);
         LinearLayout nh = Ui.row(a);
-        nh.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(12), Ui.dp(8));
+        nh.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(12), Ui.dp(8));
         TextView nt = Ui.text(a, L.s("More like this", "এর কাছাকাছি গান"), 20, Ui.TEXT, true);
         nh.addView(nt, Ui.grow());
         nh.addView(Ui.pill(a, L.s("Search online", "অনলাইনে খুঁজুন"), false, v -> { if (a.current() != null) a.openSearch(a.current().title, 1); }));
@@ -292,7 +292,7 @@ final class NowPlaying {
     private static LinearLayout.LayoutParams cell() { return new LinearLayout.LayoutParams(0, Ui.dp(50), 1f); }
     private ImageView skip(int res, String label, View.OnClickListener l) {
         ImageView v = Ui.icon(a, res, Ui.TEXT, label, l);
-        v.setPadding(Ui.dp(7), Ui.dp(7), Ui.dp(7), Ui.dp(7));
+        v.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
         Ui.press(v);
         return v;
     }
@@ -612,7 +612,7 @@ final class NowPlaying {
         boolean fav = Store.isFav(a, t.key());
         Ui.tint(heart, fav ? R.drawable.ic_heart : R.drawable.ic_heart_off, fav ? Ui.HEART : Ui.TEXT);
         Ui.tint(miniPlay, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
-        Ui.tint(play, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.BG);
+        Ui.tint(play, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.ON_ACCENT);
         int r = s.getRepeat();
         Ui.tint(repeat, r == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
                 r == PlayerService.REPEAT_OFF ? Ui.alpha(Ui.TEXT, 120) : Ui.TEXT);

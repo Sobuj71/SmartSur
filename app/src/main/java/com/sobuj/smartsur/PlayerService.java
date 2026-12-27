@@ -648,7 +648,7 @@ public class PlayerService extends Service {
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.setSmallIcon(R.drawable.ic_note)
                 .setLargeIcon(art)
-                .setColor(0xFF22D3EE)
+                .setColor(Ui.ACCENTS[5])
                 .setContentTitle(t.title)
                 .setContentText(t.artist)
                 .setContentIntent(open)
