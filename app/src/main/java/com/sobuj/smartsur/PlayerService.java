@@ -33,12 +33,13 @@ import java.util.List;
 /** ব্যাকগ্রাউন্ডে গান চালানো, queue, sleep timer, speed ও নোটিফিকেশন। */
 public class PlayerService extends Service {
 
-    static final String CHANNEL = "playback";
+    static final String CHANNEL = "playback2";   // আগেরটা "নীরব" ছিল; অনেক ফোন নীরব নোটিফিকেশন লক স্ক্রিনে দেখায় না
     static final int NOTIF_ID = 1;
     static final String ACTION_PREV = "com.sobuj.smartsur.PREV";
     static final String ACTION_TOGGLE = "com.sobuj.smartsur.TOGGLE";
     static final String ACTION_NEXT = "com.sobuj.smartsur.NEXT";
     static final String ACTION_CLOSE = "com.sobuj.smartsur.CLOSE";
+    private static final String LIKE = "like", CLOSE = "close";   // লক স্ক্রিন ও প্যানেলের বাড়তি বোতাম
     static final int REPEAT_OFF = 0, REPEAT_ALL = 1, REPEAT_ONE = 2;
 
     public interface Listener {
@@ -117,6 +118,17 @@ public class PlayerService extends Service {
             @Override public void onSkipToNext() { if (extActive && extNext != null) extNext.run(); else next(); }
             @Override public void onSkipToPrevious() { if (extActive && extPrev != null) extPrev.run(); else prev(); }
             @Override public void onSeekTo(long pos) { seekTo((int) pos); }
+            @Override public void onCustomAction(String a, android.os.Bundle x) {
+                if (extActive) return;
+                if (CLOSE.equals(a)) {
+                    close();
+                } else if (LIKE.equals(a) && current() != null) {
+                    Store.remember(PlayerService.this, current());
+                    Store.toggleFav(PlayerService.this, current().key());
+                    publish();
+                    if (listener != null) listener.onChanged();
+                }
+            }
         });
         registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
     }
@@ -124,8 +136,14 @@ public class PlayerService extends Service {
     private void channel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(
-                    CHANNEL, L.s("Playback", "গান চালানো"), NotificationManager.IMPORTANCE_LOW);
-            getSystemService(NotificationManager.class).createNotificationChannel(ch);
+                    CHANNEL, L.s("Playback", "গান চালানো"), NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setSound(null, null);   // আওয়াজ বা কাঁপুনি নয়, শুধু দেখা যাবে
+            ch.enableVibration(false);
+            ch.setShowBadge(false);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            NotificationManager m = getSystemService(NotificationManager.class);
+            m.createNotificationChannel(ch);
+            m.deleteNotificationChannel("playback");
         }
     }
 
@@ -477,6 +495,7 @@ public class PlayerService extends Service {
         clearSleep();
         session.setActive(false);
         stopForeground(true);
+        getSystemService(NotificationManager.class).cancel(NOTIF_ID);
         foreground = false;
         stopSelf();
         if (listener != null) listener.onChanged();
@@ -517,15 +536,19 @@ public class PlayerService extends Service {
         MediaMetadata.Builder m = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, t.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist)
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, t.album)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, live() ? -1 : getDuration());
         if (art != null) m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
         session.setMetadata(m.build());
+        boolean fav = Store.isFav(this, t.key());
         session.setPlaybackState(new PlaybackState.Builder()
+                .addCustomAction(LIKE, fav ? L.s("Unlike", "পছন্দ থেকে সরান") : L.s("Like", "পছন্দ"), fav ? R.drawable.ic_heart : R.drawable.ic_heart_off)
+                .addCustomAction(CLOSE, L.s("Close player", "বন্ধ করুন"), R.drawable.ic_close)
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
                         | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
                         | PlaybackState.ACTION_SKIP_TO_PREVIOUS | (live() ? 0 : PlaybackState.ACTION_SEEK_TO)
                         | PlaybackState.ACTION_STOP)
-                .setState(isPlaying() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                .setState(loading() ? PlaybackState.STATE_BUFFERING : isPlaying() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
                         live() ? PlaybackState.PLAYBACK_POSITION_UNKNOWN : getPosition(), live() ? 1f : speed())
                 .build());
         if (player == null && !foreground) return;   // এখনো কিছু বাজেনি: নোটিফিকেশন লাগবে না
@@ -543,7 +566,8 @@ public class PlayerService extends Service {
                 }
                 foreground = true;
             } catch (IllegalStateException e) {
-                // ব্যাকগ্রাউন্ড থেকে শুরু করতে দেওয়া হয়নি
+                // ব্যাকগ্রাউন্ড থেকে service তুলতে দেওয়া হয়নি; নিয়ন্ত্রণটা অন্তত থাক
+                getSystemService(NotificationManager.class).notify(NOTIF_ID, n);
             }
         } else {
             getSystemService(NotificationManager.class).notify(NOTIF_ID, n);
@@ -604,7 +628,15 @@ public class PlayerService extends Service {
             stopForeground(true);
             foreground = false;
         }
+        // ভিডিওর ছবি ও নাম যেন ফোনের গানের নিয়ন্ত্রণে থেকে না যায়
+        art = null;
+        artKey = "";
+        session.setActive(false);
+        if (current() != null) changed();
     }
+
+    /** অ্যাপের ভেতর থেকে পছন্দ বদলালে নোটিফিকেশনের বোতামও বদলানো। */
+    void refresh() { if (!extActive) publish(); }
 
     private Notification notification(Track t) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
@@ -613,6 +645,7 @@ public class PlayerService extends Service {
                 new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                         .putExtra("player", true),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.setSmallIcon(R.drawable.ic_note)
                 .setLargeIcon(art)
                 .setColor(0xFF22D3EE)
@@ -621,6 +654,10 @@ public class PlayerService extends Service {
                 .setContentIntent(open)
                 .setOngoing(extActive ? extPlaying : isPlaying())
                 .setShowWhen(false)
+                .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_TRANSPORT)
+                .setDeleteIntent(PendingIntent.getService(this, 4, new Intent(this, PlayerService.class).setAction(ACTION_CLOSE),
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(action(R.drawable.ic_prev, L.s("Previous", "আগের"), ACTION_PREV, 1))
                 .addAction((extActive ? extPlaying : isPlaying()) ? action(R.drawable.ic_pause, L.s("Pause", "থামান"), ACTION_TOGGLE, 2)

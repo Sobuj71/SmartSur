@@ -157,7 +157,13 @@ public class MainActivity extends Activity {
         lap("rest");
         showRoot(first);
         lap("page");
-        if (!hasAudio()) requestPermissions(perms(), REQ);
+        if (!hasAudio()) {
+            requestPermissions(perms(), REQ);
+        } else if (Build.VERSION.SDK_INT >= 33 && !Store.flag(this, "asked_notes", false)
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Store.setFlag(this, "asked_notes", true);   // গানের অনুমতি আগে থেকে থাকলে এটা কখনো চাওয়াই হতো না
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ);
+        }
         openFromNotification(getIntent());
         handler.post(ticker);
     }
@@ -1324,6 +1330,9 @@ public class MainActivity extends Activity {
                     value(Store.flag(this, "eq_on", false) ? L.s("On", "চালু") : L.s("Off", "বন্ধ")), () -> Dialogs.equalizer(this));
             setting(c, "Sleep timer", L.s("Stops the music after a set time", "নির্দিষ্ট সময় পরে গান থামবে"), null, () -> Dialogs.sleep(this));
             check(c, L.s("Pause for other sounds", "অন্য শব্দে থামা"), L.s("Pauses for calls or when another app plays", "কল এলে বা অন্য অ্যাপ বাজলে গান থামবে"), "focus", true, () -> { });
+            boolean shown = notes();
+            setting(c, L.s("Notification & lock screen", "নোটিফিকেশন ও লক স্ক্রিন"), shown ? L.s("If controls don't show on the lock screen, allow it here", "লক স্ক্রিনে বোতাম না এলে এখান থেকে অনুমতি দিন")
+                            : L.s("Notifications are turned off for SmartSur", "SmartSur-এর নোটিফিকেশন বন্ধ করা আছে"), value(shown ? L.s("On", "চালু") : L.s("Off", "বন্ধ")), this::openNotes);
 
             c = section(v, L.s("Library", "লাইব্রেরি"));
             check(c, L.s("Hide call recordings", "কল রেকর্ডিং লুকান"), Library.hidden > 0
@@ -1515,7 +1524,7 @@ public class MainActivity extends Activity {
 
     void toggleFav(Track t) {
         Store.remember(this, t);
-        Store.toggleFav(this, t.key());
+        Store.toggleFav(this, t.key()); if (service != null) service.refresh();
         refreshPlayer();
         refreshPage();
     }
@@ -1583,6 +1592,22 @@ public class MainActivity extends Activity {
     }
 
     private boolean hasAudio() { return checkSelfPermission(audioPerm()) == PackageManager.PERMISSION_GRANTED; }
+
+    /** অ্যাপের নোটিফিকেশন আর গান চালানোর ভাগটা, দুটোই খোলা কি না। */
+    private boolean notes() {
+        android.app.NotificationManager m = getSystemService(android.app.NotificationManager.class);
+        if (!m.areNotificationsEnabled()) return false;
+        if (Build.VERSION.SDK_INT < 26) return true;
+        android.app.NotificationChannel ch = m.getNotificationChannel(PlayerService.CHANNEL);
+        return ch == null || ch.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
+    }
+
+    private void openNotes() {
+        Intent i = Build.VERSION.SDK_INT >= 26
+                ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null));
+        startActivity(i);
+    }
 
     private static String[] perms() {
         return Build.VERSION.SDK_INT >= 33
