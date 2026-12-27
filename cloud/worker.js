@@ -60,7 +60,7 @@ export default {
           user = { id: uid, email, auth_type: "google" };
         }
         const token = await makeToken(user.id, user.email, env.TOKEN_SECRET);
-        return json({ token, email: user.email, user_id: user.id });
+        return json({ token, email: user.email, user_id: user.id, display_name: user.display_name || null, avatar_base64: user.avatar_base64 || null, schedule: user.schedule || "weekly" });
       }
 
       // 2. Email + PIN Login / Auto-Register
@@ -82,7 +82,7 @@ export default {
           return json({ error: "Wrong PIN" }, 401);
         }
         const token = await makeToken(user.id, user.email, env.TOKEN_SECRET);
-        return json({ token, email: user.email, user_id: user.id });
+        return json({ token, email: user.email, user_id: user.id, display_name: user.display_name || null, avatar_base64: user.avatar_base64 || null, schedule: user.schedule || "weekly" });
       }
 
       // 3. Save Backup
