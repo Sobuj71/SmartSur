@@ -263,7 +263,7 @@ def smooth_video():
         results.append("FAIL  হোমে YouTube সারি আসেনি (সীমা শেষ হতে পারে)"); shot("90_none"); return
     y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .05))); time.sleep(12); shot("90_video")
     check("ভিডিও পাতা", find("পরের ভিডিও") is not None)
-    n = find("এরপর"); x, y = center(n)
+    n = find("এরপর"); x, y = center(n); results.append(f"info  এরপর: {n.get('text')!r} {x},{y}")
     move(x, y, x, h * .4); shot("91_video_list"); check("ভিডিওর তালিকা ওঠে, ভিডিও থাকে", center(find("এরপর"))[1] < y - h * .1)
     back(); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None and abs(center(find("এরপর"))[1] - y) < 20)
     tap("ভিডিওর quality"); shot("92_quality"); check("quality-র নির্দেশনা", find("Auto") is not None); back()
@@ -413,4 +413,8 @@ def everything():
     finish()
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:   # মাঝপথে থামলেও আগের ফল যেন থাকে
+        results.append(f"FAIL  পরীক্ষা মাঝপথে থেমেছে: {e!r}")
+        finish()
