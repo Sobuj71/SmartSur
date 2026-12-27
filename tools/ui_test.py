@@ -279,9 +279,13 @@ def video_info():
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(9)
     n = find("ঝটপট বাছাই"); size = re.findall(r"\d+", sh("wm", "size")); w, h = int(size[0]), int(size[1])
     y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .05))); time.sleep(12); shot("V1_page")
-    tap("কমেন্ট দেখুন", 6); shot("V2_comments"); check("কমেন্ট আসে", find("সব দেখুন YouTube-এ") is not None or find("লাইক") is not None); back()
-    tap("কাছাকাছি", 8); shot("V3_related"); check("একই channel-এর ভিডিও", find("ভিউ") is not None)
+    for _ in range(8):
+        if find("কমেন্ট দেখুন") is not None: break
+        tap("পরের ভিডিও", 5)
+    tap("কমেন্ট দেখুন", 6); shot("V2_comments"); check("কমেন্ট আসে", find("লাইক") is not None); back()
+    tap("কাছাকাছি", 8); shot("V3_related"); check("কাছাকাছি গান আসে", find("আরও অপশন") is not None)
     tap("এরপর", 2); shot("V4_next"); check("এরপর তালিকা", find("queue থেকে সরান") is not None)
+    back(); tap("আগের ভিডিও", 6); tap("কাছাকাছি", 8); shot("V6_related2"); check("আরেকটা গানের কাছাকাছি", find("আরও অপশন") is not None)
     back(); shot("V5_back"); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None)
 
 def perf():

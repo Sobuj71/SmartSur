@@ -46,6 +46,7 @@ final class VideoPage {
     private String nearOf = "", infoOf = "";
     private YouTube.Info info;
     private TextView likes, comments;
+    private LinearLayout talkBtn;
     private final android.graphics.drawable.GradientDrawable sheet = new android.graphics.drawable.GradientDrawable();
     private float pageY = 0;
     private final Ui.Tint tint;
@@ -168,7 +169,7 @@ final class VideoPage {
         likes.setVisibility(View.GONE);
         like.addView(likes, Ui.lp(-2, -2, 8, 0, 0, 0));
         acts.addView(like);
-        LinearLayout talk = Ui.chip(a, R.drawable.ic_comment, L.s("Comments", "কমেন্ট"), L.s("Show comments", "কমেন্ট দেখুন"), v -> talk());
+        LinearLayout talk = talkBtn = Ui.chip(a, R.drawable.ic_comment, L.s("Comments", "কমেন্ট"), L.s("Show comments", "কমেন্ট দেখুন"), v -> talk());
         comments = (TextView) talk.getChildAt(1);
         acts.addView(talk);
         acts.addView(Ui.chip(a, R.drawable.ic_playlist_add, L.s("Save", "রাখুন"), L.s("Save video to playlist", "ভিডিও প্লেলিস্টে রাখুন"), v -> Dialogs.addTo(a, current())));
@@ -423,8 +424,16 @@ final class VideoPage {
         android.content.Context app = a.getApplicationContext();
         near.load(tok -> {
             YouTube.Info i = YouTube.info(app, t.videoId);
-            if (!i.channelId.startsWith("UC")) return new YouTube.Page();
-            YouTube.Page p = YouTube.playlist(app, new YouTube.Playlist("UU" + i.channelId.substring(2), "", "", "", 0), tok);
+            YouTube.Page p = new YouTube.Page();
+            if (i.channelId.startsWith("UC")) {
+                try {
+                    p = YouTube.playlist(app, new YouTube.Playlist("UU" + i.channelId.substring(2), "", "", "", 0), tok);
+                } catch (YouTube.ApiError e) {
+                    if (!String.valueOf(e.getMessage()).contains("playlistNotFound")) throw e;
+                }
+            }
+            // শুধু গানের channel-এর নিজের তালিকা থাকে না; তখন শিল্পীর নামে অ্যাপের সাধারণ খোঁজা
+            if (p.tracks.isEmpty() && tok.isEmpty()) p = YouTube.search(app, t.artist, "");
             p.tracks.removeIf(x -> x.key().equals(t.key()));
             return p;
         });
@@ -435,7 +444,7 @@ final class VideoPage {
         infoOf = t.key();
         info = null;
         likes.setVisibility(View.GONE);
-        comments.setText(L.s("Comments", "কমেন্ট"));
+        talkBtn.setVisibility(View.GONE);
         related();
         android.content.Context app = a.getApplicationContext();
         new Thread(() -> {
@@ -448,7 +457,10 @@ final class VideoPage {
                         likes.setText(Ui.count(i.likes));
                         likes.setVisibility(View.VISIBLE);
                     }
-                    if (i.comments >= 0) comments.setText(Ui.count(i.comments));
+                    if (i.comments > 0) {   // কমেন্ট বন্ধ থাকলে বোতামই নেই
+                        comments.setText(Ui.count(i.comments));
+                        talkBtn.setVisibility(View.VISIBLE);
+                    }
                 });
             } catch (Exception e) {
                 // সংখ্যা ছাড়াও সব চলে
