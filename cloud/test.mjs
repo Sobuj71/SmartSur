@@ -70,5 +70,13 @@ r = await call("POST", "/auth/login", { email: "old@x.com", password: "1234" });
 r = await call("POST", "/account/recovery", {}, r.token); ok("উদ্ধার কোড নেওয়া", !!r.recovery, r);
 const rs = await Promise.all(Array.from({ length: 9 }, (_, i) => call("POST", "/auth/reset", { email: "old@x.com", code: "x" + i, password: "third-pass" }, null, "3.3.3." + i)));
 ok("কোড অনুমানও আটকায়", rs.filter((x) => x.s === 429).length === 4, rs.map((x) => x.s));
+// version 2 server যেভাবে PIN রাখত
+const { createHmac } = await import("node:crypto");
+const sec = sql.prepare("SELECT v FROM meta WHERE k='secret'").get().v;
+sql.prepare("INSERT INTO users (id,email,auth_type,pin_hash,created_at) VALUES ('u2','two@x.com','pin',?,1)").run("v2:" + createHmac("sha256", sec).update("pin:two@x.com:5678").digest("hex"));
+r = await call("POST", "/auth/login", { email: "two@x.com", password: "9999" }, null, "9.9.9.9"); ok("version 2: ভুল PIN নয়", r.s === 401, r);
+r = await call("POST", "/auth/login", { email: "two@x.com", password: "5678" }, null, "9.9.9.9"); ok("version 2-এর PIN চলে, নতুন ধরনে বদলায়", r.token && r.weak && sql.prepare("SELECT pin_hash h FROM users WHERE id='u2'").get().h.startsWith("v3:"), r);
+const oldTok = (() => { const p = Buffer.from(JSON.stringify({ uid: "u2", exp: Date.now() + 1e9 })).toString("base64url"); return p + "." + createHmac("sha256", sec).update("token:" + p).digest("hex"); })();
+r = await call("GET", "/sync/restore", undefined, oldTok); ok("version 2-এর লগইন থাকে", r.ok, r);
 r = await call("GET", "/", undefined); ok("চালু আছে", r.version === 3, r);
 process.exit(bad ? 1 : 0);

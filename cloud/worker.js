@@ -44,7 +44,8 @@ async function seal(word) {
   return "v3:" + ROUNDS + ":" + salt + ":" + (await stretch(word, salt, ROUNDS));
 }
 
-async function opens(stored, email, word) {
+async function opens(stored, email, word, secret) {
+  if (stored.startsWith("v2:")) return same(stored.slice(3), await hmac(secret, "pin:" + email + ":" + word));   // version 2 server-এ রাখা PIN
   const [v, rounds, salt, hash] = stored.split(":");
   return v === "v3" ? same(hash, await stretch(word, salt, Number(rounds))) : same(stored, await sha256(email + ":" + word));
 }
@@ -171,7 +172,7 @@ export default {
           await db.prepare("DELETE FROM tries WHERE who IN (?, ?)").bind("r:" + email, "e:" + email).run();
           return profile(u, word, { recovery: code, has_recovery: true });
         }
-        if (!u || u.auth_type !== "pin" || !u.pin_hash || !(await opens(u.pin_hash, email, word))) {
+        if (!u || u.auth_type !== "pin" || !u.pin_hash || !(await opens(u.pin_hash, email, word, secret))) {
           return json({ error: "Wrong email or password", code: "wrong_password" }, 401);
         }
         if (!u.pin_hash.startsWith("v3:")) await db.prepare("UPDATE users SET pin_hash = ? WHERE id = ?").bind(await seal(word), u.id).run();
