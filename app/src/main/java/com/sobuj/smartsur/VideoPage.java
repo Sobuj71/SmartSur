@@ -36,8 +36,16 @@ final class VideoPage {
 
     final FrameLayout view;
     private final FrameLayout heroSlot;
-    private final LinearLayout up;
-    private final TextView peek;
+    private final TextView[] tabs = new TextView[2];   // এরপর, কাছাকাছি
+    private final View[] pages = new View[2];
+    private final FrameLayout body;
+    private final Lists.Online near;
+    private final TextView nearName;
+    private int tab = 0;
+    private boolean marked = false;
+    private String nearOf = "", infoOf = "";
+    private YouTube.Info info;
+    private TextView likes, comments;
     private final android.graphics.drawable.GradientDrawable sheet = new android.graphics.drawable.GradientDrawable();
     private float pageY = 0;
     private final Ui.Tint tint;
@@ -156,7 +164,13 @@ final class VideoPage {
         acts.setPadding(Ui.dp(24), 0, Ui.dp(14), 0);
         LinearLayout like = Ui.chip(a, R.drawable.ic_heart_off, null, L.s("Favorite video", "ভিডিও পছন্দ"), v -> a.toggleFav(current()));
         heart = (ImageView) like.getChildAt(0);
+        likes = Ui.text(a, "", 14, Ui.TEXT, true);
+        likes.setVisibility(View.GONE);
+        like.addView(likes, Ui.lp(-2, -2, 8, 0, 0, 0));
         acts.addView(like);
+        LinearLayout talk = Ui.chip(a, R.drawable.ic_comment, L.s("Comments", "কমেন্ট"), L.s("Show comments", "কমেন্ট দেখুন"), v -> talk());
+        comments = (TextView) talk.getChildAt(1);
+        acts.addView(talk);
         acts.addView(Ui.chip(a, R.drawable.ic_playlist_add, L.s("Save", "রাখুন"), L.s("Save video to playlist", "ভিডিও প্লেলিস্টে রাখুন"), v -> Dialogs.addTo(a, current())));
         acts.addView(Ui.chip(a, R.drawable.ic_tune, "Quality", L.s("Video quality", "ভিডিওর quality"), v -> quality()));
         acts.addView(Ui.chip(a, R.drawable.ic_share, L.s("Share", "শেয়ার"), L.s("Share video", "ভিডিও শেয়ার"), v -> Dialogs.share(a, current())));
@@ -216,20 +230,29 @@ final class VideoPage {
         head.addView(grab, gp);
 
         // Queue Header
-        FrameLayout hf = new FrameLayout(a);
-        peek = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
-        peek.setGravity(Gravity.CENTER);
-        peek.setPadding(Ui.dp(28), 0, Ui.dp(28), Ui.dp(4));
-        hf.addView(peek, Ui.fill());
-        up = Ui.row(a);
-        up.setGravity(Gravity.CENTER_VERTICAL);
-        up.setPadding(Ui.dp(20), 0, Ui.dp(12), 0);
-        up.addView(Ui.text(a, L.s("Up Next", "এরপর"), 17, Ui.TEXT, true));
-        count = Ui.text(a, "", 13, Ui.SUB, false);
-        up.addView(count, Ui.lp(-2, -2, 10, 0, 0, 0));
-        hf.addView(up, Ui.fill());
-        head.addView(hf, Ui.lp(-1, Ui.dp(47)));
+        LinearLayout tr = Ui.row(a);
+        tr.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
+        String[] tn = {L.s("Up next", "এরপর"), L.s("Related", "কাছাকাছি")};
+        for (int i = 0; i < 2; i++) {
+            int k = i;
+            TextView t = Ui.oneLine(Ui.text(a, tn[i], 14, Ui.SUB, true));
+            t.setGravity(Gravity.CENTER);
+            t.setOnTouchListener(new Hold());
+            t.setOnClickListener(v -> {
+                boolean same = tab == k, open = listAt > .5f;
+                pick(k);
+                if (!open) listTo(1, 0); else if (same) listTo(0, 0);
+            });
+            tabs[i] = t;
+            tr.addView(t, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        head.addView(tr, Ui.lp(-1, Ui.dp(47)));
 
+        body = new FrameLayout(a);
+        panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout up = Ui.col(a);
+        count = Ui.text(a, "", 13, Ui.SUB, false);
+        up.addView(count, Ui.lp(-1, -2, 18, 10, 18, 6));
         list = new Lists.QueueList(a) {
             @Override List<Track> q() { return queue; }
             @Override int cur() { return index; }
@@ -247,7 +270,20 @@ final class VideoPage {
                 VideoPage.this.refresh();
             }
         };
-        panel.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        up.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        near = new Lists.Online(a);
+        LinearLayout rel = Ui.col(a);
+        LinearLayout rh = Ui.row(a);
+        rh.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(12), Ui.dp(6));
+        nearName = Ui.oneLine(Ui.text(a, "", 18, Ui.TEXT, true));
+        rh.addView(nearName, Ui.grow());
+        rh.addView(Ui.pill(a, L.s("Search online", "অনলাইনে খুঁজুন"), false, v -> a.openSearch(current().artist, 1)), Ui.lp(-2, -2, 10, 0, 0, 0));
+        rel.addView(rh);
+        rel.addView(near.view, new LinearLayout.LayoutParams(-1, 0, 1f));
+        pages[0] = up;
+        pages[1] = rel;
+        for (View v : pages) body.addView(v, Ui.fill());
+        pick(0);
 
         stage = new FrameLayout(a);
         stage.setBackgroundColor(0xFF000000);
@@ -276,9 +312,10 @@ final class VideoPage {
         float p = listAt;
         panel.setTranslationY(travel() * (1 - p));
         sheet.setAlpha((int) (255 * Math.min(1, p * 4)));
-        peek.setAlpha(Math.max(0, 1 - p * 5));
-        up.setAlpha(Math.min(1, Math.max(0, p * 4 - .4f)));
-        up.setVisibility(p < .1f ? View.INVISIBLE : View.VISIBLE);
+        body.setAlpha(Math.min(1, p * 3));
+        body.setVisibility(p == 0 ? View.INVISIBLE : View.VISIBLE);
+        boolean open = p > .5f;
+        if (open != marked) mark(open);
         float out = Math.max(0, 1 - p * 2.2f);
         int layer = out > 0 && out < 1 ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
         if (mid.getLayerType() != layer) mid.setLayerType(layer, null);
@@ -351,6 +388,121 @@ final class VideoPage {
                 listTo((Math.abs(v) > Ui.dp(500) ? v < 0 : listAt > (from > .5f ? .75f : .25f)) ? 1 : 0, v);
             }
         }
+    }
+
+    // ---------- নিচের দুই পাতা, লাইক ও কমেন্ট ----------
+
+    private void pick(int k) {
+        tab = k;
+        for (int i = 0; i < 2; i++) pages[i].setVisibility(i == k ? View.VISIBLE : View.GONE);
+        mark(marked);
+        related();
+    }
+
+    private void mark(boolean open) {
+        marked = open;
+        for (int i = 0; i < 2; i++) {
+            boolean on = open && i == tab;
+            tabs[i].setSelected(on);
+            tabs[i].setTextColor(on || !open ? Ui.TEXT : Ui.SUB);
+            android.graphics.drawable.LayerDrawable d = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{Ui.round(on ? Ui.TEXT : 0, 1)});
+            d.setLayerGravity(0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
+            d.setLayerHeight(0, Ui.dp(2));
+            tabs[i].setBackground(d);
+        }
+        if (open) related();
+    }
+
+    /** একই channel-এর আরও ভিডিও; পাতাটা সত্যি খোলা থাকলেই আনা হয়। */
+    private void related() {
+        if (tab != 1 || !marked || index < 0) return;
+        Track t = current();
+        if (nearOf.equals(t.key())) return;
+        nearOf = t.key();
+        nearName.setText(L.s("More from ", "আরও: ") + t.artist);
+        android.content.Context app = a.getApplicationContext();
+        near.load(tok -> {
+            YouTube.Info i = YouTube.info(app, t.videoId);
+            if (!i.channelId.startsWith("UC")) return new YouTube.Page();
+            YouTube.Page p = YouTube.playlist(app, new YouTube.Playlist("UU" + i.channelId.substring(2), "", "", "", 0), tok);
+            p.tracks.removeIf(x -> x.key().equals(t.key()));
+            return p;
+        });
+    }
+
+    /** লাইক ও কমেন্টের সংখ্যা; না এলে শুধু বোতাম থাকে। */
+    private void loadInfo(Track t) {
+        infoOf = t.key();
+        info = null;
+        likes.setVisibility(View.GONE);
+        comments.setText(L.s("Comments", "কমেন্ট"));
+        related();
+        android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            try {
+                YouTube.Info i = YouTube.info(app, t.videoId);
+                a.runOnUiThread(() -> {
+                    if (!infoOf.equals(t.key())) return;
+                    info = i;
+                    if (i.likes >= 0) {
+                        likes.setText(Ui.count(i.likes));
+                        likes.setVisibility(View.VISIBLE);
+                    }
+                    if (i.comments >= 0) comments.setText(Ui.count(i.comments));
+                });
+            } catch (Exception e) {
+                // সংখ্যা ছাড়াও সব চলে
+            }
+        }).start();
+    }
+
+    private void talk() {
+        Track t = current();
+        LinearLayout box = Ui.col(a);
+        TextView wait = Ui.text(a, L.s("Loading…", "আনা হচ্ছে…"), 15, Ui.SUB, false);
+        box.addView(wait, Ui.lp(-1, -2, 0, 12, 0, 24));
+        new Ui.Sheet(a, info != null && info.comments >= 0 ? L.s("Comments", "কমেন্ট") + " · " + Ui.count(info.comments) : L.s("Comments", "কমেন্ট"), t.title).view(box).show();
+        android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            java.util.List<YouTube.Comment> l = new java.util.ArrayList<>();
+            String msg = L.s("No comments yet", "এখনো কোনো কমেন্ট নেই");
+            try {
+                l = YouTube.comments(app, t.videoId);
+            } catch (YouTube.ApiError e) {
+                msg = e.getMessage();
+            } catch (Exception e) {
+                msg = L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।");
+            }
+            java.util.List<YouTube.Comment> got = l;
+            String m = msg;
+            a.runOnUiThread(() -> {
+                if (got.isEmpty()) {
+                    wait.setText(m);
+                    return;
+                }
+                box.removeAllViews();
+                for (YouTube.Comment c : got) {
+                    LinearLayout r = Ui.row(a);
+                    r.setGravity(Gravity.TOP);
+                    ImageView pic = new ImageView(a);
+                    pic.setBackgroundColor(Ui.SURFACE);
+                    Ui.clip(pic, 16);
+                    if (!c.pic.isEmpty()) Art.into(pic, new Track("me" + c.pic.hashCode(), "", "", c.pic, 0, ""), 160);
+                    r.addView(pic, Ui.lp(Ui.dp(32), Ui.dp(32), 0, 2, 12, 0));
+                    LinearLayout col = Ui.col(a);
+                    col.addView(Ui.oneLine(Ui.text(a, c.author, 13, Ui.SUB, true)));
+                    TextView x = Ui.text(a, c.text, 15, Ui.TEXT, false);
+                    x.setMaxLines(6);
+                    x.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    x.setOnClickListener(v -> x.setMaxLines(Integer.MAX_VALUE));
+                    col.addView(x, Ui.lp(-1, -2, 0, 2, 0, 0));
+                    if (c.likes > 0) col.addView(Ui.text(a, L.n(c.likes, "like", "টি লাইক"), 12, Ui.SUB, false), Ui.lp(-1, -2, 0, 3, 0, 0));
+                    r.addView(col, Ui.grow());
+                    box.addView(r, Ui.lp(-1, -2, 0, 0, 0, 18));
+                }
+                box.addView(Ui.pill(a, L.s("See all on YouTube", "সব দেখুন YouTube-এ"), false, v -> a.openUrl(t.uri)), Ui.lp(-1, -2, 0, 0, 0, 8));
+            });
+        }).start();
     }
 
     /** YouTube quality বদলাতে দেয় শুধু তার নিজের player-এর মেনু থেকে। */
@@ -477,6 +629,7 @@ final class VideoPage {
         dur = t.duration / 1000f;
         Store.remember(a, t);
         Store.addRecent(a, t.key());
+        loadInfo(t);
         load(t.videoId);
         showTime();
         refresh();
@@ -588,9 +741,8 @@ final class VideoPage {
         Ui.tint(repeat, loop == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
                 loop == PlayerService.REPEAT_OFF ? Ui.SUB : Ui.ACCENT);
         Ui.tint(shuffle, R.drawable.ic_shuffle, unshuffled != null ? Ui.ACCENT : Ui.SUB);
-        count.setText(Ui.bn("(" + (index + 1) + " / " + queue.size() + ")"));
-        Track nx = index + 1 < queue.size() ? queue.get(index + 1) : null;
-        peek.setText(nx == null ? L.s("Up Next", "এরপর") : L.s("Up next: ", "এরপর: ") + nx.title);
+        count.setText(Ui.bn((index + 1) + " / " + queue.size()));
+        near.adapter.notifyDataSetChanged();
         list.changed();
         a.refreshPlayer();
     }

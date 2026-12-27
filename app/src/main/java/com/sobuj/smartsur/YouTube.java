@@ -209,6 +209,51 @@ final class YouTube {
         return out;
     }
 
+    static final class Info {
+        long likes = -1, comments = -1;   // লুকানো বা বন্ধ থাকলে -1
+        String channelId = "";
+    }
+
+    static final class Comment {
+        String author = "", text = "", pic = "";
+        int likes;
+    }
+
+    static Info info(Context c, String videoId) throws Exception {
+        JSONArray it = cached(c, API + "videos?part=snippet,statistics&id=" + URLEncoder.encode(videoId, "UTF-8"), 12 * HOUR).optJSONArray("items");
+        Info i = new Info();
+        if (it == null || it.length() == 0) return i;
+        JSONObject st = it.getJSONObject(0).optJSONObject("statistics");
+        i.channelId = it.getJSONObject(0).getJSONObject("snippet").optString("channelId");
+        if (st != null) {
+            i.likes = st.optLong("likeCount", -1);
+            i.comments = st.optLong("commentCount", -1);
+        }
+        return i;
+    }
+
+    static List<Comment> comments(Context c, String videoId) throws Exception {
+        List<Comment> out = new ArrayList<>();
+        JSONArray it;
+        try {
+            it = cached(c, API + "commentThreads?part=snippet&order=relevance&textFormat=plainText&maxResults=25&videoId="
+                    + URLEncoder.encode(videoId, "UTF-8"), HOUR).optJSONArray("items");
+        } catch (ApiError e) {
+            if (String.valueOf(e.getMessage()).contains("commentsDisabled")) throw new ApiError(L.s("Comments are turned off for this video", "এই ভিডিওতে কমেন্ট বন্ধ"));
+            throw e;
+        }
+        for (int i = 0; it != null && i < it.length(); i++) {
+            JSONObject s = it.getJSONObject(i).getJSONObject("snippet").getJSONObject("topLevelComment").getJSONObject("snippet");
+            Comment m = new Comment();
+            m.author = s.optString("authorDisplayName");
+            m.text = s.optString("textDisplay");
+            m.pic = s.optString("authorProfileImageUrl");
+            m.likes = s.optInt("likeCount");
+            out.add(m);
+        }
+        return out;
+    }
+
     private static String page(String token) {
         return token.isEmpty() ? "" : "&pageToken=" + token;
     }

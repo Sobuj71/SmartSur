@@ -274,6 +274,16 @@ def smooth_video():
     n = find("ভিডিও পছন্দ"); x2, y2 = center(n); move(w * .3, y2 - h * .07, w * .3, h * .95, 250); shot("93_video_mini"); check("টেনে ভিডিও পাতা নামে", find("ভিডিও বন্ধ করুন") is not None)
     tap("ভিডিও বন্ধ করুন", 2)
 
+def video_info():
+    """YouTube player: লাইক-কমেন্টের সংখ্যা, কমেন্টের পাতা, আর নিচের দুই পাতা।"""
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(9)
+    n = find("ঝটপট বাছাই"); size = re.findall(r"\d+", sh("wm", "size")); w, h = int(size[0]), int(size[1])
+    y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .05))); time.sleep(12); shot("V1_page")
+    tap("কমেন্ট দেখুন", 6); shot("V2_comments"); check("কমেন্ট আসে", find("সব দেখুন YouTube-এ") is not None or find("লাইক") is not None); back()
+    tap("কাছাকাছি", 8); shot("V3_related"); check("একই channel-এর ভিডিও", find("ভিউ") is not None)
+    tap("এরপর", 2); shot("V4_next"); check("এরপর তালিকা", find("queue থেকে সরান") is not None)
+    back(); shot("V5_back"); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None)
+
 def perf():
     """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""
     sh("sh", "-c", "'cd /sdcard/Music; for i in $(seq 1 60); do for f in t1 t2 t3 t4; do [ -f $f.mp3 ] && cp $f.mp3 p_${i}_$f.mp3; done; done; content call --uri content://media --method scan_volume --arg external_primary'")
@@ -323,6 +333,8 @@ def main():
         smooth(); smooth_video(); finish(); return
     if os.environ.get("ONLY") == "back":
         back_test(); finish(); return
+    if os.environ.get("ONLY") == "youtube":
+        video_info(); finish(); return
     if os.environ.get("ONLY") == "look":
         look(); finish(); return
     if os.environ.get("ONLY") == "home":
