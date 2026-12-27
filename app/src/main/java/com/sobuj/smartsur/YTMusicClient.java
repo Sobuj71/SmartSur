@@ -163,14 +163,25 @@ public class YTMusicClient {
     }
 
     public static List<Track> getPopularSongs(String region) throws Exception {
-        String q;
+        String[] queries;
         if ("BD".equalsIgnoreCase(region)) {
-            q = "Top Songs Bangladesh 2026";
+            queries = new String[]{"Top Songs Bangladesh 2026", "Bangla Trending Songs 2026", "Latest Bangla Hits"};
         } else if ("IN".equalsIgnoreCase(region)) {
-            q = "Top Songs India 2026";
+            queries = new String[]{"Top Songs India 2026", "Hindi Trending Songs 2026", "Latest Bollywood Hits"};
         } else {
-            q = "Top Hits 2026";
+            queries = new String[]{"Top Hits 2026", "Global Top Songs 2026", "Trending Music 2026"};
         }
-        return searchSongs(q);
+        List<Track> combined = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String q : queries) {
+            try {
+                for (Track t : searchSongs(q)) {
+                    if (t.videoId != null && seen.add(t.videoId)) {
+                        combined.add(t);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        return combined;
     }
 }
