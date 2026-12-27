@@ -158,7 +158,6 @@ final class VideoPage {
         heart = (ImageView) like.getChildAt(0);
         acts.addView(like);
         acts.addView(Ui.chip(a, R.drawable.ic_playlist_add, L.s("Save", "রাখুন"), L.s("Save video to playlist", "ভিডিও প্লেলিস্টে রাখুন"), v -> Dialogs.addTo(a, current())));
-        acts.addView(Ui.chip(a, R.drawable.ic_open, "YouTube Music", L.s("Open in YouTube Music", "YouTube Music-এ খুলুন"), v -> a.openYtMusic(current())));
         acts.addView(Ui.chip(a, R.drawable.ic_tune, "Quality", L.s("Video quality", "ভিডিওর quality"), v -> quality()));
         acts.addView(Ui.chip(a, R.drawable.ic_share, L.s("Share", "শেয়ার"), L.s("Share video", "ভিডিও শেয়ার"), v -> Dialogs.share(a, current())));
         acts.addView(Ui.chip(a, R.drawable.ic_sleep, null, L.s("Video sleep timer", "ভিডিওর sleep timer"), v -> Dialogs.sleep(a)));
