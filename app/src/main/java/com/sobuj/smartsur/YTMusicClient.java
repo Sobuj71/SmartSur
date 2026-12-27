@@ -172,7 +172,15 @@ public class YTMusicClient {
                 "Bangla Romantic Songs",
                 "Bangla Band Songs",
                 "Bangla Folk Songs",
-                "New Bangla Song 2026"
+                "New Bangla Song 2026",
+                "Habib Wahid Hits",
+                "Tahsan Songs",
+                "James Nagar Baul Hits",
+                "Artcell Warfaze Hits",
+                "Minar Rahman Songs",
+                "Bangla LoFi Songs",
+                "Bangla Movie Songs 2026",
+                "Kolkata Bangla Hits 2026"
             };
         } else if ("IN".equalsIgnoreCase(region)) {
             queries = new String[]{
@@ -182,7 +190,15 @@ public class YTMusicClient {
                 "Arijit Singh Hits",
                 "Hindi Romantic Songs",
                 "Punjabi Top Songs 2026",
-                "Indian Indie Hits"
+                "Indian Indie Hits",
+                "Atif Aslam Hits",
+                "Shreya Ghoshal Songs",
+                "Hindi LoFi Songs",
+                "AP Dhillon Diljit Hits",
+                "90s Bollywood Evergreen",
+                "Hindi Party Songs 2026",
+                "Darshan Raval Jubin Nautiyal",
+                "Tamil Telugu Top Hits 2026"
             };
         } else {
             queries = new String[]{
@@ -192,20 +208,45 @@ public class YTMusicClient {
                 "Pop Hits 2026",
                 "English Romantic Songs",
                 "Hip Hop Hits 2026",
-                "Billboard Hot 100"
+                "Billboard Hot 100",
+                "The Weeknd Hits",
+                "Ed Sheeran Taylor Swift Hits",
+                "Justin Bieber Dua Lipa Hits",
+                "Chill Pop Vibes",
+                "EDM Dance Hits 2026",
+                "R&B Soul Hits 2026",
+                "Rock Classics Hits",
+                "K-Pop Top Hits 2026"
             };
         }
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(6);
+        List<java.util.concurrent.Future<List<Track>>> futures = new java.util.ArrayList<>();
+        for (String q : queries) {
+            futures.add(pool.submit(() -> {
+                try {
+                    return searchSongs(q);
+                } catch (Exception e) {
+                    return new java.util.ArrayList<Track>();
+                }
+            }));
+        }
+
         List<Track> combined = new java.util.ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (String q : queries) {
+        for (java.util.concurrent.Future<List<Track>> f : futures) {
             try {
-                for (Track t : searchSongs(q)) {
-                    if (t.videoId != null && seen.add(t.videoId)) {
-                        combined.add(t);
+                List<Track> list = f.get();
+                if (list != null) {
+                    for (Track t : list) {
+                        if (t.videoId != null && seen.add(t.videoId)) {
+                            combined.add(t);
+                        }
                     }
                 }
             } catch (Exception ignored) {}
         }
+        pool.shutdown();
         return combined;
     }
 }
