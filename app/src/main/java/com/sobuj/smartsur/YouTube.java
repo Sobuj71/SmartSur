@@ -88,6 +88,20 @@ final class YouTube {
     private YouTube() { }
 
     static Page popular(Context c, String region, String token) throws Exception {
+        if (token == null || token.isEmpty()) {
+            try {
+                List<YTMusicClient.Track> ytTracks = YTMusicClient.getPopularSongs(region);
+                if (ytTracks != null && !ytTracks.isEmpty()) {
+                    Page p = new Page();
+                    for (YTMusicClient.Track t : ytTracks) {
+                        p.tracks.add(new Track(t.videoId, t.title, t.artist, t.thumbnailUrl, 0, "YouTube Music"));
+                    }
+                    return p;
+                }
+            } catch (Exception ignored) {
+                // Fallback to YouTube Data API below
+            }
+        }
         JSONObject j = cached(c, API + "videos?part=snippet,contentDetails,statistics&chart=mostPopular"
                 + "&videoCategoryId=10&maxResults=25&regionCode=" + region + page(token), 3 * HOUR);
         Page p = parse(j);

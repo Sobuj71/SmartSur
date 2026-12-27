@@ -161,4 +161,16 @@ public class YTMusicClient {
             return "";
         }
     }
+
+    public static List<Track> getPopularSongs(String region) throws Exception {
+        String q;
+        if ("BD".equalsIgnoreCase(region)) {
+            q = "Top Songs Bangladesh 2026";
+        } else if ("IN".equalsIgnoreCase(region)) {
+            q = "Top Songs India 2026";
+        } else {
+            q = "Top Hits 2026";
+        }
+        return searchSongs(q);
+    }
 }
