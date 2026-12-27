@@ -370,7 +370,15 @@ public class MainActivity extends Activity {
         Page p = new Page();
         Home h = new Home(this, false);
         boolean[] first = {true};
-        p.view = h.view;
+        androidx.swiperefreshlayout.widget.SwipeRefreshLayout srl = new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
+        srl.setColorSchemeColors(Ui.TEXT, 0xFF1DB954);
+        srl.setProgressBackgroundColorSchemeColor(0xFF1E1E1E);
+        srl.addView(h.view);
+        srl.setOnRefreshListener(() -> {
+            h.refresh();
+            handler.postDelayed(() -> srl.setRefreshing(false), 1200);
+        });
+        p.view = srl;
         p.refresh = () -> { if (first[0]) first[0] = false; else h.refresh(); };
         p.player = h::player;
         return p;
