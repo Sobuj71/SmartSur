@@ -1361,9 +1361,9 @@ public class MainActivity extends Activity {
             c = section(v, L.s("App", "অ্যাপ"));
             String cloudEmail = BackupClient.getEmail(this);
             setting(c, L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"),
-                    cloudEmail != null ? cloudEmail : L.s("Sync, profile picture & auto-backup", "সিঙ্ক, প্রোফাইল ছবি ও অটো-ব্যাকআপ"),
+                    cloudEmail != null ? cloudEmail + (BackupClient.getToken(this) == null ? L.s(" · sign in again", " · আবার লগইন করুন") : "") : L.s("Sync, profile picture & auto-backup", "সিঙ্ক, প্রোফাইল ছবি ও অটো-ব্যাকআপ"),
                     null, () -> startActivity(new Intent(this, CloudBackupActivity.class)));
-            setting(c, L.s("Privacy", "গোপনীয়তা"), L.s("Favorites, playlists and history stay on this phone. Videos and search run through YouTube.", "পছন্দ, প্লেলিস্ট ও হিস্টরি শুধু এই ফোনেই থাকে। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।"), null, null);
+            setting(c, L.s("Privacy", "গোপনীয়তা"), L.s("Favorites, playlists and history stay on this phone, unless you sign in to Cloud Backup. Videos and search run through YouTube.", "পছন্দ, প্লেলিস্ট ও হিস্টরি এই ফোনেই থাকে; ক্লাউড ব্যাকআপে লগইন করলে সেখানেও জমা হয়। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।"), null, null);
         };
         return p;
     }
@@ -1607,15 +1607,20 @@ public class MainActivity extends Activity {
     }
 
     private void scan() {
-        if (!hasAudio()) return;
+        if (!hasAudio()) {
+            handler.postDelayed(() -> Backup.auto(this), 6000);
+            return;
+        }
         Context app = getApplicationContext();
         new Thread(() -> {
             int[] hidden = {0};
             List<Track> l = Library.scan(app, hidden);
             handler.post(() -> {
                 boolean same = loaded && Library.same(l) && Library.hidden == hidden[0];
+                handler.postDelayed(() -> Backup.auto(this), 6000);
                 if (same) return;   // কিছু না বদলালে পাতা নতুন করে আঁকার দরকার নেই
                 Library.apply(l, hidden[0]);
+                Backup.relink(this);
                 loaded = true;
                 restoreQueue();
                 refreshPage();
@@ -1640,6 +1645,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (Backup.changed) {   // ব্যাকআপ ফেরানো হয়েছে: থিম, ভাষা ও তালিকা নতুন করে
+            Backup.changed = false;
+            restyle();
+            return;
+        }
         video.resume();
         if (installOnReturn) {
             installOnReturn = false;

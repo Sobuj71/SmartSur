@@ -19,6 +19,7 @@ android {
 
     defaultConfig {
         // আপডেট ফাইল খোলার চাবি; শুধু release workflow দেয়
+        buildConfigField("String", "BACKUP_URL", "\"https://smartsur-backup-api.sksobuj7171.workers.dev\"")
         buildConfigField("String", "UPDATE_KEY", "\"${System.getenv("UPDATE_KEY") ?: ""}\"")
     }
 
@@ -40,6 +41,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // পরীক্ষায় নিজের কম্পিউটারের server
+            System.getenv("BACKUP_URL")?.takeIf { it.isNotEmpty() }?.let { buildConfigField("String", "BACKUP_URL", "\"$it\"") }
+        }
         release {
             isMinifyEnabled = false
             if (System.getenv("SMARTSUR_KEYSTORE") != null) {

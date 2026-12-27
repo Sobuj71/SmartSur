@@ -6,7 +6,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Base64;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -15,16 +14,11 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Map;
 import java.util.Scanner;
-import java.util.Set;
 
 public class BackupClient {
-    public static final String BASE_URL = "https://smartsur-backup-api.sksobuj7171.workers.dev";
+    public static final String BASE_URL = BuildConfig.BACKUP_URL;
     private static final String PREFS = "smartsur_cloud_prefs";
-    private static final String STORE_PREF = "smartsur";
 
     public static String getToken(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("token", null);
@@ -63,86 +57,24 @@ public class BackupClient {
         ed.apply();
     }
 
+    /** লগইনের পর একবার ক্লাউড থেকে মেলানো হয়েছে কি না। না হলে খালি ফোনের তথ্য ক্লাউডের ওপর বসতে পারে। */
+    static boolean synced(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("synced", false);
+    }
+
+    static void setSynced(Context ctx) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("synced", true).apply();
+    }
+
+    /** server token না মানলে: ইমেইল মনে রেখে শুধু লগইনটা বাতিল। */
+    private static void check(Context ctx, JSONObject res) {
+        SharedPreferences.Editor ed = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        if (res.optInt("status") == 401) ed.remove("token").remove("synced").apply();
+        else if (res.optBoolean("ok") && !res.optString("token").isEmpty()) ed.putString("token", res.optString("token")).apply();
+    }
+
     public static void clearSession(Context ctx) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
-    }
-
-    // Export real Store data (favorites, recent, playlists, online track metadata)
-    public static String exportStoreJson(Context ctx) throws Exception {
-        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(STORE_PREF, Context.MODE_PRIVATE);
-        JSONObject out = new JSONObject();
-
-        Set<String> favs = sp.getStringSet("fav", new HashSet<>());
-        out.put("fav", new JSONArray(favs));
-        out.put("recent", new JSONArray(sp.getString("recent", "[]")));
-        out.put("playlists", new JSONObject(sp.getString("playlists", "{}")));
-
-        JSONObject tracks = new JSONObject();
-        Map<String, ?> all = sp.getAll();
-        for (Map.Entry<String, ?> entry : all.entrySet()) {
-            String k = entry.getKey();
-            if ((k.startsWith("yt:") || k.startsWith("radio:")) && entry.getValue() instanceof String) {
-                tracks.put(k, (String) entry.getValue());
-            }
-        }
-        out.put("tracks", tracks);
-        return out.toString();
-    }
-
-    // Import & merge cloud data into local Store
-    public static int importStoreJson(Context ctx, JSONObject data) {
-        if (data == null) return 0;
-        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(STORE_PREF, Context.MODE_PRIVATE);
-        SharedPreferences.Editor ed = sp.edit();
-        int count = 0;
-
-        try {
-            JSONArray favArr = data.optJSONArray("fav");
-            if (favArr != null) {
-                Set<String> merged = new HashSet<>(sp.getStringSet("fav", new HashSet<>()));
-                for (int i = 0; i < favArr.length(); i++) {
-                    merged.add(favArr.getString(i));
-                    count++;
-                }
-                ed.putStringSet("fav", merged);
-            }
-
-            JSONArray recArr = data.optJSONArray("recent");
-            if (recArr != null && recArr.length() > 0) {
-                ed.putString("recent", recArr.toString());
-            }
-
-            JSONObject plObj = data.optJSONObject("playlists");
-            if (plObj != null) {
-                JSONObject localPl = new JSONObject(sp.getString("playlists", "{}"));
-                Iterator<String> it = plObj.keys();
-                while (it.hasNext()) {
-                    String name = it.next();
-                    localPl.put(name, plObj.getJSONArray(name));
-                    count++;
-                }
-                ed.putString("playlists", localPl.toString());
-            }
-
-            JSONObject tracks = data.optJSONObject("tracks");
-            if (tracks != null) {
-                Iterator<String> it = tracks.keys();
-                while (it.hasNext()) {
-                    String k = it.next();
-                    ed.putString(k, tracks.getString(k));
-                }
-            }
-            ed.apply();
-        } catch (Exception ignored) { }
-        return count;
-    }
-
-    // 1. Google Login
-    public static JSONObject loginWithGoogle(Context ctx, String idToken) throws Exception {
-        JSONObject body = new JSONObject().put("id_token", idToken);
-        JSONObject res = request("POST", "/auth/google", body.toString(), null);
-        if (res.has("token")) saveSession(ctx, res);
-        return res;
     }
 
     // 2. Email + PIN Login / Auto-Register
@@ -156,6 +88,7 @@ public class BackupClient {
     // 3. Save Backup JSON
     public static JSONObject uploadBackup(Context ctx, String dataJson) throws Exception {
         JSONObject res = request("POST", "/sync/backup", dataJson, getToken(ctx));
+        check(ctx, res);
         if (res.optBoolean("ok", false)) {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putLong("last_backup_at", res.optLong("updated_at", System.currentTimeMillis()))
@@ -168,6 +101,7 @@ public class BackupClient {
     // 4. Restore Backup JSON
     public static JSONObject restoreBackup(Context ctx) throws Exception {
         JSONObject res = request("GET", "/sync/restore", null, getToken(ctx));
+        check(ctx, res);
         if (res.optBoolean("ok", false) && res.has("updated_at") && !res.isNull("updated_at")) {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putLong("last_backup_at", res.optLong("updated_at", 0))
@@ -182,20 +116,27 @@ public class BackupClient {
         JSONObject body = new JSONObject();
         if (displayName != null) body.put("display_name", displayName);
         if (bitmap != null) {
-            Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 256, 256, true);
+            int side = Math.min(bitmap.getWidth(), bitmap.getHeight());   // মাঝখান থেকে চৌকো, যাতে মুখ চ্যাপ্টা না হয়
+            Bitmap scaled = Bitmap.createScaledBitmap(Bitmap.createBitmap(bitmap,
+                    (bitmap.getWidth() - side) / 2, (bitmap.getHeight() - side) / 2, side, side), 256, 256, true);
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             scaled.compress(Bitmap.CompressFormat.JPEG, 70, baos);
             String b64 = "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
             body.put("avatar_base64", b64);
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("avatar_base64", b64).apply();
         }
-        return request("POST", "/profile/avatar", body.toString(), getToken(ctx));
+        JSONObject res = request("POST", "/profile/avatar", body.toString(), getToken(ctx));
+        check(ctx, res);
+        if (res.optBoolean("ok") && body.has("avatar_base64")) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("avatar_base64", body.getString("avatar_base64")).apply();
+        }
+        return res;
     }
 
     // 6. Update Auto-Backup Schedule ("off", "daily", "weekly", "monthly")
     public static JSONObject updateSchedule(Context ctx, String schedule) throws Exception {
         JSONObject body = new JSONObject().put("schedule", schedule);
         JSONObject res = request("POST", "/sync/schedule", body.toString(), getToken(ctx));
+        check(ctx, res);
         if (res.optBoolean("ok", false)) {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putString("schedule", schedule)
@@ -207,7 +148,7 @@ public class BackupClient {
     // Helper: Check if Auto-Backup is due based on schedule
     public static boolean isBackupDue(Context ctx) {
         String schedule = getSchedule(ctx);
-        if ("off".equals(schedule) || getToken(ctx) == null) return false;
+        if ("off".equals(schedule) || getToken(ctx) == null || !synced(ctx)) return false;
         long last = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("last_backup_at", 0);
         long now = System.currentTimeMillis();
         long day = 86_400_000L;
@@ -243,7 +184,7 @@ public class BackupClient {
         conn.disconnect();
         if (text.isEmpty()) return new JSONObject().put("status", code);
         try {
-            return new JSONObject(text);
+            return new JSONObject(text).put("status", code);
         } catch (Exception e) {
             return new JSONObject().put("ok", false).put("status", code).put("error", text.trim());
         }

@@ -246,7 +246,7 @@ final class LyricView extends FrameLayout {
 
     private void keep(Track t, String s) {
         try {
-            Lyrics.save(a, t, s);
+            Lyrics.save(a, t.key(), s);
         } catch (IOException e) {
             a.toast(L.s("Couldn't save the lyrics", "গানের কথা রাখা যায়নি"));
             return;

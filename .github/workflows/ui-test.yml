@@ -25,9 +25,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+      - uses: actions/setup-node@v4
+        if: inputs.only == 'backup'
+        with:
+          node-version: 24
+      - name: ব্যাকআপের পরীক্ষার server
+        if: inputs.only == 'backup'
+        run: |
+          node cloud/test.mjs
+          nohup node cloud/serve.mjs /tmp/backup.db > /tmp/server.log 2>&1 &
+          sleep 3; cat /tmp/server.log
       - name: APK ও পরীক্ষার সুর
         env:
           # YouTube-এর দৈনিক সীমা বাঁচাতে key শুধু যেখানে লাগে
+          BACKUP_URL: ${{ inputs.only == 'backup' && 'http://10.0.2.2:8787' || '' }}
           YOUTUBE_API_KEY: ${{ (inputs.only == '' || inputs.only == 'youtube') && secrets.YOUTUBE_API_KEY || '' }}
         run: |
           gradle --no-daemon -q :app:assembleDebug

@@ -34,6 +34,7 @@ public class CloudBackupActivity extends Activity {
     private ImageView avatarView;
     private TextView statusText, emailText, lastBackupText;
     private LinearLayout loginCard, accountCard;
+    private EditText emailInput;
     private Button btnOff, btnDaily, btnWeekly, btnMonthly;
 
     @Override
@@ -48,48 +49,49 @@ public class CloudBackupActivity extends Activity {
         scroll.addView(root);
 
         // Header
-        TextView title = text("Cloud Backup & Account", 22, "#FFFFFF", true);
+        TextView title = text(L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"), 22, "#FFFFFF", true);
         root.addView(title);
 
-        statusText = text("Cloudflare Workers + D1 Sync", 13, "#8FA3B0", false);
+        statusText = text(L.s("Favorites, playlists, history, lyrics and settings", "পছন্দ, প্লেলিস্ট, হিস্টরি, গানের কথা ও সেটিংস"), 13, "#8FA3B0", false);
         statusText.setPadding(0, dp(4), 0, dp(18));
         root.addView(statusText);
 
         // Login Card (shown when signed out)
         loginCard = card();
-        loginCard.addView(text("Sign in / Create Account (Email + PIN)", 15, "#FFFFFF", true));
+        loginCard.addView(text(L.s("Sign in / Create Account (Email + PIN)", "লগইন বা নতুন অ্যাকাউন্ট (ইমেইল + PIN)"), 15, "#FFFFFF", true));
 
-        EditText emailInput = input("Email address", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText pinInput = input("4+ digit PIN", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        emailInput = input(L.s("Email address", "ইমেইল"), InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText pinInput = input(L.s("PIN (6+ digits for a new account)", "PIN (নতুন অ্যাকাউন্টে অন্তত ৬ সংখ্যা)"), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         loginCard.addView(emailInput);
         loginCard.addView(pinInput);
 
-        Button btnPinLogin = primaryButton("Continue with Email & PIN");
+        Button btnPinLogin = primaryButton(L.s("Continue with Email & PIN", "এগিয়ে যান"));
         btnPinLogin.setOnClickListener(v -> {
             String em = emailInput.getText().toString().trim();
             String pin = pinInput.getText().toString().trim();
             if (em.isEmpty() || pin.length() < 4) {
-                toast("Valid email ও অন্তত ৪ ডিজিটের PIN দিন");
+                toast(L.s("Enter your email and PIN", "ইমেইল ও PIN দিন"));
                 return;
             }
-            setStatus("Connecting...");
+            setStatus(L.s("Connecting...", "সংযোগ হচ্ছে…"));
             new Thread(() -> {
                 try {
                     JSONObject res = BackupClient.loginWithPin(this, em, pin);
                     runOnUiThread(() -> {
                         if (res.has("token")) {
-                            toast("Signed in successfully");
+                            toast(L.s("Signed in successfully", "লগইন হয়েছে"));
                             refreshUi();
-                            doRestore(); // লগইন সফল হলেই অটো-রিস্টোর
+                            pinInput.setText("");
+                            sync(false);   // লগইনের পরই ক্লাউডের সাথে মেলানো
                         } else {
-                            toast(res.optString("error", "Login failed"));
-                            setStatus("Login failed");
+                            toast(problem(res));
+                            setStatus(L.s("Login failed", "লগইন হয়নি"));
                         }
                     });
                 } catch (Exception e) {
                     runOnUiThread(() -> {
-                        toast("Error: " + e.getMessage());
-                        setStatus("Connection error");
+                        toast(L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"));
+                        setStatus(L.s("Connection error", "সংযোগ হয়নি"));
                     });
                 }
             }).start();
@@ -118,50 +120,50 @@ public class CloudBackupActivity extends Activity {
 
         LinearLayout infoCol = new LinearLayout(this);
         infoCol.setOrientation(LinearLayout.VERTICAL);
-        emailText = text("Not signed in", 15, "#FFFFFF", true);
-        TextView tapHint = text("Tap circle to upload profile picture", 12, "#10B981", false);
+        emailText = text(L.s("Not signed in", "লগইন করা নেই"), 15, "#FFFFFF", true);
+        TextView tapHint = text(L.s("Tap circle to upload profile picture", "ছবি দিতে গোল ঘরে চাপুন"), 12, "#10B981", false);
         infoCol.addView(emailText);
         infoCol.addView(tapHint);
         profileRow.addView(infoCol);
 
         accountCard.addView(profileRow);
 
-        lastBackupText = text("Last backup: Never", 13, "#9FB0BE", false);
+        lastBackupText = text(L.s("Last backup: Never", "শেষ ব্যাকআপ: এখনো হয়নি"), 13, "#9FB0BE", false);
         lastBackupText.setPadding(0, dp(16), 0, dp(10));
         accountCard.addView(lastBackupText);
 
         // Backup & Restore buttons
-        Button btnBackup = primaryButton("Backup Now");
+        Button btnBackup = primaryButton(L.s("Backup Now", "এখনই ব্যাকআপ"));
         btnBackup.setOnClickListener(v -> doBackup());
         accountCard.addView(btnBackup);
 
-        Button btnRestore = secondaryButton("Restore Data");
+        Button btnRestore = secondaryButton(L.s("Restore Data", "ব্যাকআপ থেকে ফেরান"));
         btnRestore.setOnClickListener(v -> doRestore());
         accountCard.addView(btnRestore);
 
         // Schedule section
-        TextView schedLabel = text("Auto-Backup Schedule", 14, "#FFFFFF", true);
+        TextView schedLabel = text(L.s("Auto-backup (when you open the app)", "অটো-ব্যাকআপ (অ্যাপ খুললে)"), 14, "#FFFFFF", true);
         schedLabel.setPadding(0, dp(16), 0, dp(8));
         accountCard.addView(schedLabel);
 
         LinearLayout schedRow = new LinearLayout(this);
         schedRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnOff = chip("Off", "off");
-        btnDaily = chip("Daily", "daily");
-        btnWeekly = chip("Weekly", "weekly");
-        btnMonthly = chip("Monthly", "monthly");
+        btnOff = chip(L.s("Off", "বন্ধ"), "off");
+        btnDaily = chip(L.s("Daily", "রোজ"), "daily");
+        btnWeekly = chip(L.s("Weekly", "সপ্তাহে"), "weekly");
+        btnMonthly = chip(L.s("Monthly", "মাসে"), "monthly");
         schedRow.addView(btnOff);
         schedRow.addView(btnDaily);
         schedRow.addView(btnWeekly);
         schedRow.addView(btnMonthly);
         accountCard.addView(schedRow);
 
-        Button btnLogout = secondaryButton("Sign Out");
+        Button btnLogout = secondaryButton(L.s("Sign Out", "লগআউট"));
         btnLogout.setTextColor(Color.parseColor("#F87171"));
         btnLogout.setOnClickListener(v -> {
             BackupClient.clearSession(this);
             avatarView.setImageDrawable(null);
-            toast("Signed out");
+            toast(L.s("Signed out", "লগআউট হয়েছে"));
             refreshUi();
         });
         LinearLayout.LayoutParams loLp = new LinearLayout.LayoutParams(
@@ -186,104 +188,137 @@ public class CloudBackupActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req == REQ_PICK_IMAGE && res == RESULT_OK && data != null && data.getData() != null) {
             Uri uri = data.getData();
-            setStatus("Uploading profile picture...");
+            setStatus(L.s("Uploading profile picture...", "ছবি পাঠানো হচ্ছে…"));
             new Thread(() -> {
-                try (InputStream is = getContentResolver().openInputStream(uri)) {
-                    Bitmap bmp = BitmapFactory.decodeStream(is);
+                try {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inJustDecodeBounds = true;
+                    try (InputStream is = getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(is, null, o); }
+                    o.inJustDecodeBounds = false;
+                    o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.min(o.outWidth, o.outHeight) / 256)));   // বড় ছবি পুরোটা মেমোরিতে না আনা
+                    Bitmap bmp;
+                    try (InputStream is = getContentResolver().openInputStream(uri)) { bmp = BitmapFactory.decodeStream(is, null, o); }
                     if (bmp == null) throw new Exception("Couldn't read image");
                     JSONObject r = BackupClient.uploadAvatar(this, null, bmp);
                     runOnUiThread(() -> {
                         if (r.optBoolean("ok", false)) {
-                            avatarView.setImageBitmap(Bitmap.createScaledBitmap(bmp, 256, 256, true));
-                            toast("Profile picture updated");
-                            setStatus("Profile picture saved to Cloudflare D1");
+                            avatarView.setImageBitmap(BackupClient.decodeAvatar(BackupClient.getAvatarBase64(this)));
+                            toast(L.s("Profile picture updated", "ছবি রাখা হয়েছে"));
+                            setStatus(L.s("Picture saved", "ছবি রাখা হয়েছে"));
                         } else {
-                            toast(r.optString("error", "Upload failed"));
-                            setStatus("Upload failed");
+                            toast(problem(r));
+                            setStatus(L.s("Upload failed", "ছবি রাখা যায়নি"));
                         }
                     });
                 } catch (Exception e) {
                     runOnUiThread(() -> {
-                        toast("Error: " + e.getMessage());
-                        setStatus("Upload error");
+                        toast(L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"));
+                        setStatus(L.s("Upload error", "ছবি রাখা যায়নি"));
                     });
                 }
             }).start();
         }
     }
 
+    /** আগে একবার ক্লাউডের সাথে মেলানো না থাকলে প্রথমে সেটা; নাহলে খালি ফোনের তথ্য ভালো ব্যাকআপের ওপর বসে যেত। */
     private void doBackup() {
-        setStatus("Backing up...");
+        if (!BackupClient.synced(this)) {
+            sync(true);
+            return;
+        }
+        if (Backup.notReady(this)) {
+            toast(L.s("Open Library once so your songs can be read, then try again.", "একবার লাইব্রেরি খুলুন, গানগুলো পড়া হলে আবার চেষ্টা করুন।"));
+            return;
+        }
+        String data;
+        try {
+            data = Backup.export(this);
+        } catch (org.json.JSONException e) {
+            setStatus(L.s("Backup failed", "ব্যাকআপ হয়নি"));
+            return;
+        }
+        setStatus(L.s("Backing up...", "ব্যাকআপ হচ্ছে…"));
         new Thread(() -> {
             try {
-                String storeJson = BackupClient.exportStoreJson(this);
-                JSONObject res = BackupClient.uploadBackup(this, storeJson);
+                JSONObject res = BackupClient.uploadBackup(this, data);
                 runOnUiThread(() -> {
-                    if (res.optBoolean("ok", false)) {
-                        toast("Backup complete");
-                        refreshUi();
-                        setStatus("Synced with Cloudflare D1");
-                    } else {
-                        toast(res.optString("error", "Backup failed"));
-                        setStatus("Backup failed");
-                    }
+                    boolean ok = res.optBoolean("ok", false);
+                    toast(ok ? L.s("Backup complete", "ব্যাকআপ হয়েছে") : problem(res));
+                    setStatus(ok ? L.s("Backup complete", "ব্যাকআপ হয়েছে") : L.s("Backup failed", "ব্যাকআপ হয়নি"));
+                    refreshUi();
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> {
-                    toast("Error: " + e.getMessage());
-                    setStatus("Backup error");
-                });
+                offline();
             }
         }).start();
     }
 
-    private void doRestore() {
-        setStatus("Restoring...");
+    private void doRestore() { sync(false); }
+
+    private void sync(boolean thenBackup) {
+        setStatus(L.s("Restoring...", "ফেরানো হচ্ছে…"));
         new Thread(() -> {
             try {
                 JSONObject res = BackupClient.restoreBackup(this);
                 runOnUiThread(() -> {
-                    if (res.optBoolean("ok", false)) {
-                        JSONObject data = res.optJSONObject("data");
-                        if (data == null) {
-                            toast("No backup found yet");
-                            setStatus("No cloud backup yet");
-                        } else {
-                            int items = BackupClient.importStoreJson(this, data);
-                            toast("Backup restored (" + items + " items)");
-                            refreshUi();
-                            setStatus("Restore successful");
-                        }
-                    } else {
-                        toast(res.optString("error", "Restore failed"));
-                        setStatus("Restore failed");
+                    if (!res.optBoolean("ok", false)) {
+                        toast(problem(res));
+                        setStatus(L.s("Restore failed", "ফেরানো যায়নি"));
+                        refreshUi();
+                        return;
+                    }
+                    JSONObject data = res.optJSONObject("data");
+                    try {
+                        int n = data == null ? 0 : Backup.restore(this, data);
+                        BackupClient.setSynced(this);
+                        String msg = data == null ? L.s("No backup found yet", "এখনো কোনো ব্যাকআপ নেই") : L.s("Restored: ", "ফিরেছে: ") + L.n(n, "item", "টি");
+                        toast(msg);
+                        setStatus(msg);
+                        refreshUi();
+                        if (thenBackup) doBackup();
+                    } catch (org.json.JSONException e) {
+                        setStatus(L.s("Restore failed", "ফেরানো যায়নি"));
                     }
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> {
-                    toast("Error: " + e.getMessage());
-                    setStatus("Restore error");
-                });
+                offline();
             }
         }).start();
     }
 
+    private void offline() {
+        runOnUiThread(() -> {
+            toast(L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"));
+            setStatus(L.s("Connection error", "সংযোগ হয়নি"));
+        });
+    }
+
+    private String problem(JSONObject r) {
+        String c = r.optString("code"), e = r.optString("error");
+        if (c.equals("locked")) return L.s("Too many tries. Wait 15 minutes.", "অনেকবার ভুল হয়েছে। ১৫ মিনিট পরে চেষ্টা করুন।");
+        if (c.equals("short_pin")) return L.s("Choose a PIN of at least 6 digits", "নতুন অ্যাকাউন্টে অন্তত ৬ সংখ্যার PIN দিন");
+        if (c.equals("wrong_pin") || e.equals("Wrong PIN")) return L.s("Wrong email or PIN", "ইমেইল বা PIN ভুল");
+        if (r.optInt("status") == 401) return L.s("Please sign in again", "আবার লগইন করুন");
+        return L.s("Something went wrong. Try again later.", "সমস্যা হয়েছে, পরে আবার চেষ্টা করুন।");
+    }
+
     private void setSchedule(String sched) {
-        setStatus("Saving schedule...");
+        setStatus(L.s("Saving schedule...", "রাখা হচ্ছে…"));
         new Thread(() -> {
             try {
                 JSONObject res = BackupClient.updateSchedule(this, sched);
                 runOnUiThread(() -> {
                     if (res.optBoolean("ok", false)) {
-                        toast("Auto-backup: " + sched);
+                        toast(L.s("Saved", "রাখা হয়েছে"));
                         highlightSchedule(sched);
-                        setStatus("Schedule updated to " + sched);
+                        setStatus(L.s("Saved", "রাখা হয়েছে"));
                     } else {
-                        toast(res.optString("error", "Failed"));
+                        toast(problem(res));
+                        refreshUi();
                     }
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> toast("Error: " + e.getMessage()));
+                runOnUiThread(() -> toast(L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।")));
             }
         }).start();
     }
@@ -291,6 +326,10 @@ public class CloudBackupActivity extends Activity {
     private void refreshUi() {
         String email = BackupClient.getEmail(this);
         boolean signedIn = BackupClient.getToken(this) != null && email != null;
+        if (!signedIn && email != null && emailInput.getText().length() == 0) {   // মেয়াদ শেষ: শুধু PIN দিলেই হবে
+            emailInput.setText(email);
+            setStatus(L.s("Please sign in again", "আবার লগইন করুন"));
+        }
         loginCard.setVisibility(signedIn ? View.GONE : View.VISIBLE);
         accountCard.setVisibility(signedIn ? View.VISIBLE : View.GONE);
         if (signedIn) {
@@ -302,9 +341,9 @@ public class CloudBackupActivity extends Activity {
             int size = getSharedPreferences("smartsur_cloud_prefs", MODE_PRIVATE).getInt("last_backup_size", 0);
             if (last > 0) {
                 String dt = new SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(new Date(last));
-                lastBackupText.setText("Last backup: " + dt + " (" + size + " B)");
+                lastBackupText.setText(L.s("Last backup: ", "শেষ ব্যাকআপ: ") + dt + " (" + Math.max(1, size / 1024) + " KB)");
             } else {
-                lastBackupText.setText("Last backup: Never");
+                lastBackupText.setText(L.s("Last backup: Never", "শেষ ব্যাকআপ: এখনো হয়নি"));
             }
             highlightSchedule(BackupClient.getSchedule(this));
         }

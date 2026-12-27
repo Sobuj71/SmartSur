@@ -291,6 +291,76 @@ def video_info():
     back(); tap("আগের ভিডিও", 6); tap("কাছাকাছি", 8); shot("V6_related2"); check("আরেকটা গানের কাছাকাছি", find("এখন আনা যাচ্ছে না") is None and sum(" • " in x.get("text", "") for x in nodes()) > 3)
     back(); shot("V5_back"); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None)
 
+def backup():
+    """ক্লাউড ব্যাকআপ: পরীক্ষার server-এ পুরো চক্র; নতুন ফোন ধরতে অ্যাপ মুছে গানগুলোর চাবি বদলানো হয়।"""
+    import html, json, sqlite3
+    subprocess.run(["adb", "root"]); time.sleep(4); subprocess.run(["adb", "wait-for-device"])
+    D = f"/data/data/{PKG}/shared_prefs"
+    def ids():
+        q = sh("content", "query", "--uri", "content://media/external/audio/media", "--projection", "_id:title")
+        return {m[1]: f"content://media/external/audio/media/{m[0]}" for m in re.findall(r"_id=(\d+), title=(.*)", q)}
+    def prefs(name="smartsur"):
+        x = ET.fromstring(sh("cat", f"{D}/{name}.xml"))
+        return {n.get("name"): [i.text for i in n] if n.tag == "set" else n.text if n.tag == "string" else n.get("value") for n in x}
+    def write(name, body):
+        sh("am", "force-stop", PKG); time.sleep(1)
+        open("/tmp/p.xml", "w").write(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n{body}\n</map>")
+        subprocess.run(["adb", "push", "/tmp/p.xml", f"{D}/{name}.xml"], capture_output=True)
+        sh(f"chown $(stat -c %u:%g /data/data/{PKG}) {D}/{name}.xml; restorecon -R /data/data/{PKG}")
+    def hashed(s):
+        h = 0
+        for c in s: h = (h * 31 + ord(c)) & 0xffffffff
+        return format(h, "x")
+    def cloud(): return sqlite3.connect("/tmp/backup.db").execute("SELECT data_json, updated_at FROM backups").fetchone()
+    def start(): sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(9)
+    def page(): sh("am", "start", "-W", "-n", f"{PKG}/.CloudBackupActivity"); time.sleep(3)
+    def sign():
+        f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
+        for n, v in zip(f, ("me@test.com", "482915")):
+            if n.get("text") == v: continue
+            x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(1); sh("input", "text", v)
+        sh("input", "keyevent", "111"); time.sleep(1); tap("Continue with Email & PIN", 5)
+    a = ids(); blue, night = a["Blue Morning"], a["Night Drive"]
+    j = lambda o: html.escape(json.dumps(o, ensure_ascii=False))
+    song = {"t": "Online Song", "a": "Someone", "i": "", "d": 1000, "s": "", "u": "https://www.youtube.com/watch?v=abcdefghijk"}
+    write("smartsur", f'''<set name="fav"><string>{blue}</string><string>yt:abcdefghijk</string></set>
+<string name="yt:abcdefghijk">{j(song)}</string><string name="playlists">{j({"Trip": [night, blue]})}</string>
+<string name="l_pins">{j([blue])}</string><string name="plays">{j({blue: 7})}</string><long name="n_sort" value="1" /><long name="n_theme" value="1" />''')
+    sh(f"mkdir -p /data/data/{PKG}/files/lyrics; echo 'my own words' > /data/data/{PKG}/files/lyrics/{hashed(blue)}.lrc; chown -R $(stat -c %u:%g /data/data/{PKG}) /data/data/{PKG}/files; restorecon -R /data/data/{PKG}")
+    start(); page(); shot("K1_signin"); sign(); shot("K2_in"); check("লগইন হয়", find("Backup Now") is not None)
+    tap("Backup Now", 5); shot("K3_done"); c = cloud(); check("server-এ ব্যাকআপ জমে", c is not None)
+    o = json.loads(c[0]) if c else {}
+    check("সব কিছু যায়", len(o.get("fav", [])) == 2 and "Trip" in o.get("playlists", {}) and o.get("pins") and o.get("lyrics") and o.get("settings", {}).get("n_theme") == 1, str(o)[:300])
+    # নতুন ফোন: সব মুছে গানগুলো আবার বসানো, তাই চাবি আলাদা; Night Drive আপাতত নেই
+    sh("pm", "clear", PKG); sh("pm", "grant", PKG, "android.permission.READ_MEDIA_AUDIO"); sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+    path = lambda t: re.search(r"_data=(.*)", sh("content", "query", "--uri", a[t], "--projection", "_data")).group(1).strip()
+    pb, pn = path("Blue Morning"), path("Night Drive")
+    def scan(p): sh("content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", p); time.sleep(2)
+    for p in (pb, pn): sh("mv", p, "/data/local/tmp/" + os.path.basename(p)); scan(p)
+    sh("cp", "/data/local/tmp/" + os.path.basename(pb), pb); scan(pb)
+    b = ids(); check("পরীক্ষার গানের চাবি সত্যিই বদলেছে", b.get("Blue Morning") not in (None, blue) and "Night Drive" not in b, str(b)); nb = b.get("Blue Morning")
+    start(); page(); sign(); time.sleep(3); shot("K4_restored"); p = prefs()
+    check("পছন্দ ফেরে, নতুন চাবিতে", set(p.get("fav", [])) == {nb, "yt:abcdefghijk"}, str(p.get("fav")))
+    trip = json.loads(p.get("playlists", "{}")).get("Trip", [])
+    check("প্লেলিস্ট ফেরে, না থাকা গান মনে থাকে", len(trip) == 2 and trip[0].startswith("lost:") and trip[1] == nb, str(trip))
+    check("স্পিড ডায়াল, গণনা, সেটিংস", json.loads(p.get("l_pins", "[]")) == [nb] and json.loads(p.get("plays", "{}")).get(nb) == 7 and p.get("n_theme") == "1", str(p)[:400])
+    check("নিজের গানের কথা", "my own words" in sh("cat", f"/data/data/{PKG}/files/lyrics/{hashed(nb)}.lrc"))
+    back(); time.sleep(4); shot("K5_app"); sh("am", "force-stop", PKG)
+    sh("cp", "/data/local/tmp/" + os.path.basename(pn), pn); scan(pn); nn = ids().get("Night Drive")
+    start(); time.sleep(2); trip = json.loads(prefs().get("playlists", "{}")).get("Trip", [])
+    check("গানটা ফোনে এলে নিজেই জোড়ে", nn is not None and trip == [nn, nb], str(trip))
+    # অটো-ব্যাকআপ: শেষটা অনেক আগের দেখানো
+    q = prefs("smartsur_cloud_prefs"); was = cloud()[1]
+    base = f'<string name="token">{q["token"]}</string><string name="email">me@test.com</string><string name="schedule">daily</string><boolean name="synced" value="true" />'
+    write("smartsur_cloud_prefs", base + f'<long name="last_backup_at" value="{was - 2 * 3600000}" />'); start(); time.sleep(6)
+    check("দিন না পেরোলে নিজে চলে না", cloud()[1] == was)
+    write("smartsur_cloud_prefs", base + f'<long name="last_backup_at" value="{was - 25 * 3600000}" />'); start(); time.sleep(6)
+    check("দিন পেরোলে নিজে ব্যাকআপ হয়", cloud()[1] > was)
+    # লগইনের মেয়াদ শেষ
+    write("smartsur_cloud_prefs", base.replace(q["token"], "bad.token") + f'<long name="last_backup_at" value="{was}" />'); start(); page(); tap("Backup Now", 5); shot("K6_expired")
+    check("মেয়াদ শেষে আবার লগইন চায়, ইমেইল মনে থাকে", find("me@test.com") is not None and find("Continue with Email & PIN") is not None)
+    sign(); check("আবার লগইন হয়", find("Backup Now") is not None)
+
 def perf():
     """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""
     sh("sh", "-c", "'cd /sdcard/Music; for i in $(seq 1 60); do for f in t1 t2 t3 t4; do [ -f $f.mp3 ] && cp $f.mp3 p_${i}_$f.mp3; done; done; content call --uri content://media --method scan_volume --arg external_primary'")
@@ -330,6 +400,8 @@ def perf():
 def main():
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
+    if os.environ.get("ONLY") == "backup":
+        backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
     if os.environ.get("ONLY") == "radio":

@@ -29,10 +29,21 @@ final class Lyrics {
 
     private Lyrics() { }
 
-    private static File own(Context c, Track t) { return new File(new File(c.getFilesDir(), "lyrics"), Integer.toHexString(t.key().hashCode()) + ".lrc"); }
+    private static File own(Context c, String key) { return new File(new File(c.getFilesDir(), "lyrics"), Integer.toHexString(key.hashCode()) + ".lrc"); }
 
-    static void save(Context c, Track t, String s) throws IOException {
-        File f = own(c, t);
+    /** নিজে যোগ করা কথা; না থাকলে খালি। */
+    static String mine(Context c, String key) {
+        File f = own(c, key);
+        if (!f.exists()) return "";
+        try {
+            return all(new java.io.FileInputStream(f));
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    static void save(Context c, String key, String s) throws IOException {
+        File f = own(c, key);
         if (s.trim().isEmpty()) {
             if (f.exists() && !f.delete()) throw new IOException("delete");
             return;
@@ -43,7 +54,7 @@ final class Lyrics {
 
     static String read(Context c, Track t) {
         try {
-            File f = own(c, t);
+            File f = own(c, t.key());
             if (f.exists()) return all(new java.io.FileInputStream(f));
         } catch (IOException e) {
             // নিচের উৎসগুলো দেখা হয়
