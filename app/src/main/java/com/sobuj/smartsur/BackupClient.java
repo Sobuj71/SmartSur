@@ -167,7 +167,14 @@ public class BackupClient {
 
     // 4. Restore Backup JSON
     public static JSONObject restoreBackup(Context ctx) throws Exception {
-        return request("GET", "/sync/restore", null, getToken(ctx));
+        JSONObject res = request("GET", "/sync/restore", null, getToken(ctx));
+        if (res.optBoolean("ok", false) && res.has("updated_at") && !res.isNull("updated_at")) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putLong("last_backup_at", res.optLong("updated_at", 0))
+                    .putInt("last_backup_size", res.optInt("size_bytes", 0))
+                    .apply();
+        }
+        return res;
     }
 
     // 5. Upload Profile Picture (256x256 JPEG -> Base64)
