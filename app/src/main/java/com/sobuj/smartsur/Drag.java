@@ -24,6 +24,7 @@ abstract class Drag implements View.OnTouchListener {
     @Override
     public final boolean onTouch(View w, MotionEvent e) {
         boolean more = extra(e);
+        if (e.getActionMasked() != MotionEvent.ACTION_MOVE) android.util.Log.i("DragDbg", e.getActionMasked() + " " + w + " " + e.getRawY());
         int act = e.getActionMasked();
         if (act == MotionEvent.ACTION_DOWN) {
             x = e.getRawX();

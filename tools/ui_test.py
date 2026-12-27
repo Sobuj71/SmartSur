@@ -264,7 +264,7 @@ def smooth_video():
     y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .05))); time.sleep(12); shot("90_video")
     check("ভিডিও পাতা", find("পরের ভিডিও") is not None)
     n = find("এরপর"); x, y = center(n); results.append(f"info  এরপর: {n.get('text')!r} {x},{y}")
-    move(x, y, x, h * .4); shot("91_video_list"); check("ভিডিওর তালিকা ওঠে, ভিডিও থাকে", center(find("এরপর"))[1] < y - h * .1)
+    sh("getevent", "-lp"); move(x, y, x, h * .4); open(f"{OUT}/drag.txt", "w").write(sh("logcat", "-d", "-s", "DragDbg")); print(sh("logcat", "-d", "-s", "DragDbg")); shot("91_video_list"); check("ভিডিওর তালিকা ওঠে, ভিডিও থাকে", center(find("এরপর"))[1] < y - h * .1)
     back(); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None and abs(center(find("এরপর"))[1] - y) < 20)
     tap("ভিডিওর quality"); shot("92_quality"); check("quality-র নির্দেশনা", find("Auto") is not None); back()
     n = find("ভিডিও পছন্দ"); x2, y2 = center(n); move(w * .3, y2 - h * .07, w * .3, h * .95, 250); shot("93_video_mini"); check("টেনে ভিডিও পাতা নামে", find("ভিডিও বন্ধ করুন") is not None)
@@ -316,7 +316,7 @@ def main():
     if os.environ.get("ONLY") == "perf":
         perf(); finish(); return
     if os.environ.get("ONLY") == "smooth":
-        smooth(); smooth_video(); finish(); return
+        smooth_video(); open(f"{OUT}/drag.txt", "w").write(sh("logcat", "-d", "-s", "DragDbg")); finish(); return
     if os.environ.get("ONLY") == "back":
         back_test(); finish(); return
     if os.environ.get("ONLY") == "look":

@@ -300,6 +300,7 @@ final class VideoPage {
     }
 
     private void listTo(float to, float speed) {
+        android.util.Log.i("DragDbg", "listTo " + to + " from " + listAt + " sp " + speed + " travel " + travel());
         listAnim = slide(listAnim, listAt, to, Math.abs(to - listAt) * travel(), speed, v -> { listAt = v; place(); });
     }
 
@@ -490,6 +491,7 @@ final class VideoPage {
             v.setTranslationY(a.root.getHeight());
         }
         listAt = 0;
+        android.util.Log.i("DragDbg", "reset", new Throwable());
         place();
         moveAnim = slide(moveAnim, a.root.getHeight(), 0, a.root.getHeight(), 0, this::shift);
         refresh();
