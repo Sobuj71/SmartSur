@@ -66,6 +66,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("com.google.guava:guava:33.0.0-android")
+    implementation("androidx.media:media:1.7.0")
     // পুরোনো kotlin-stdlib-jdk7/8 একই class দুবার না আনার জন্য
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
     // Google sign in (YouTube account)
