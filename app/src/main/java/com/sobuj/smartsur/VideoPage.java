@@ -957,6 +957,7 @@ final class VideoPage {
             web.evaluateJavascript(wantPlay ? "if(window.pl && pl.playVideo) pl.playVideo();" : "if(window.pl && pl.pauseVideo) pl.pauseVideo();", null);
         }
         refresh();
+        syncNotification();
     }
 
     private void seekTo(float s) {
