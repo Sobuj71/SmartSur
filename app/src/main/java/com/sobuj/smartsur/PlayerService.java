@@ -87,7 +87,7 @@ public class PlayerService extends Service {
             }
             pause();
             clearSleep();   // আওয়াজ আগের মাত্রায় ফেরে
-            if (listener != null) listener.onSleep();
+            if (listener != null) { listener.onSleep(); listener.onChanged(); }
         }
     };
 
