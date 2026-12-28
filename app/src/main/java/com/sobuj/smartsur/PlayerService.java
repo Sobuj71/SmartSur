@@ -77,6 +77,7 @@ public class PlayerService extends Service {
     private List<Track> unshuffled = null;   // shuffle বন্ধ করলে আগের ক্রম ফেরাতে
     private ExoPlayer player;
     private androidx.media3.session.MediaSession local;   // ফোনের গান ও রেডিওর নিয়ন্ত্রণ
+    private ListenableFuture<androidx.media3.session.MediaController> noteControl;
     private boolean loaded = false;   // চলতি গানটা player-এ বসানো আছে
     private String tagOf = "";   // session-এ কোন নাম-ছবি বসানো
     private boolean prepared = false, wantPlay = false, foreground = false;
@@ -232,6 +233,11 @@ public class PlayerService extends Service {
                         return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
                     }
                 }).build();
+        // Media3 বাড়তি বোতাম (পছন্দ, বন্ধ) লক স্ক্রিনে দেয় শুধু নোটিফিকেশনের নিয়ন্ত্রক যুক্ত থাকলে
+        android.os.Bundle hint = new android.os.Bundle();
+        hint.putBoolean("androidx.media3.session.MediaNotificationManager", true);
+        noteControl = new androidx.media3.session.MediaController.Builder(this, local.getToken()).setConnectionHints(hint).buildAsync();
+        noteControl.addListener(() -> { if (current() != null && loaded) label(current()); }, handler::post);
     }
 
     /** গানের নাম, শিল্পী ও ছবি session-এ বসানো; বদল না হলে কিছু করে না। */
@@ -255,9 +261,9 @@ public class PlayerService extends Service {
         boolean fav = Store.isFav(this, t.key());
         List<CommandButton> l = new ArrayList<>();
         l.add(new CommandButton.Builder().setSessionCommand(new SessionCommand(LIKE, android.os.Bundle.EMPTY))
-                .setDisplayName(fav ? L.s("Unlike", "পছন্দ থেকে সরান") : L.s("Like", "পছন্দ")).setIconResId(fav ? R.drawable.ic_heart : R.drawable.ic_heart_off).build());
+                .setDisplayName(fav ? L.s("Unlike", "পছন্দ থেকে সরান") : L.s("Like", "পছন্দ")).setIconResId(fav ? R.drawable.ic_heart : R.drawable.ic_heart_off).setEnabled(true).build());
         l.add(new CommandButton.Builder().setSessionCommand(new SessionCommand(CLOSE, android.os.Bundle.EMPTY))
-                .setDisplayName(L.s("Close player", "বন্ধ করুন")).setIconResId(R.drawable.ic_close).build());
+                .setDisplayName(L.s("Close player", "বন্ধ করুন")).setIconResId(R.drawable.ic_close).setEnabled(true).build());
         local.setCustomLayout(l);
     }
 
@@ -801,6 +807,7 @@ public class PlayerService extends Service {
         unregisterReceiver(noisy);
         handler.removeCallbacksAndMessages(null);
         session.release();
+        androidx.media3.session.MediaController.releaseFuture(noteControl);
         local.release();
         player.release();
         super.onDestroy();
