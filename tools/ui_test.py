@@ -441,6 +441,9 @@ def switch():
         return bool(re.search(rf"u/pid:{u}/\d+ .*?state:started", sh("dumpsys", "audio")))
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(15)
     tap("সব চালান", 12); shot("S1_video")
+    def seen(w):
+        n = note(); t = re.search(r"android\.title=\w+ \(([^)]*)", n); results.append(f"info  {w}: {'আছে' if n else 'নেই'} {t.group(1) if t else ''}")
+    seen("YouTube, প্রথমবার")
     back(); time.sleep(1); menu("লাইব্রেরি"); tap("গান", 2)
     n = find("Blue Morning"); x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(5)
     check("ফোনের গান বাজছে", sounding())
@@ -450,6 +453,7 @@ def switch():
     for _ in range(4): sh("cmd", "media_session", "dispatch", "next")   # দ্রুত কয়েকবার
     time.sleep(4); m = re.search(r"SmartSur.*?description=([^,\n]*)", sh("dumpsys", "media_session"), re.S)
     check("দ্রুত বদলালেও গান বাজে", sounding()); state(m.group(1) if m else "?", "থামান", "দ্রুত বদলালে শেষ গানের নাম")
+    menu("হোম"); time.sleep(2); tap("সব চালান", 12); seen("YouTube, ফোনের গানের পরে"); shot("S3_video_again")
 
 def perf():
     """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""
