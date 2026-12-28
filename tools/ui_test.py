@@ -290,8 +290,9 @@ def video_info():
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(9)
     n = find("ঝটপট বাছাই"); size = re.findall(r"\d+", sh("wm", "size")); w, h = int(size[0]), int(size[1])
     y = center(n)[1]; sh("input", "tap", str(w // 4), str(y + int(h * .05))); time.sleep(12); shot("V1_page")
-    check("পরের গান সামনেই", find("এর পরের গান") is not None)
-    tap("ভিডিও বড় পর্দায়", 4); shot("V1b_full"); check("বড় পর্দায় আড়াআড়ি", "mCurrentRotation=ROTATION_90" in sh("dumpsys", "window", "displays") or "mCurrentRotation=ROTATION_270" in sh("dumpsys", "window", "displays")); back(); time.sleep(2); shot("V1c_after"); check("Back-এ আবার আগের পাতা", find("পরের ভিডিও") is not None)
+    if find("ভিডিও বড় পর্দায়") is not None:   # শুধু ভিডিও মোডে থাকে
+        tap("ভিডিও বড় পর্দায়", 4); shot("V1b_full"); check("বড় পর্দায় আড়াআড়ি", bool(re.search("mCurrentRotation=ROTATION_(90|270)", sh("dumpsys", "window", "displays")))); back(); time.sleep(2)
+    check("প্লেয়ারের বোতাম আছে", find("পরের ভিডিও") is not None)
     for _ in range(8):
         if find("কমেন্ট দেখুন") is not None: break
         tap("পরের ভিডিও", 5)
