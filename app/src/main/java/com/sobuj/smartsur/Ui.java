@@ -131,7 +131,7 @@ final class Ui {
 
     /** চার মাপের অক্ষর: শিরোনাম ২২, মূল ১৬, সহায়ক ১৪, ছোট ১২। বড় সংখ্যা যেমন আছে তেমন। */
     static float size(float sp) {
-        return sp >= 28 || sp < 9 ? sp : sp >= 19 ? 22 : sp >= 15 ? 16 : sp >= 13 ? 14 : 12;
+        return sp >= 28 || sp < 9 ? sp : sp >= 19 ? 23 : sp >= 15 ? 17 : sp >= 13 ? 15 : 13;
     }
 
     static TextView text(Context c, CharSequence s, float sp, int color, boolean bold) {
@@ -187,7 +187,12 @@ final class Ui {
 
     /** চলতি গানের সারি: পাশে ফাঁকা রেখে গোল কোনার পাত। */
     static Drawable row(boolean soft) {
-        return ripple(new android.graphics.drawable.InsetDrawable(round(soft ? CONTAINER : alpha(TEXT, 46), 22), dp(8), dp(2), dp(8), dp(2)), 0);
+        return ripple(new android.graphics.drawable.InsetDrawable(round(soft ? CONTAINER : alpha(TEXT, 46), 22), dp(8), dp(2), dp(8), dp(2)) {
+            @Override public boolean getPadding(android.graphics.Rect r) {   // নাহলে সারির নিজের ফাঁকা জায়গা মুছে যায়
+                r.setEmpty();
+                return false;
+            }
+        }, 0);
     }
 
     static ImageView circle(Context c, int res, String label, View.OnClickListener l) {

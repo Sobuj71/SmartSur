@@ -113,7 +113,7 @@ final class Lists {
                 t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             }
             c.addView(title);
-            c.addView(sub, Ui.lp(-1, -2, 0, 3, 0, 0));
+            c.addView(sub, Ui.lp(-1, -2));
             LinearLayout.LayoutParams p = Ui.grow();
             p.setMarginStart(Ui.dp(14));
             root.addView(c, p);
@@ -223,7 +223,7 @@ final class Lists {
             title = Ui.oneLine(Ui.text(a, "", 15, Ui.TEXT, true));
             sub = Ui.oneLine(Ui.text(a, "", 13, Ui.SUB, false));
             c.addView(title);
-            c.addView(sub, Ui.lp(-1, -2, 0, 2, 0, 0));
+            c.addView(sub, Ui.lp(-1, -2));
             LinearLayout.LayoutParams p = Ui.grow();
             p.setMarginStart(Ui.dp(15));
             root.addView(c, p);
