@@ -260,7 +260,7 @@ final class Store {
         return out;
     }
 
-    private static void setPlaylistKeys(Context c, String name, List<String> keys) {
+    static void setPlaylistKeys(Context c, String name, List<String> keys) {
         JSONObject o = lists(c);
         try {
             o.put(name, new JSONArray(keys));
