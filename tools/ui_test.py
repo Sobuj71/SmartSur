@@ -461,9 +461,14 @@ def sources():
         check(name + " ফোনের প্লেলিস্ট " + ("আছে" if phone else "লুকানো"), ("PhoneMix" in t) == phone)
         check(name + " YouTube প্লেলিস্ট " + ("আছে" if yt else "লুকানো"), ("YouTube থেকে জমা রাখা" in t) == yt)
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
-    menu("আবিষ্কার"); time.sleep(5); n = playlist_node()
+    menu("আবিষ্কার"); n = None
+    for k in range(6):
+        time.sleep(4); n = playlist_node()
+        if n is not None: break
+        if k == 2: sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1)
+    shot("P0_discover"); check("জমা রাখার প্লেলিস্ট পাওয়া", n is not None)
     if n is not None:
-        x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); tap("প্লেলিস্ট জমা রাখুন"); back()
+        x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); tap("প্লেলিস্ট জমা রাখুন", 2); shot("P0_saved"); back()
     menu("লাইব্রেরি"); tap("গান", 2); n = find("Blue Morning"); x, y = center(n)
     m = min((q for q in nodes() if q.get("content-desc", "").startswith("আরও অপশন")), key=lambda q: abs(center(q)[1] - y), default=None)
     if m is None: check("গানের মেনু বোতাম", False); return
