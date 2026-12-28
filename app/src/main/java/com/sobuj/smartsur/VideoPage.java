@@ -1221,18 +1221,14 @@ final class VideoPage {
 
     private String lastSugFor = "";
     private void loadSimilarSongs(Track t) {
-        if (t == null || t.id == null || t.id.isEmpty() || t.id.equals(lastSugFor)) return;
-        lastSugFor = t.id;
+        if (t == null || t.videoId == null || t.videoId.isEmpty() || t.videoId.equals(lastSugFor)) return;
+        lastSugFor = t.videoId;
         new Thread(() -> {
-            List<YTMusicClient.Track> rel = YTMusicClient.getRelatedSongs(t.id);
+            List<YTMusicClient.Track> rel = YTMusicClient.getRelatedSongs(t.videoId);
             if (rel.isEmpty()) return;
             List<Track> found = new ArrayList<>();
             for (YTMusicClient.Track r : rel) {
-                Track nt = new Track();
-                nt.id = r.videoId;
-                nt.title = r.title;
-                nt.artist = r.artist;
-                nt.art = r.thumbnailUrl;
+                Track nt = new Track(r.videoId, r.title, r.artist, r.thumbnailUrl, 0, "");
                 found.add(nt);
             }
             a.runOnUiThread(() -> {
