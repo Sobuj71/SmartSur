@@ -16,8 +16,6 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
-import android.media.MediaPlayer;
-import android.media.PlaybackParams;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Binder;
@@ -26,11 +24,32 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 
+import androidx.media3.common.C;
+import androidx.media3.common.ForwardingPlayer;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.session.CommandButton;
+import androidx.media3.session.SessionCommand;
+import androidx.media3.session.SessionCommands;
+import androidx.media3.session.SessionResult;
+
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** ব্যাকগ্রাউন্ডে গান চালানো, queue, sleep timer, speed ও নোটিফিকেশন। */
+/** ব্যাকগ্রাউন্ডে গান চালানো, queue, sleep timer, speed ও নোটিফিকেশন। ফোনের গান ও রেডিও চলে Google-এর Media3-এ। */
+@androidx.annotation.OptIn(markerClass = UnstableApi.class)
 public class PlayerService extends Service {
 
     static final String CHANNEL = "playback2";   // আগেরটা "নীরব" ছিল; অনেক ফোন নীরব নোটিফিকেশন লক স্ক্রিনে দেখায় না
@@ -56,8 +75,10 @@ public class PlayerService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Track> queue = new ArrayList<>();
     private List<Track> unshuffled = null;   // shuffle বন্ধ করলে আগের ক্রম ফেরাতে
-    private MediaPlayer player;
-    private android.net.wifi.WifiManager.WifiLock wifiLock;
+    private ExoPlayer player;
+    private androidx.media3.session.MediaSession local;   // ফোনের গান ও রেডিওর নিয়ন্ত্রণ
+    private boolean loaded = false;   // চলতি গানটা player-এ বসানো আছে
+    private String tagOf = "";   // session-এ কোন নাম-ছবি বসানো
     private boolean prepared = false, wantPlay = false, foreground = false;
     private boolean pausedByFocus = false;
     private MediaSession session;
@@ -78,10 +99,10 @@ public class PlayerService extends Service {
     private int fadeStep = 0;
     private final Runnable sleeper = new Runnable() {
         @Override public void run() {
-            if (player != null && isPlaying() && fadeStep < 16) {
+            if (isPlaying() && fadeStep < 16) {
                 fadeStep++;
                 float v = 1f - fadeStep / 17f;
-                player.setVolume(v, v);
+                player.setVolume(v);
                 handler.postDelayed(this, 500);
                 return;
             }
@@ -96,10 +117,10 @@ public class PlayerService extends Service {
             return;
         }
         if (change == AudioManager.AUDIOFOCUS_GAIN) {
-            if (player != null) player.setVolume(1f, 1f);
+            player.setVolume(1f);
             if (pausedByFocus) resume();
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-            if (player != null) player.setVolume(0.3f, 0.3f);
+            player.setVolume(0.3f);
         } else if (isPlaying()) {
             pause();
             pausedByFocus = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT;
@@ -120,27 +141,124 @@ public class PlayerService extends Service {
         fx = new Fx(this, sessionId);
         repeat = (int) Store.num(this, "repeat", REPEAT_OFF);
         channel();
-        session = new MediaSession(this, "SmartSur");
+        engine();
+        session = new MediaSession(this, "SmartSurVideo");   // ভিডিওর নিয়ন্ত্রণ আগের মতোই, ফোনের গান থেকে আলাদা
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { if (BuildConfig.DEBUG) android.util.Log.i("SmartSurCb", "play@" + android.os.SystemClock.elapsedRealtime() / 100); if (extActive && extToggle != null) extToggle.run(); else resume(); }
-            @Override public void onPause() { if (BuildConfig.DEBUG) android.util.Log.i("SmartSurCb", "pause@" + android.os.SystemClock.elapsedRealtime() / 100); if (extActive && extToggle != null) extToggle.run(); else pause(); }
-            @Override public void onStop() { if (extActive && extClose != null) extClose.run(); else close(); }
-            @Override public void onSkipToNext() { if (BuildConfig.DEBUG) android.util.Log.i("SmartSurCb", "next@" + android.os.SystemClock.elapsedRealtime() / 100); if (extActive && extNext != null) extNext.run(); else next(); }
-            @Override public void onSkipToPrevious() { if (extActive && extPrev != null) extPrev.run(); else prev(); }
-            @Override public void onSeekTo(long pos) { seekTo((int) pos); }
-            @Override public void onCustomAction(String a, android.os.Bundle x) {
-                if (extActive) return;
-                if (CLOSE.equals(a)) {
-                    close();
-                } else if (LIKE.equals(a) && current() != null) {
-                    Store.remember(PlayerService.this, current());
-                    Store.toggleFav(PlayerService.this, current().key());
-                    publish();
-                    if (listener != null) listener.onChanged();
-                }
-            }
+            @Override public void onPlay() { if (extActive && extToggle != null) extToggle.run(); }
+            @Override public void onPause() { if (extActive && extToggle != null) extToggle.run(); }
+            @Override public void onStop() { if (extActive && extClose != null) extClose.run(); }
+            @Override public void onSkipToNext() { if (extActive && extNext != null) extNext.run(); }
+            @Override public void onSkipToPrevious() { if (extActive && extPrev != null) extPrev.run(); }
         });
         registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+    }
+
+    /** Media3-এর player ও session বানানো। */
+    private void engine() {
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(12000).setReadTimeoutMs(15000);
+        player = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http),
+                        new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
+                .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)   // অন্য শব্দে থামা নিচের নিজের নিয়মে, সেটিংসের সুইচ মেনে
+                .build();
+        player.setAudioSessionId(sessionId);
+        player.addListener(new Player.Listener() {
+            @Override public void onPlaybackStateChanged(int st) {
+                if (!loaded) return;
+                if (st == Player.STATE_READY && !prepared) {
+                    prepared = true;
+                    handler.removeCallbacks(tooSlow);
+                    if (!live()) failures = 0;
+                    changed();
+                } else if (st == Player.STATE_ENDED) {
+                    int at = index;
+                    handler.post(() -> { if (loaded && index == at && player.getPlaybackState() == Player.STATE_ENDED) ended(); });
+                }
+            }
+            @Override public void onIsPlayingChanged(boolean on) {
+                if (loaded) changed();   // যে কারণেই বদলাক, নোটিফিকেশন সঙ্গে সঙ্গে মেলে
+            }
+            @Override public void onPlayerError(PlaybackException e) {
+                Track t = current();
+                handler.post(() -> { if (loaded && t != null && t == current() && player.getPlayerError() != null) { if (live() && prepared) ended(); else failed(t); } });
+            }
+        });
+        ForwardingPlayer own = new ForwardingPlayer(player) {
+            // লক স্ক্রিন, হেডফোন বা ঘড়ির বোতাম সব এই service-এর নিজের নিয়মে চলে
+            @Override public void play() { if (current() != null) resume(); }
+            @Override public void pause() { PlayerService.this.pause(); }
+            @Override public void setPlayWhenReady(boolean on) { if (on) play(); else pause(); }
+            @Override public void prepare() { }
+            @Override public void stop() { close(); }
+            @Override public void seekToDefaultPosition() { }
+            @Override public void seekTo(long ms) { PlayerService.this.seekTo((int) ms); }
+            @Override public void seekTo(int i, long ms) { PlayerService.this.seekTo((int) ms); }
+            @Override public void seekToNext() { PlayerService.this.next(); }
+            @Override public void seekToNextMediaItem() { PlayerService.this.next(); }
+            @Override public void seekToPrevious() { prev(); }
+            @Override public void seekToPreviousMediaItem() { prev(); }
+            @Override public boolean hasNextMediaItem() { return true; }
+            @Override public boolean hasPreviousMediaItem() { return true; }
+            @Override public Player.Commands getAvailableCommands() {
+                return super.getAvailableCommands().buildUpon().add(COMMAND_SEEK_TO_NEXT).add(COMMAND_SEEK_TO_PREVIOUS)
+                        .add(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM).add(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM).build();
+            }
+            @Override public boolean isCommandAvailable(int c) { return getAvailableCommands().contains(c); }
+        };
+        SessionCommand like = new SessionCommand(LIKE, android.os.Bundle.EMPTY), shut = new SessionCommand(CLOSE, android.os.Bundle.EMPTY);
+        PendingIntent open = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("player", true),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        local = new androidx.media3.session.MediaSession.Builder(this, own).setId("SmartSur").setSessionActivity(open)
+                .setCallback(new androidx.media3.session.MediaSession.Callback() {
+                    @Override public androidx.media3.session.MediaSession.ConnectionResult onConnect(androidx.media3.session.MediaSession m,
+                            androidx.media3.session.MediaSession.ControllerInfo who) {
+                        SessionCommands all = androidx.media3.session.MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                                .add(like).add(shut).build();
+                        return new androidx.media3.session.MediaSession.ConnectionResult.AcceptedResultBuilder(m).setAvailableSessionCommands(all).build();
+                    }
+                    @Override public ListenableFuture<SessionResult> onCustomCommand(androidx.media3.session.MediaSession m,
+                            androidx.media3.session.MediaSession.ControllerInfo who, SessionCommand c, android.os.Bundle x) {
+                        if (CLOSE.equals(c.customAction)) {
+                            close();
+                        } else if (LIKE.equals(c.customAction) && current() != null) {
+                            Store.remember(PlayerService.this, current());
+                            Store.toggleFav(PlayerService.this, current().key());
+                            publish();
+                            if (listener != null) listener.onChanged();
+                        }
+                        return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
+                    }
+                }).build();
+    }
+
+    /** গানের নাম, শিল্পী ও ছবি session-এ বসানো; বদল না হলে কিছু করে না। */
+    private MediaItem item(Track t) {
+        androidx.media3.common.MediaMetadata.Builder m = new androidx.media3.common.MediaMetadata.Builder()
+                .setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album);
+        if (art != null && t.key().equals(artKey)) {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            art.compress(Bitmap.CompressFormat.JPEG, 88, o);
+            m.setArtworkData(o.toByteArray(), androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER);
+        }
+        return new MediaItem.Builder().setMediaId(t.key()).setUri(t.uri).setMediaMetadata(m.build()).build();
+    }
+
+    private void label(Track t) {
+        String k = t.key() + "|" + t.title + "|" + (art == null ? 0 : art.hashCode());
+        if (loaded && !k.equals(tagOf) && player.getMediaItemCount() == 1) {
+            tagOf = k;
+            player.replaceMediaItem(0, item(t));
+        }
+        boolean fav = Store.isFav(this, t.key());
+        List<CommandButton> l = new ArrayList<>();
+        l.add(new CommandButton.Builder().setSessionCommand(new SessionCommand(LIKE, android.os.Bundle.EMPTY))
+                .setDisplayName(fav ? L.s("Unlike", "পছন্দ থেকে সরান") : L.s("Like", "পছন্দ")).setIconResId(fav ? R.drawable.ic_heart : R.drawable.ic_heart_off).build());
+        l.add(new CommandButton.Builder().setSessionCommand(new SessionCommand(CLOSE, android.os.Bundle.EMPTY))
+                .setDisplayName(L.s("Close player", "বন্ধ করুন")).setIconResId(R.drawable.ic_close).build());
+        local.setCustomLayout(l);
     }
 
     private void channel() {
@@ -251,6 +369,7 @@ public class PlayerService extends Service {
     private void ownControls() {
         if (!extActive) return;
         extActive = false;
+        session.setActive(false);
         extPlaying = false;
         extTrack = null;
         art = null;
@@ -272,39 +391,23 @@ public class PlayerService extends Service {
         pausedByFocus = false;
         Track t = queue.get(i);
         requestFocus();
-        try {
-            MediaPlayer p = new MediaPlayer();
-            player = p;
-            p.setAudioAttributes(attrs());
-            p.setAudioSessionId(sessionId);
-            p.setWakeMode(this, android.os.PowerManager.PARTIAL_WAKE_LOCK);
-            p.setDataSource(this, t.uri);
-            p.setOnPreparedListener(mp -> {
-                if (mp != player) return;
-                prepared = true;
-                handler.removeCallbacks(tooSlow);
-                if (!t.radio()) failures = 0;
-                if (startAt > 0) mp.seekTo(startAt);
-                startAt = 0;
-                if (wantPlay) startNow();
-                changed();
-            });
-            p.setOnCompletionListener(mp -> { if (mp == player) ended(); });
-            p.setOnErrorListener((mp, w, x) -> { if (mp == player) failed(t); return true; });
-            p.prepareAsync();
-            if (t.radio()) {
-                Store.remember(this, t);
-                Radio.clicked(t);
-                wifi(true);
-                handler.postDelayed(tooSlow, 25000);
-            } else {
-                wifi(false);
-            }
-            Store.addRecent(this, t.key());
-            changed();
-        } catch (Exception e) {
-            failed(t);
+        art = t.key().equals(artKey) ? art : null;
+        tagOf = t.key() + "|" + t.title + "|" + (art == null ? 0 : art.hashCode());
+        loaded = true;
+        player.setWakeMode(t.radio() ? C.WAKE_MODE_NETWORK : C.WAKE_MODE_LOCAL);
+        if (t.radio()) player.setMediaItem(item(t));   // সরাসরি সম্প্রচার এখনকার জায়গা থেকেই
+        else player.setMediaItem(item(t), Math.max(0, startAt));
+        startAt = 0;
+        applySpeed();
+        player.prepare();
+        player.play();
+        if (t.radio()) {
+            Store.remember(this, t);
+            Radio.clicked(t);
+            handler.postDelayed(tooSlow, 25000);
         }
+        Store.addRecent(this, t.key());
+        changed();
     }
 
     /** রেডিও সাড়া না দিলে অনন্তকাল অপেক্ষা না করা। */
@@ -312,21 +415,6 @@ public class PlayerService extends Service {
         Track t = current();
         if (t != null && t.radio() && !prepared && wantPlay) failed(t);
     };
-
-    /** পর্দা বন্ধ থাকলেও রেডিওর জন্য Wi-Fi জাগিয়ে রাখা। */
-    @SuppressWarnings("deprecation")
-    private void wifi(boolean on) {
-        if (wifiLock == null && on) {
-            android.net.wifi.WifiManager m = (android.net.wifi.WifiManager)
-                    getApplicationContext().getSystemService(WIFI_SERVICE);
-            if (m == null) return;
-            wifiLock = m.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SmartSur:radio");
-            wifiLock.setReferenceCounted(false);
-        }
-        if (wifiLock == null) return;
-        if (on) wifiLock.acquire();
-        else if (wifiLock.isHeld()) wifiLock.release();
-    }
 
     private void failed(Track t) {
         release();
@@ -341,11 +429,6 @@ public class PlayerService extends Service {
             wantPlay = false;
             changed();
         }
-    }
-
-    private void startNow() {
-        player.start();
-        applySpeed();
     }
 
     private static AudioAttributes attrs() {
@@ -375,14 +458,14 @@ public class PlayerService extends Service {
         if (live()) {
             // সরাসরি সম্প্রচার জমিয়ে রাখা যায় না; আবার চালালে এখনকারটাই বাজে
             release();
-        } else if (prepared && player.isPlaying()) {
+        } else {
             player.pause();
         }
         changed();
     }
 
     public void resume() {
-        if (player == null) {
+        if (!loaded) {
             failures = 0;
             if (index >= 0) play(index);
             return;
@@ -391,7 +474,7 @@ public class PlayerService extends Service {
         wantPlay = true;
         pausedByFocus = false;
         requestFocus();
-        if (prepared) startNow();
+        player.play();
         changed();
     }
 
@@ -447,7 +530,7 @@ public class PlayerService extends Service {
 
     public void seekTo(int ms) {
         if (live()) return;
-        if (prepared) player.seekTo(Math.max(0, Math.min(ms, getDuration())));
+        if (loaded) player.seekTo(Math.max(0, getDuration() > 0 ? Math.min(ms, getDuration()) : ms));
         else startAt = ms;
         changed();
     }
@@ -478,13 +561,8 @@ public class PlayerService extends Service {
 
     /** গতি ও সুরের উচ্চতা। থামা অবস্থায় বসালে নিজে থেকে বেজে ওঠে, তাই শুধু চলার সময়। */
     public void applySpeed() {
-        if (!prepared || !player.isPlaying() || live()) return;
-        try {
-            player.setPlaybackParams(new PlaybackParams()
-                    .setSpeed(speed()).setPitch(Store.num(this, "pitch", 100) / 100f));
-        } catch (RuntimeException e) {
-            // কিছু ফাইল গতি বদল সমর্থন করে না
-        }
+        player.setPlaybackParameters(live() ? PlaybackParameters.DEFAULT
+                : new PlaybackParameters(speed(), Store.num(this, "pitch", 100) / 100f));
     }
 
     float speed() { return Store.num(this, "speed", 100) / 100f; }
@@ -504,7 +582,7 @@ public class PlayerService extends Service {
 
     public void clearSleep() {
         handler.removeCallbacks(sleeper);
-        if (fadeStep > 0 && player != null) player.setVolume(1f, 1f);
+        if (fadeStep > 0) player.setVolume(1f);
         fadeStep = 0;
         sleepAt = 0;
         sleepAtEnd = false;
@@ -515,18 +593,18 @@ public class PlayerService extends Service {
 
     // ---------- অবস্থা ----------
 
-    public boolean isPlaying() { return player != null && (prepared ? player.isPlaying() : wantPlay); }
-    public int getPosition() { return prepared ? player.getCurrentPosition() : startAt; }
+    public boolean isPlaying() { return loaded && player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_IDLE && player.getPlaybackState() != Player.STATE_ENDED; }
+    public int getPosition() { return loaded ? (int) player.getCurrentPosition() : startAt; }
 
     public int getDuration() {
         if (live()) return 0;
-        if (prepared) return player.getDuration();
+        if (loaded && player.getDuration() != C.TIME_UNSET) return (int) player.getDuration();
         return current() == null ? 0 : (int) current().duration;
     }
 
     public Track current() { return index >= 0 && index < queue.size() ? queue.get(index) : null; }
     public boolean live() { return current() != null && current().radio(); }
-    public boolean loading() { return player != null && !prepared && wantPlay; }
+    public boolean loading() { return loaded && wantPlay && player.getPlaybackState() == Player.STATE_BUFFERING; }
     public boolean isShuffle() { return unshuffled != null; }
     public int getRepeat() { return repeat; }
     public Fx fx() { return fx; }
@@ -534,11 +612,9 @@ public class PlayerService extends Service {
     private void release() {
         prepared = false;
         handler.removeCallbacks(tooSlow);
-        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
-        if (player != null) {
-            player.release();
-            player = null;
-        }
+        loaded = false;
+        player.pause();
+        player.stop();   // নাম ও ছবি session-এ থেকে যায়, তাই থামা রেডিও লক স্ক্রিন থেকে মোছে না
     }
 
     /** সব বন্ধ করে নোটিফিকেশন সরানো। */
@@ -549,7 +625,8 @@ public class PlayerService extends Service {
         handler.removeCallbacks(settle);
         release();
         clearSleep();
-        session.setActive(false);
+        player.clearMediaItems();
+        tagOf = "";
         stopForeground(true);
         getSystemService(NotificationManager.class).cancel(NOTIF_ID);
         foreground = false;
@@ -589,28 +666,10 @@ public class PlayerService extends Service {
     private void publish() {
         Track t = current();
         if (t == null) return;
-        MediaMetadata.Builder m = new MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, t.title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist)
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, t.album)
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, live() ? -1 : getDuration());
-        if (art != null) m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
-        session.setMetadata(m.build());
-        boolean fav = Store.isFav(this, t.key());
-        session.setPlaybackState(new PlaybackState.Builder()
-                .addCustomAction(LIKE, fav ? L.s("Unlike", "পছন্দ থেকে সরান") : L.s("Like", "পছন্দ"), fav ? R.drawable.ic_heart : R.drawable.ic_heart_off)
-                .addCustomAction(CLOSE, L.s("Close player", "বন্ধ করুন"), R.drawable.ic_close)
-                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
-                        | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
-                        | PlaybackState.ACTION_SKIP_TO_PREVIOUS | (live() ? 0 : PlaybackState.ACTION_SEEK_TO)
-                        | PlaybackState.ACTION_STOP)
-                .setState(loading() ? PlaybackState.STATE_BUFFERING : isPlaying() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                        live() ? PlaybackState.PLAYBACK_POSITION_UNKNOWN : getPosition(), live() ? 1f : speed())
-                .build());
-        if (player == null && !foreground) return;   // এখনো কিছু বাজেনি: নোটিফিকেশন লাগবে না
+        label(t);
+        if (!loaded && !foreground) return;   // এখনো কিছু বাজেনি: নোটিফিকেশন লাগবে না
         handler.removeCallbacks(settle);
         handler.postDelayed(settle, 1200);
-        session.setActive(true);
         Notification n = notification(t);
         if (!foreground) {
             try {
@@ -723,7 +782,7 @@ public class PlayerService extends Service {
                 .addAction(action(R.drawable.ic_next, L.s("Next", "পরের"), ACTION_NEXT, 3))
                 .addAction(action(R.drawable.ic_close, L.s("Close", "বন্ধ"), ACTION_CLOSE, 4))
                 .setStyle(new Notification.MediaStyle()
-                        .setMediaSession(session.getSessionToken())
+                        .setMediaSession(extActive ? session.getSessionToken() : (MediaSession.Token) local.getSessionCompatToken().getToken())
                         .setShowActionsInCompactView(0, 1, 2))
                 .build();
     }
@@ -742,6 +801,8 @@ public class PlayerService extends Service {
         unregisterReceiver(noisy);
         handler.removeCallbacksAndMessages(null);
         session.release();
+        local.release();
+        player.release();
         super.onDestroy();
     }
 }

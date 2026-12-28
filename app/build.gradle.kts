@@ -61,6 +61,11 @@ android {
 
 dependencies {
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    // ফোনের গান ও রেডিও চালানো, লক স্ক্রিন ও হেডফোনের নিয়ন্ত্রণ (Google Media3)
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    implementation("androidx.media3:media3-session:1.4.1")
+    implementation("com.google.guava:guava:33.0.0-android")
     // পুরোনো kotlin-stdlib-jdk7/8 একই class দুবার না আনার জন্য
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
     // Google sign in (YouTube account)
