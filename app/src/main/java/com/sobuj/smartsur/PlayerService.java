@@ -182,6 +182,7 @@ public class PlayerService extends Service {
                 if (loaded) changed();   // যে কারণেই বদলাক, নোটিফিকেশন সঙ্গে সঙ্গে মেলে
             }
             @Override public void onPlayerError(PlaybackException e) {
+                if (BuildConfig.DEBUG) android.util.Log.i("SmartSurErr", e.getErrorCodeName() + " " + e.getCause());
                 Track t = current();
                 handler.post(() -> { if (loaded && t != null && t == current() && player.getPlayerError() != null) { if (live() && prepared) ended(); else failed(t); } });
             }

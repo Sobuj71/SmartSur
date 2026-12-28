@@ -123,7 +123,12 @@ def radio():
         x, y = center(rows[0]); sh("input", "tap", str(x), str(y)); time.sleep(8)
     tap("player খুলুন", 2, True); shot("42_radio_player")
     sh("input", "keyevent", "223"); time.sleep(45)
-    check("পর্দা বন্ধ রেখেও রেডিও চলে", playing() and "state:started" in sh("dumpsys", "audio"))
+    # নেট দুর্বল হলে একটু থেমে আবার জোড়ে, তাই কয়েকবার দেখা
+    on = 0
+    for _ in range(5):
+        on += playing() and "state:started" in sh("dumpsys", "audio"); time.sleep(4)
+    st = re.search(r"SmartSur.*?state=PlaybackState \{state=([^,]*), position=([^,]*)", sh("dumpsys", "media_session"), re.S)
+    check("পর্দা বন্ধ রেখেও রেডিও চলে", on >= 3, f"৫ বারে {on} | {st.groups() if st else ''} | " + " ".join(re.findall(r"(?:ExoPlayerImplInternal|SmartSurErr)[^\n]*", sh("logcat", "-d"))[-3:])[:300])
     sh("input", "keyevent", "224"); sh("wm", "dismiss-keyguard"); time.sleep(2)
     sh("cmd", "media_session", "dispatch", "pause"); time.sleep(1); check("থামে", not playing())
     sh("cmd", "media_session", "dispatch", "play"); time.sleep(8); check("আবার চলে", playing())
@@ -487,7 +492,11 @@ def autoplay():
     last_song(); was = title(); dur = 200
     sh("cmd", "media_session", "dispatch", "next"); time.sleep(3)
     check("ফোনের তালিকা শেষে সাজেশন চলে", playing() and title() != was, f"{was} → {title()}"); shot("H1_phone")
-    back(); menu("সেটিংস"); sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1); tap("সাজেশন নিজে চলবে"); shot("H2_setting")
+    back(); menu("সেটিংস"); time.sleep(1)
+    for _ in range(5):
+        if any(n.get("content-desc") == "সাজেশন নিজে চলবে" for n in dump()): break
+        sh("input", "swipe", "500", "1500", "500", "1000", "400"); time.sleep(1)
+    tap("সাজেশন নিজে চলবে"); shot("H2_setting")
     last_song(); sh("cmd", "media_session", "dispatch", "next"); time.sleep(3); check("সুইচ বন্ধে তালিকা শেষে থামে", not playing(), title())
     back(); menu("সেটিংস"); time.sleep(1)
     for _ in range(4):
