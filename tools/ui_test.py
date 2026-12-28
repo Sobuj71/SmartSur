@@ -89,10 +89,12 @@ def finish():
 def signin():
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
     menu("সেটিংস"); sh("input", "swipe", "500", "1900", "500", "300"); time.sleep(1.5); shot("32b_settings")
-    menu("আমার YouTube"); shot("33_signin")
-    check("Sign in বোতাম", find("Google দিয়ে sign in") is not None)
-    tap("Google দিয়ে sign in", 10); shot("34_signin_pressed")
-    back(); time.sleep(2); shot("35_signin_back")
+    check("sign in নেই", find("Sign in") is None and find("YouTube account") is None)
+    tap("মেনু"); shot("33_menu"); check("মেনুতে আমার YouTube নেই", find("আমার YouTube") is None); back()
+    menu("হোম"); time.sleep(8); n = find("সব চালান")
+    if n is None: sh("input", "swipe", "500", "600", "500", "1800"); time.sleep(1); n = find("সব চালান")
+    if n is not None: tap("সব চালান", 6); tap("ভিডিওর মেনু"); shot("34_song_menu"); check("গানের মেনুতে YouTube Music নেই", find("YouTube Music-এ খুলুন") is None and find("YouTube অ্যাপে খুলুন") is not None); back()
+    else: check("গানের মেনু খোলা", False)
 
 def radio():
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(5)
@@ -137,7 +139,7 @@ def language():
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
     check("প্রথমবার English", find("Explore") is not None)
     shot("L1_home_en")   # হোমে অনলাইন গানের বাংলা নাম থাকে
-    for item in ["Explore", "Library", "Radio", "Favorites", "Playlists", "History", "My YouTube", "Settings"]:
+    for item in ["Explore", "Library", "Radio", "Favorites", "Playlists", "History", "Settings"]:
         if item not in NAV: tap("Menu")
         tap(item, 7 if item == "Radio" else 2, True); shot("L2_" + item.replace(" ", "_") + "_en"); english_only(item) if item != "Explore" else None
     sh("input", "swipe", "500", "1900", "500", "300"); time.sleep(1.5); shot("L3_settings2_en"); english_only("Settings নিচে")

@@ -256,7 +256,6 @@ final class Dialogs {
         }
         if (t.online()) {
             s.item(R.drawable.ic_open, L.s("Open in YouTube app", "YouTube অ্যাপে খুলুন"), null, false, () -> a.openUrl(t.uri));
-            s.item(R.drawable.ic_note, L.s("Open in YouTube Music", "YouTube Music-এ খুলুন"), null, false, () -> a.openYtMusic(t));
         } else if (!t.radio()) {
             s.item(R.drawable.ic_trending, L.s("Search on YouTube", "YouTube-এ খুঁজুন"), null, false, () -> a.openSearch(t.title, 1));
             s.item(R.drawable.ic_album, L.s("Go to album", "অ্যালবামে যান"), null, false, () -> a.openGroup(0, t.album));

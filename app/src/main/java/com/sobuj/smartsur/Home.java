@@ -73,7 +73,6 @@ final class Home {
             section(() -> Library.version + recent(12), this::again);
             lists(L.s("Bangla hits", "বাংলা হিট"), () -> YouTube.playlists(app(), "bangla hit songs playlist"));
             tracksOnline(L.s("Live radio", "লাইভ রেডিও"), () -> Radio.stations("countrycode=BD").tracks);
-            if (Account.on(a)) lists(L.s("My YouTube playlists", "আমার YouTube প্লেলিস্ট"), () -> YouTube.myPlaylists(app()));
             lists(L.s("90s Hindi", "নব্বইয়ের হিন্দি"), () -> YouTube.playlists(app(), "90s bollywood hits playlist"));
             tracksOnline(L.s("Bollywood radio", "বলিউড রেডিও"), () -> Radio.stations("countrycode=IN&tag=bollywood").tracks);
         }
