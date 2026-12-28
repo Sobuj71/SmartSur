@@ -171,7 +171,8 @@ final class Home {
         LinearLayout r = Ui.row(a);
         r.setPadding(Ui.dp(20), 0, Ui.dp(16), Ui.dp(16));
         LinearLayout c = Ui.col(a);
-        c.addView(Ui.text(a, L.s("Keep listening", "শোনা চালিয়ে যান"), 12, 0xD9FFFFFF, true));
+        int stop = stoppedAt(t);
+        c.addView(Ui.text(a, L.s("Keep listening", "শোনা চালিয়ে যান") + (stop > 0 ? " · " + Ui.bn(Ui.time(stop)) : ""), 12, 0xD9FFFFFF, true));
         c.addView(Ui.oneLine(Ui.text(a, t.title, 22, 0xFFFFFFFF, true)), Ui.lp(-1, -2, 0, 4, 0, 0));
         c.addView(Ui.oneLine(Ui.text(a, t.artist, 14, 0xD9FFFFFF, false)), Ui.lp(-1, -2, 0, 2, 0, 0));
         r.addView(c, Ui.grow());
@@ -182,10 +183,39 @@ final class Home {
         f.addView(r, Ui.frame(-1, -2, Gravity.BOTTOM));
         f.setForeground(Ui.ripple(null, 28));
         f.setContentDescription(L.s("Keep listening", "শোনা চালিয়ে যান") + ": " + t.title);
-        f.setOnClickListener(v -> a.playFrom(l, 0, false));
+        f.setOnClickListener(v -> { if (!resume(t)) a.playFrom(l, 0, false); });
         f.setOnLongClickListener(v -> { a.trackMenu(t, null); return true; });
         Ui.press(f);
         now.box.addView(f, Ui.lp(-1, Ui.dp(188), 16, 8, 16, 4));
+    }
+
+    /** শেষবার এই গান কোথায় থেমেছিল (মিলিসেকেন্ড); জানা না থাকলে বা রেডিওতে ০। */
+    private int stoppedAt(Track t) {
+        List<String> keys = Store.strings(a, "queue");
+        int i = (int) Store.num(a, "queue_i", -1);
+        if (t.radio() || i < 0 || i >= keys.size() || !keys.get(i).equals(t.key())) return 0;
+        return (int) Store.num(a, "queue_p", 0);
+    }
+
+    /** আগের queue ফিরিয়ে থামার জায়গা থেকে চালায়; সম্ভব না হলে false। */
+    private boolean resume(Track t) {
+        if (a.service == null) return false;
+        Track cur = a.service.current();
+        if (cur != null) {
+            if (!cur.key().equals(t.key())) return false;
+            if (!a.service.isPlaying()) a.service.resume();
+            return true;
+        }
+        int pos = stoppedAt(t);
+        if (pos <= 0) return false;
+        List<Track> q = Library.resolve(a, Store.strings(a, "queue"));
+        for (int i = 0; i < q.size(); i++) {
+            if (!q.get(i).key().equals(t.key())) continue;
+            a.service.restore(q, i, pos);
+            a.service.resume();
+            return true;
+        }
+        return false;
     }
 
     /** টেনে রিফ্রেশ: অনলাইনের অংশগুলো আবার আনা; না এলে আগেরটাই থাকে। */

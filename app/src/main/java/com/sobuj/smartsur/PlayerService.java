@@ -75,10 +75,20 @@ public class PlayerService extends Service {
     private boolean extActive = false, extPlaying = false;
     private Track extTrack = null;
     private Runnable extPrev, extToggle, extNext, extClose;
-    private final Runnable sleeper = () -> {
-        clearSleep();
-        pause();
-        if (listener != null) listener.onSleep();
+    private int fadeStep = 0;
+    private final Runnable sleeper = new Runnable() {
+        @Override public void run() {
+            if (player != null && isPlaying() && fadeStep < 16) {
+                fadeStep++;
+                float v = 1f - fadeStep / 17f;
+                player.setVolume(v, v);
+                handler.postDelayed(this, 500);
+                return;
+            }
+            pause();
+            clearSleep();   // আওয়াজ আগের মাত্রায় ফেরে
+            if (listener != null) listener.onSleep();
+        }
     };
 
     private final AudioManager.OnAudioFocusChangeListener focus = change -> {
@@ -226,6 +236,13 @@ public class PlayerService extends Service {
         if (unshuffled != null) unshuffled.remove(t);
         if (i < index) index--;
         changed();
+    }
+
+    /** সরানো গান আগের জায়গায় ফেরানো। */
+    public void putBack(Track t, int at) {
+        at = Math.max(0, Math.min(at, queue.size()));
+        if (!queue.isEmpty() && at <= index) index++;
+        insert(t, at);
     }
 
     // ---------- চালানো ----------
@@ -451,6 +468,8 @@ public class PlayerService extends Service {
 
     public void clearSleep() {
         handler.removeCallbacks(sleeper);
+        if (fadeStep > 0 && player != null) player.setVolume(1f, 1f);
+        fadeStep = 0;
         sleepAt = 0;
         sleepAtEnd = false;
     }

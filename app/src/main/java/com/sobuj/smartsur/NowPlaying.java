@@ -261,7 +261,13 @@ final class NowPlaying {
             @Override int cur() { return a.service.index(); }
             @Override void pick(int i) { if (i == cur()) a.service.toggle(); else a.service.play(i); }
             @Override void move(int from, int to) { a.service.move(from, to); }
-            @Override void remove(int i) { a.service.removeAt(i); }
+            @Override void remove(int i) {
+                List<Track> q = a.service.queue();
+                if (i == a.service.index() || i < 0 || i >= q.size()) return;
+                Track gone = q.get(i);
+                a.service.removeAt(i);
+                a.undo(L.s("Removed from queue", "queue থেকে সরানো হয়েছে"), () -> { if (a.service != null) a.service.putBack(gone, i); });
+            }
         };
         up.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
         lyric = new LyricView(a);

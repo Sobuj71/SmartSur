@@ -245,8 +245,13 @@ final class Dialogs {
         });
         if (playlist != null) {
             s.item(R.drawable.ic_delete, L.s("Remove from this playlist", "এই প্লেলিস্ট থেকে সরান"), null, false, () -> {
+                List<String> before = Store.playlistKeys(a, playlist);
                 Store.removeFromPlaylist(a, playlist, t.key());
                 a.refreshPage();
+                a.undo(L.s("Removed from playlist", "প্লেলিস্ট থেকে সরানো হয়েছে"), () -> {
+                    Store.setPlaylistKeys(a, playlist, before);
+                    a.refreshPage();
+                });
             });
         }
         if (t.online()) {

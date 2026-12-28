@@ -1631,6 +1631,30 @@ public class MainActivity extends Activity {
         }
     }
 
+    private View undoBar;
+
+    /** নিচে ছোট বার: কী হলো, আর এক চাপে আগের অবস্থা। ৫ সেকেন্ড পরে নিজে সরে যায়। */
+    void undo(String what, Runnable back) {
+        if (undoBar != null) root.removeView(undoBar);
+        LinearLayout bar = Ui.row(this);
+        bar.setBackground(Ui.round(Ui.light ? 0xFF2B2D2C : 0xFFE3E7E4, 16));
+        bar.setPadding(Ui.dp(16), 0, Ui.dp(4), 0);
+        bar.setElevation(Ui.dp(12));
+        bar.setClickable(true);
+        bar.addView(Ui.text(this, what, 14, Ui.light ? 0xFFFFFFFF : 0xFF17191A, false), Ui.grow());
+        TextView b = Ui.text(this, L.s("Undo", "ফেরান"), 14, Ui.light ? 0xFF7CE7A6 : 0xFF0B6B35, true);
+        b.setGravity(Gravity.CENTER);
+        b.setMinWidth(Ui.dp(72));
+        b.setBackground(Ui.ripple(null, 16));
+        b.setOnClickListener(v -> { root.removeView(bar); back.run(); });
+        bar.addView(b, Ui.lp(-2, Ui.dp(52)));
+        FrameLayout.LayoutParams p = Ui.frame(-1, -2, Gravity.BOTTOM);
+        p.setMargins(Ui.dp(12), 0, Ui.dp(12), Ui.dp(96));
+        root.addView(bar, p);
+        undoBar = bar;
+        bar.postDelayed(() -> root.removeView(bar), 5000);
+    }
+
     void toast(String s) {
         if (toast != null) toast.cancel();
         toast = Toast.makeText(this, s, Toast.LENGTH_SHORT);
