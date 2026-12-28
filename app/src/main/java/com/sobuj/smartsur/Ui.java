@@ -141,7 +141,7 @@ final class Ui {
         t.setTextColor(color);
         t.setTypeface(bold ? SEMI : REG);
         t.setIncludeFontPadding(false);
-        t.setLineSpacing(0, 1.12f);
+        t.setLineSpacing(0, 1f);
         return t;
     }
 

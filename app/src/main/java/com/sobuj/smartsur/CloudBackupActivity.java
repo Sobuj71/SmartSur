@@ -138,7 +138,7 @@ public class CloudBackupActivity extends Activity {
         btnPass.setOnClickListener(v -> changePassword(false));
         accountCard.addView(btnPass);
         Button btnCode = secondaryButton(L.s("New recovery code", "নতুন উদ্ধার কোড"));
-        btnCode.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        btnCode.setOnClickListener(v -> new AlertDialog.Builder(this, Ui.light ? R.style.Dialog_SmartSur_Light : R.style.Dialog_SmartSur)
                 .setTitle(L.s("Get a new recovery code?", "নতুন উদ্ধার কোড নেবেন?"))
                 .setMessage(L.s("Your old code will stop working.", "আগের কোডটা আর কাজ করবে না।"))
                 .setNegativeButton(L.s("Cancel", "বাতিল"), null)
@@ -268,7 +268,7 @@ public class CloudBackupActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setTextIsSelectable(true);
         t.setPadding(dp(16), dp(24), dp(16), dp(12));
-        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog d = new AlertDialog.Builder(this, Ui.light ? R.style.Dialog_SmartSur_Light : R.style.Dialog_SmartSur)
                 .setTitle(L.s("Save your recovery code", "উদ্ধার কোডটা লিখে রাখুন"))
                 .setMessage(L.s("If you forget your password, only this code can set a new one. It is shown once. Write it down somewhere safe and don't share it.",
                         "পাসওয়ার্ড ভুলে গেলে শুধু এই কোড দিয়েই নতুন পাসওয়ার্ড বসানো যাবে। কোডটা একবারই দেখানো হয়। নিরাপদ জায়গায় লিখে রাখুন, কাউকে দেবেন না।"))
@@ -298,7 +298,7 @@ public class CloudBackupActivity extends Activity {
         box.addView(one);
         box.addView(two);
         box.addView(eye(one, two));
-        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog d = new AlertDialog.Builder(this, Ui.light ? R.style.Dialog_SmartSur_Light : R.style.Dialog_SmartSur)
                 .setTitle(fromPin ? L.s("Replace your PIN with a password", "PIN-এর বদলে পাসওয়ার্ড দিন") : L.s("Change password", "পাসওয়ার্ড বদলান"))
                 .setMessage(L.s("At least 8 characters. Other phones will be signed out.", "অন্তত ৮ অক্ষর। অন্য ফোনে লগইন করা থাকলে সেখান থেকে বের হয়ে যাবে।"))
                 .setView(box)

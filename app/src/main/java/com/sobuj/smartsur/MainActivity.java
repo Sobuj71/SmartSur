@@ -984,7 +984,7 @@ public class MainActivity extends Activity {
                 @Override protected void onMeasure(int w, int h) { super.onMeasure(w, w); }
             };
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            Ui.clip(art, 12);
+            Ui.clip(art, 24);
             c.setBackground(Ui.ripple(null, 12));
             c.addView(art, Ui.lp(-1, -2));
             c.addView(Ui.oneLine(Ui.text(this, "", 15, Ui.TEXT, true)), Ui.lp(-1, -2, 2, 8, 2, 0));
@@ -1177,7 +1177,7 @@ public class MainActivity extends Activity {
         head.setPadding(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(16));
         head.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         FrameLayout f = new FrameLayout(this);
-        Ui.clip(f, 8);
+        Ui.clip(f, 28);
         f.setBackgroundColor(Ui.SURFACE);
         ImageView i = new Pic(this);
         i.setScaleType(ImageView.ScaleType.CENTER_CROP);

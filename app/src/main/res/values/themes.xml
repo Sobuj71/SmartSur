@@ -5,5 +5,16 @@
         <item name="android:statusBarColor">#100F0E</item>
         <item name="android:navigationBarColor">#100F0E</item>
         <item name="android:colorAccent">#62E39A</item>
+        <item name="android:colorBackgroundFloating">#1B1A18</item>
+        <item name="android:alertDialogTheme">@style/Dialog.SmartSur</item>
+    </style>
+    <style name="Dialog.SmartSur" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorBackgroundFloating">#1B1A18</item>
+        <item name="android:windowBackground">@drawable/dialog_dark</item>
+        <item name="android:colorAccent">#62E39A</item>
+    </style>
+    <style name="Dialog.SmartSur.Light" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_light</item>
+        <item name="android:colorAccent">#11693A</item>
     </style>
 </resources>
