@@ -788,6 +788,7 @@ final class VideoPage {
         note.setVisibility(View.GONE);
         pos = 0;
         dur = t.duration / 1000f;
+        loadSimilarSongs(t);
         Store.remember(a, t);
         Store.addRecent(a, t.key());
         loadInfo(t);
@@ -1217,4 +1218,39 @@ final class VideoPage {
             }
         }
     }
+
+    private String lastSugFor = "";
+    private void loadSimilarSongs(Track t) {
+        if (t == null || t.id == null || t.id.isEmpty() || t.id.equals(lastSugFor)) return;
+        lastSugFor = t.id;
+        new Thread(() -> {
+            List<YTMusicClient.Track> rel = YTMusicClient.getRelatedSongs(t.id);
+            if (rel.isEmpty()) return;
+            List<Track> found = new ArrayList<>();
+            for (YTMusicClient.Track r : rel) {
+                Track nt = new Track();
+                nt.id = r.videoId;
+                nt.title = r.title;
+                nt.artist = r.artist;
+                nt.art = r.thumbnailUrl;
+                found.add(nt);
+            }
+            a.runOnUiThread(() -> {
+                sug.clear();
+                sug.addAll(found);
+                if (queue.size() <= 1 && Store.flag(a, "autoplay", true)) {
+                    java.util.Set<String> in = new java.util.HashSet<>();
+                    for (Track q : queue) in.add(q.key());
+                    for (Track x : found) {
+                        if (queue.size() >= 15) break;
+                        if (!in.add(x.key())) continue;
+                        queue.add(x);
+                        if (unshuffled != null) unshuffled.add(x);
+                    }
+                    refresh();
+                }
+            });
+        }).start();
+    }
+
 }

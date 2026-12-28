@@ -326,4 +326,72 @@ public class YTMusicClient {
         } catch (Exception ignored) {}
         return suggestions;
     }
+
+    public static List<Track> getRelatedSongs(String videoId) {
+        List<Track> results = new ArrayList<>();
+        try {
+            java.net.URL url = new java.net.URL("https://music.youtube.com/youtubei/v1/next");
+            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setDoOutput(true);
+
+            String body = "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20240101.01.00\"}},\"playlistId\":\"RDAMVM" + videoId + "\",\"videoId\":\"" + videoId + "\"}";
+            try (java.io.OutputStream os = conn.getOutputStream()) {
+                os.write(body.getBytes("UTF-8"));
+            }
+
+            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+
+            JSONObject root = new JSONObject(sb.toString());
+            org.json.JSONArray contents = root.optJSONObject("contents")
+                    .optJSONObject("singleColumnMusicWatchNextResultsRenderer")
+                    .optJSONObject("tabbedRenderer")
+                    .optJSONObject("watchNextTabbedResultsRenderer")
+                    .optJSONArray("tabs")
+                    .optJSONObject(0)
+                    .optJSONObject("tabRenderer")
+                    .optJSONObject("content")
+                    .optJSONObject("musicQueueRenderer")
+                    .optJSONObject("content")
+                    .optJSONObject("playlistPanelRenderer")
+                    .optJSONArray("contents");
+
+            if (contents != null) {
+                for (int i = 0; i < contents.length(); i++) {
+                    JSONObject item = contents.optJSONObject(i);
+                    if (item == null) continue;
+                    JSONObject r = item.optJSONObject("playlistPanelVideoRenderer");
+                    if (r == null) continue;
+                    String vid = r.optString("videoId", "");
+                    if (vid.isEmpty() || vid.equals(videoId)) continue;
+                    String title = "";
+                    org.json.JSONObject tObj = r.optJSONObject("title");
+                    if (tObj != null && tObj.optJSONArray("runs") != null && tObj.optJSONArray("runs").length() > 0) {
+                        title = tObj.optJSONArray("runs").optJSONObject(0).optString("text", "");
+                    }
+                    String artist = "";
+                    org.json.JSONObject aObj = r.optJSONObject("longBylineText");
+                    if (aObj != null && aObj.optJSONArray("runs") != null && aObj.optJSONArray("runs").length() > 0) {
+                        artist = aObj.optJSONArray("runs").optJSONObject(0).optString("text", "");
+                    }
+                    String thumb = "";
+                    org.json.JSONObject thObj = r.optJSONObject("thumbnail");
+                    if (thObj != null && thObj.optJSONArray("thumbnails") != null && thObj.optJSONArray("thumbnails").length() > 0) {
+                        org.json.JSONArray arr = thObj.optJSONArray("thumbnails");
+                        thumb = arr.optJSONObject(arr.length() - 1).optString("url", "");
+                    }
+                    if (!title.isEmpty()) results.add(new Track(vid, title, artist, thumb));
+                }
+            }
+        } catch (Exception ignored) {}
+        return results;
+    }
 }
