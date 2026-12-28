@@ -109,23 +109,39 @@ final class YouTube {
         return p;
     }
 
+    /** খোঁজা: YouTube-এর নিজের সার্চ, তার দেওয়া ক্রমে। একই খোঁজা তিন দিন ফোনে জমা থাকে (প্রতিটায় ১০০ unit লাগে)। */
     static Page search(Context c, String q, String token) throws Exception {
-        if (token == null || token.isEmpty()) {
+        String t = token == null ? "" : token, words = q.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+        String url = API + "search?part=id&type=video&videoEmbeddable=true&maxResults=50&regionCode=" + region(c) + "&q="
+                + URLEncoder.encode(words, "UTF-8") + page(t);
+        try {
+            return videos(c, cached(c, url, 72 * HOUR), "id");
+        } catch (ApiError e) {
+            if (!t.isEmpty()) throw e;
+            // আজকের সীমা শেষ বা key নেই: পুরোনো জমা ফল, নাহলে আগের বিকল্প পথ
+            JSONObject old = stored(c, url, 25 * 24 * HOUR);
+            if (old != null) return videos(c, old, "id");
+            Page p = new Page();
             try {
-                List<YTMusicClient.Track> ytTracks = YTMusicClient.searchSongs(q);
-                if (ytTracks != null && !ytTracks.isEmpty()) {
-                    Page p = new Page();
-                    for (YTMusicClient.Track t : ytTracks) {
-                        p.tracks.add(new Track(t.videoId, t.title, t.artist, t.thumbnailUrl, 0, "YouTube Music"));
-                    }
-                    return p;
+                List<YTMusicClient.Track> l = YTMusicClient.searchSongs(q);
+                for (int i = 0; l != null && i < l.size(); i++) {
+                    YTMusicClient.Track x = l.get(i);
+                    p.tracks.add(new Track(x.videoId, x.title, x.artist, x.thumbnailUrl, 0, "YouTube Music"));
                 }
             } catch (Exception ignored) {
-                // Fallback to YouTube Data API below
+                // নিচে আসল কারণটাই জানানো হয়
             }
+            if (p.tracks.isEmpty()) throw e;
+            return p;
         }
-        return videos(c, cached(c, API + "search?part=id&type=video&videoEmbeddable=true&maxResults=20&q="
-                + URLEncoder.encode(q, "UTF-8") + page(token), 12 * HOUR), "id");
+    }
+
+    /** যে দেশের ফল আসবে: SIM বা নেটওয়ার্কের দেশ, না জানলে বাংলাদেশ। */
+    private static String region(Context c) {
+        android.telephony.TelephonyManager m = (android.telephony.TelephonyManager) c.getSystemService(Context.TELEPHONY_SERVICE);
+        String r = m == null ? "" : m.getNetworkCountryIso();
+        if ((r == null || r.isEmpty()) && m != null) r = m.getSimCountryIso();
+        return r != null && r.matches("[A-Za-z]{2}") ? r.toUpperCase(java.util.Locale.ROOT) : "BD";
     }
 
     static Page playlist(Context c, Playlist p, String token) throws Exception {
@@ -275,24 +291,43 @@ final class YouTube {
         List<String> ids = ids(list, part, "videoId");
         Page p = ids.isEmpty() ? new Page() : parse(cached(c,
                 API + "videos?part=snippet,contentDetails,statistics&id=" + String.join(",", ids), 12 * HOUR));
+        p.tracks.sort((x, y) -> ids.indexOf(x.videoId) - ids.indexOf(y.videoId));   // YouTube-এর দেওয়া ক্রমই থাকে
         p.next = list.optString("nextPageToken", "");
         return p;
     }
 
     /** ফোনের cache ফোল্ডারে উত্তর রাখা, যাতে দৈনিক সীমা কম খরচ হয়। */
-    private static JSONObject cached(Context c, String url, long ttl) throws Exception {
+    private static File box(Context c, String url) throws Exception {
         StringBuilder n = new StringBuilder("yt_");
         for (byte b : MessageDigest.getInstance("SHA-1").digest(url.getBytes("UTF-8"))) {
             n.append(String.format("%02x", b));
         }
-        File f = new File(c.getCacheDir(), n.toString());
-        if (f.exists() && System.currentTimeMillis() - f.lastModified() < ttl) {
-            try (InputStream in = new FileInputStream(f)) {
-                return new JSONObject(read(in));
-            } catch (Exception e) {
-                f.delete();
-            }
+        return new File(c.getCacheDir(), n.toString());
+    }
+
+    /** ফোনে জমা উত্তর; না থাকলে বা বেশি পুরোনো হলে null। */
+    private static JSONObject stored(Context c, String url, long ttl) throws Exception {
+        File f = box(c, url);
+        if (!f.exists() || System.currentTimeMillis() - f.lastModified() >= ttl) return null;
+        try (InputStream in = new FileInputStream(f)) {
+            return new JSONObject(read(in));
+        } catch (Exception e) {
+            f.delete();
+            return null;
         }
+    }
+
+    /** মেয়াদ পেরোনো জমা উত্তর মুছে ফেলা, যাতে জায়গা না জমে (YouTube-এর নিয়মেও ৩০ দিনের বেশি রাখা যায় না)। */
+    static void tidy(Context c) {
+        File[] l = c.getCacheDir().listFiles((d, n) -> n.startsWith("yt_"));
+        long old = System.currentTimeMillis() - 26 * 24 * HOUR;
+        for (int i = 0; l != null && i < l.length; i++) if (l[i].lastModified() < old) l[i].delete();
+    }
+
+    private static JSONObject cached(Context c, String url, long ttl) throws Exception {
+        JSONObject had = stored(c, url, ttl);
+        if (had != null) return had;
+        File f = box(c, url);
         JSONObject j = get(c, url);
         try (FileOutputStream o = new FileOutputStream(f)) {
             o.write(j.toString().getBytes("UTF-8"));

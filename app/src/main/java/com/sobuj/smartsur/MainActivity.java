@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         lap("init");
         handler.postDelayed(() -> {
             fastScreen();
-            new Thread(() -> Art.trim(getApplicationContext())).start();
+            new Thread(() -> { Art.trim(getApplicationContext()); YouTube.tidy(getApplicationContext()); }).start();
         }, 1500);
         buildShell();
         lap("shell");

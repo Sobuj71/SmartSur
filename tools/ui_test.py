@@ -503,6 +503,17 @@ def autoplay():
     tap("এরপর", 2); a = num(); shot("H3_last"); back(); time.sleep(1); tap("পরের ভিডিও", 6); tap("এরপর", 2); b = num(); shot("H4_more")
     check("YouTube তালিকা শেষে সাজেশন চলে", a == "১ / ১" and b.startswith("২ / "), f"{a} → {b}")
 
+def search():
+    """সার্চ অফিসিয়াল পথে আসে, আর একই খোঁজা দ্বিতীয়বার ফোনের জমা থেকে।"""
+    def go(q):
+        tap("খুঁজুন", 2); sh("input", "text", q); sh("input", "keyevent", "66"); time.sleep(9)
+        return [n.get("text") for n in dump() if "ভিউ" in n.get("text", "") or "YouTube Music" in n.get("text", "")]
+    def files(): return sh("run-as", PKG, "ls", "cache").count("yt_")
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(14)
+    a = go("tui%samar%smon"); shot("Q1"); check("সার্চের ফল", len(a) > 3, str(len(a))); check("ফল YouTube-এর নিজের (ভিউসহ)", bool(a) and all("ভিউ" in x for x in a), str(a[:3]))
+    sh("input", "keyevent", "4"); sh("input", "keyevent", "4"); time.sleep(2); n = files()
+    b = go("Tui%s%samar%smon"); shot("Q2"); check("একই খোঁজা আবার করলে জমা থেকে আসে", b == a and files() == n, f"{n} → {files()}")
+
 def sources():
     """চলতি গানের উৎস অনুযায়ী প্লেলিস্ট পাতায় কোনটা দেখায়।"""
     def lists(name, phone, yt):
@@ -609,6 +620,8 @@ def main():
         backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+    if os.environ.get("ONLY") == "search":
+        search(); finish(); return
     if os.environ.get("ONLY") == "autoplay":
         autoplay(); finish(); return
     if os.environ.get("ONLY") == "suggest":
