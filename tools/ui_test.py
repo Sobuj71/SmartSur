@@ -428,6 +428,29 @@ def notif():
     sh("locksettings", "clear", "--old", "1234"); time.sleep(1); sh("wm", "dismiss-keyguard"); time.sleep(2); sh("input", "keyevent", "3"); time.sleep(1)
     sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); o = spots(); shot("N5_paused"); at(o, *SHUT); check("বন্ধ করলে সরে যায়", "MediaStyle" not in note()); sh("cmd", "statusbar", "collapse")
 
+def switch():
+    """YouTube-এর পরে ফোনের গান: নোটিফিকেশনের নাম, চিহ্ন ও বোতাম ফোনের গানেরই কি না।"""
+    def note(): return "".join(re.findall(r"NotificationRecord\(.*?pkg=com\.sobuj\.smartsur.*?(?=NotificationRecord\(|\Z)", sh("dumpsys", "notification", "--noredact"), re.S)[:1])
+    def state(want_title, want_action, name):
+        n = note(); acts = re.findall(r'\[\d\] "([^"]*)"', n)
+        t = re.search(r"android\.title=\w+ \(([^)]*)", n)
+        check(name, want_title in (t.group(1) if t else "") and want_action in acts, f"{t.group(1) if t else '-'} {acts}")
+    def key(k): sh("cmd", "media_session", "dispatch", k); time.sleep(2.5)
+    def sounding():
+        m = re.search(r"userId=(\d+)|appId=(\d+)", sh("dumpsys", "package", PKG)); u = next(g for g in m.groups() if g)
+        return bool(re.search(rf"u/pid:{u}/\d+ .*?state:started", sh("dumpsys", "audio")))
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(15)
+    tap("সব চালান", 12); shot("S1_video")
+    back(); time.sleep(1); menu("লাইব্রেরি"); tap("গান", 2)
+    n = find("Blue Morning"); x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(5)
+    check("ফোনের গান বাজছে", sounding())
+    state("Blue Morning", "থামান", "চলার সময় থামান বোতাম"); sh("cmd", "statusbar", "expand-notifications"); time.sleep(2); shot("S2_panel"); sh("cmd", "statusbar", "collapse")
+    key("pause"); check("নোটিফিকেশন থেকে থামে", not sounding()); state("Blue Morning", "চালান", "থামলে চালান বোতাম")
+    key("play"); check("নোটিফিকেশন থেকে চলে", sounding()); state("Blue Morning", "থামান", "আবার চললে থামান বোতাম")
+    for _ in range(4): sh("cmd", "media_session", "dispatch", "next")   # দ্রুত কয়েকবার
+    time.sleep(4); m = re.search(r"SmartSur.*?description=([^,\n]*)", sh("dumpsys", "media_session"), re.S)
+    check("দ্রুত বদলালেও গান বাজে", sounding()); state(m.group(1) if m else "?", "থামান", "দ্রুত বদলালে শেষ গানের নাম")
+
 def perf():
     """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""
     sh("sh", "-c", "'cd /sdcard/Music; for i in $(seq 1 60); do for f in t1 t2 t3 t4; do [ -f $f.mp3 ] && cp $f.mp3 p_${i}_$f.mp3; done; done; content call --uri content://media --method scan_volume --arg external_primary'")
@@ -506,6 +529,8 @@ def main():
         backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+    if os.environ.get("ONLY") == "switch":
+        switch(); finish(); return
     if os.environ.get("ONLY") == "extras":
         extras(); finish(); return
     if os.environ.get("ONLY") == "radio":
