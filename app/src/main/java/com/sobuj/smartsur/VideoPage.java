@@ -850,6 +850,7 @@ final class VideoPage {
                 a.service.clearExternal();
             }
         }
+        syncNotification();
         a.refreshPlayer();
     }
 
@@ -870,6 +871,7 @@ final class VideoPage {
         big = false;
         applyStageVisibility();
         destroy();
+        if (a.service != null) a.service.clearExternal();
         a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         a.refreshPlayer();
         a.refreshPage();
@@ -913,6 +915,22 @@ final class VideoPage {
         showNext();
         list.changed();
         a.refreshPlayer();
+    }
+
+
+    private void syncNotification() {
+        if (a.service == null) return;
+        if (!active || current() == null) {
+            a.service.clearExternal();
+            return;
+        }
+        a.service.bindExternal(
+            () -> a.runOnUiThread(() -> { if (pos > 3) seekTo(0); else go(index - 1); }),
+            () -> a.runOnUiThread(this::toggle),
+            () -> a.runOnUiThread(this::next),
+            () -> a.runOnUiThread(this::close)
+        );
+        a.service.updateExternal(current(), playing, null);
     }
 
     private void showTime() {

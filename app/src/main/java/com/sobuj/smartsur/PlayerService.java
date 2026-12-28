@@ -145,8 +145,8 @@ public class PlayerService extends Service {
         engine();
         session = new MediaSession(this, "SmartSurVideo");   // ভিডিওর নিয়ন্ত্রণ আগের মতোই, ফোনের গান থেকে আলাদা
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { if (extActive && extToggle != null) extToggle.run(); }
-            @Override public void onPause() { if (extActive && extToggle != null) extToggle.run(); }
+            @Override public void onPlay() { if (extActive && !extPlaying && extToggle != null) extToggle.run(); }
+            @Override public void onPause() { if (extActive && extPlaying && extToggle != null) extToggle.run(); }
             @Override public void onStop() { if (extActive && extClose != null) extClose.run(); }
             @Override public void onSkipToNext() { if (extActive && extNext != null) extNext.run(); }
             @Override public void onSkipToPrevious() { if (extActive && extPrev != null) extPrev.run(); }
