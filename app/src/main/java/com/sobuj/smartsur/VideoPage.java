@@ -795,6 +795,7 @@ final class VideoPage {
         load(t.videoId);
         showTime();
         refresh();
+        syncNotification();
     }
 
     // ---------- বড়, ছোট, বন্ধ ----------
@@ -1028,7 +1029,7 @@ final class VideoPage {
 
         @JavascriptInterface public void state(int s) {
             ui(() -> {
-                boolean p = s == 1 || s == 3;
+                boolean p = s == 1;
                 if (p && hidden && !audioOnly) {
                     js("pl.pauseVideo()");
                     return;

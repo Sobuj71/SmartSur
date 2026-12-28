@@ -780,7 +780,7 @@ public class PlayerService extends Service {
                 .setShowWhen(false)
                 .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_TRANSPORT)
-                .setDeleteIntent(PendingIntent.getService(this, 4, new Intent(this, PlayerService.class).setAction(ACTION_CLOSE),
+                .setDeleteIntent(PendingIntent.getService(this, 4, new Intent(this, PlayerService.class).setAction(ACTION_TOGGLE),
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(action(R.drawable.ic_prev, L.s("Previous", "আগের"), ACTION_PREV, 1))
