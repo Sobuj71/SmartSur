@@ -11,6 +11,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -291,6 +292,55 @@ final class Lists {
                 }
             });
         }).start();
+    }
+
+    /** চলতি গানের সাজেশন: এক ট্যাবে গান, আরেকটায় প্লেলিস্ট। প্লেলিস্ট খোঁজা হয় শুধু ট্যাবটা খুললে, যাতে দৈনিক সীমা বাঁচে। */
+    static final class Suggest {
+        final LinearLayout view;
+        private final MainActivity a;
+        private final LinearLayout box;
+        private final ScrollView lists;
+        private int mode = 0;
+        private String q = "", got = "";
+
+        Suggest(MainActivity a, String songsName, View songs) {
+            this.a = a;
+            view = Ui.col(a);
+            box = Ui.col(a);
+            box.setPadding(0, 0, 0, Ui.dp(16));
+            lists = new ScrollView(a);
+            lists.addView(box);
+            lists.setVisibility(View.GONE);
+            view.addView(Ui.tabs(a, new String[]{songsName, L.s("Playlists", "প্লেলিস্ট")}, 0, i -> {
+                mode = i;
+                songs.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+                lists.setVisibility(i == 1 ? View.VISIBLE : View.GONE);
+                fill();
+            }));
+            FrameLayout f = new FrameLayout(a);
+            f.addView(songs, Ui.fill());
+            f.addView(lists, Ui.fill());
+            view.addView(f, new LinearLayout.LayoutParams(-1, 0, 1f));
+        }
+
+        /** পাতাটা সত্যি খোলা হলে ডাকা হয়। */
+        void of(Track t) {
+            String who = lead(t);
+            q = (who.isEmpty() ? t.title : who) + " songs";
+            fill();
+        }
+
+        private void fill() {
+            if (mode != 1 || q.isEmpty() || q.equals(got)) return;
+            got = q;
+            String s = q;
+            playlists(a, box, () -> YouTube.playlists(a.getApplicationContext(), s), 12, L.s("No playlists for this song", "এই গানের কোনো প্লেলিস্ট পাওয়া যায়নি"));
+        }
+
+        /** অনেক শিল্পী হলে প্রথমজন; জানা না থাকলে খালি। */
+        static String lead(Track t) {
+            return t.artist.equals(Library.unknown()) ? "" : t.artist.split(", | & | x |, | feat| • ")[0].trim();
+        }
     }
 
     interface Fetch { YouTube.Page get(String token) throws Exception; }

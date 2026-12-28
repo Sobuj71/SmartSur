@@ -39,7 +39,7 @@ jobs:
         env:
           # YouTube-এর দৈনিক সীমা বাঁচাতে key শুধু যেখানে লাগে
           BACKUP_URL: ${{ inputs.only == 'backup' && 'http://10.0.2.2:8787' || '' }}
-          YOUTUBE_API_KEY: ${{ (inputs.only == '' || inputs.only == 'youtube' || inputs.only == 'sources') && secrets.YOUTUBE_API_KEY || '' }}
+          YOUTUBE_API_KEY: ${{ (inputs.only == '' || inputs.only == 'youtube' || inputs.only == 'sources' || inputs.only == 'suggest') && secrets.YOUTUBE_API_KEY || '' }}
         run: |
           gradle --no-daemon -q :app:assembleDebug
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg >/dev/null

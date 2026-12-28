@@ -16,6 +16,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -48,7 +49,11 @@ final class VideoPage {
     private TextView likes, comments;
     private LinearLayout talkBtn, nextBox, fullBtn;
     private static final int NEXT_HEAD = 40, NEXT_ROW = 66;
-    private final Lists.Row[] nexts = new Lists.Row[4];
+    private final LinearLayout strip;   // প্লেয়ারের পাতাতেই পাশে সরানো সাজেশন
+    private final HorizontalScrollView stripBox;
+    private List<Track> sug = new ArrayList<>();
+    private String sugOf = "", stripFor = "";
+    private final Lists.Suggest more;
     private boolean wide = false;   // নিজের বোতামে পুরো পর্দা
     private final android.graphics.drawable.GradientDrawable sheet = new android.graphics.drawable.GradientDrawable();
     private float pageY = 0;
@@ -221,19 +226,20 @@ final class VideoPage {
         nextBox = Ui.col(a);
         LinearLayout nh = Ui.row(a);
         nh.setPadding(Ui.dp(24), 0, Ui.dp(20), 0);
-        nh.addView(Ui.text(a, L.s("Coming up", "এর পরের গান"), 17, Ui.TEXT, true), Ui.grow());
+        nh.addView(Ui.text(a, L.s("You may also like", "আরও শুনতে পারেন"), 17, Ui.TEXT, true), Ui.grow());
         TextView whole = Ui.text(a, L.s("See all", "সব দেখুন"), 13, Ui.TEXT, true);
         whole.setPadding(Ui.dp(13), Ui.dp(7), Ui.dp(13), Ui.dp(7));
         whole.setBackground(Ui.ripple(Ui.stroke(Ui.alpha(Ui.TEXT, 60), 17), 17));
-        whole.setOnClickListener(v -> { pick(0); listTo(1, 0); });
+        whole.setOnClickListener(v -> { pick(1); listTo(1, 0); });
         nh.addView(whole);
         nextBox.addView(nh, Ui.lp(-1, Ui.dp(NEXT_HEAD)));
-        for (int i = 0; i < nexts.length; i++) {
-            nexts[i] = new Lists.Row(a);
-            nexts[i].root.setPadding(Ui.dp(24), Ui.dp(8), Ui.dp(14), Ui.dp(8));
-            Ui.card(nexts[i].root, false);
-            nextBox.addView(nexts[i].root, Ui.lp(-1, Ui.dp(NEXT_ROW)));
-        }
+        strip = Ui.row(a);
+        strip.setGravity(Gravity.TOP);
+        strip.setPadding(Ui.dp(20), 0, Ui.dp(12), 0);
+        stripBox = new HorizontalScrollView(a);
+        stripBox.setHorizontalScrollBarEnabled(false);
+        stripBox.addView(strip);
+        nextBox.addView(stripBox, Ui.lp(-1, -2));
         nextBox.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::showNext); });
         mid.addView(nextBox, new LinearLayout.LayoutParams(-1, 0, 1f));
         page.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -258,7 +264,7 @@ final class VideoPage {
         // Queue Header
         LinearLayout tr = Ui.row(a);
         tr.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
-        String[] tn = {L.s("Up next", "এরপর"), L.s("Related", "কাছাকাছি")};
+        String[] tn = {L.s("Up next", "এরপর"), L.s("Suggested", "সাজেশন")};
         for (int i = 0; i < 2; i++) {
             int k = i;
             TextView t = Ui.oneLine(Ui.text(a, tn[i], 14, Ui.SUB, true));
@@ -307,7 +313,8 @@ final class VideoPage {
         rel.addView(rh);
         rel.addView(near.view, new LinearLayout.LayoutParams(-1, 0, 1f));
         pages[0] = up;
-        pages[1] = rel;
+        more = new Lists.Suggest(a, L.s("Songs", "গান"), rel);
+        pages[1] = more.view;
         for (View v : pages) body.addView(v, Ui.fill());
         pick(0);
 
@@ -417,21 +424,60 @@ final class VideoPage {
     }
 
     private void showNext() {
-        int h = nextBox.getHeight(), fit = Math.max(0, (h - Ui.dp(NEXT_HEAD)) / Ui.dp(NEXT_ROW));
-        int left = Math.min(Math.min(fit, nexts.length), queue.size() - index - 1);
-        nextBox.getChildAt(0).setVisibility(left > 0 ? View.VISIBLE : View.INVISIBLE);
-        for (int i = 0; i < nexts.length; i++) {
-            Lists.Row r = nexts[i];
-            r.root.setVisibility(i < left ? View.VISIBLE : View.GONE);
-            if (i >= left) continue;
-            int at = index + 1 + i;
-            Track t = queue.get(at);
+        int fit = Math.min(3, Math.max(0, (nextBox.getHeight() - Ui.dp(NEXT_HEAD)) / Ui.dp(NEXT_ROW)));
+        nextBox.setVisibility(fit > 0 && !sug.isEmpty() ? View.VISIBLE : View.INVISIBLE);
+        String k = fit + sugOf + sug.size();
+        if (fit == 0 || k.equals(stripFor)) return;
+        stripFor = k;
+        strip.removeAllViews();
+        stripBox.scrollTo(0, 0);
+        List<Track> all = sug;
+        LinearLayout c = null;
+        for (int i = 0; i < Math.min(18, all.size()); i++) {
+            if (i % fit == 0) {
+                c = Ui.col(a);
+                strip.addView(c, Ui.lp(Ui.dp(288), -2));
+            }
+            int at = i;
+            Track t = all.get(i);
+            Lists.Row r = new Lists.Row(a);
+            r.root.setPadding(Ui.dp(4), Ui.dp(6), 0, Ui.dp(6));
+            Ui.card(r.root, false);
             Art.into(r.art, t, 160);
             r.title.setText(t.title);
             r.sub.setText(t.artist);
-            r.root.setOnClickListener(v -> go(at));
+            r.root.setOnClickListener(v -> a.playFrom(all, at, false));
             r.more.setOnClickListener(v -> a.trackMenu(t, null));
+            c.addView(r.root, Ui.lp(-1, Ui.dp(NEXT_ROW)));
         }
+    }
+
+    /** গান শুরু হলেই সাজেশন আনা: একই channel-এর গান, তারপর নিজের শোনা ও পছন্দের গান। */
+    private void suggest(Track t) {
+        if (sugOf.equals(t.key())) return;
+        sugOf = t.key();
+        List<Track> known = known(t, Lists.Suggest.lead(t));
+        sug = known;   // ইন্টারনেট থেকে আসার আগে হাতের কাছের গান
+        showNext();
+        android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            try {
+                YouTube.Info i = YouTube.info(app, t.videoId);
+                if (!i.channelId.startsWith("UC")) return;
+                List<Track> l = new ArrayList<>();
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                seen.add(t.key());
+                for (Track x : YouTube.playlist(app, new YouTube.Playlist("UU" + i.channelId.substring(2), "", "", "", 0), "").tracks) if (l.size() < 12 && seen.add(x.key())) l.add(x);
+                for (Track x : known) if (seen.add(x.key())) l.add(x);
+                a.runOnUiThread(() -> {
+                    if (!sugOf.equals(t.key()) || l.isEmpty()) return;
+                    sug = l;
+                    showNext();
+                });
+            } catch (Exception e) {
+                // না এলে হাতের কাছের গানগুলোই থাকে
+            }
+        }).start();
     }
 
     /** ভিডিও পুরো পর্দায়, ফোন আড়াআড়ি; Back-এ ফেরে। */
@@ -484,6 +530,7 @@ final class VideoPage {
         Track t = current();
         if (nearOf.equals(t.key())) return;
         nearOf = t.key();
+        more.of(t);
         nearName.setText(L.s("More from ", "আরও: ") + t.artist);
         android.content.Context app = a.getApplicationContext();
         String lead = t.artist.split(", | & | x |, | feat")[0].trim();   // অনেক শিল্পী হলে প্রথমজন
@@ -732,6 +779,7 @@ final class VideoPage {
         Store.remember(a, t);
         Store.addRecent(a, t.key());
         loadInfo(t);
+        suggest(t);
         load(t.videoId);
         showTime();
         refresh();

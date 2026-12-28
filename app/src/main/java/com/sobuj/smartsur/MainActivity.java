@@ -784,6 +784,8 @@ public class MainActivity extends Activity {
 
     /** YouTube প্লেলিস্টের পাতা। */
     void openYtPlaylist(YouTube.Playlist y) {
+        nowPlaying.close();
+        video.minimize();
         Page p = new Page();
         p.title = L.s("Playlist", "প্লেলিস্ট");
         LinearLayout h = Ui.col(this);

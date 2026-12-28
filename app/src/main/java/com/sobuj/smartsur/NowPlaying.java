@@ -43,6 +43,7 @@ final class NowPlaying {
     private final FrameLayout body;
     private final LyricView lyric;
     private final Lists.Tracks near;
+    private final Lists.Suggest more;
     private int tab = 0;
     private String nearOf = "";
     private final WaveBar seek;
@@ -227,7 +228,7 @@ final class NowPlaying {
         head = Ui.col(a);
         LinearLayout tr = Ui.row(a);
         tr.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
-        String[] tn = {L.s("Up next", "এরপর"), L.s("Lyrics", "গানের কথা"), L.s("Related", "কাছাকাছি")};
+        String[] tn = {L.s("Up next", "এরপর"), L.s("Lyrics", "গানের কথা"), L.s("Suggested", "সাজেশন")};
         for (int i = 0; i < 3; i++) {
             int k = i;
             TextView t = Ui.oneLine(Ui.text(a, tn[i], 14, Ui.SUB, true));
@@ -280,7 +281,8 @@ final class NowPlaying {
         nl.setAdapter(near);
         pages[0] = up;
         pages[1] = lyric;
-        pages[2] = nl;
+        more = new Lists.Suggest(a, L.s("On this phone", "ফোনের গান"), nl);
+        pages[2] = more.view;
         for (View v : pages) body.addView(v, Ui.fill());
         FrameLayout.LayoutParams pp = Ui.frame(-1, -1, Gravity.TOP);
         pp.topMargin = Ui.dp(TOP);
@@ -348,6 +350,7 @@ final class NowPlaying {
         if (k == 2 && !nearOf.equals(t.key())) {
             nearOf = t.key();
             near.set(a.near(t));
+            more.of(t);
         }
         lyric.shown(k == 1 && queueOpen && open);
     }

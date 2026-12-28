@@ -151,7 +151,7 @@ def language():
     for t in ["Playlists", "Albums", "Artists", "Folders", "For you"]:
         tap(t); shot("L3_lib_" + t.replace(" ", "_")); english_only(t)
     tabs_start(); time.sleep(1); tap("Songs")
-    tap("Blue Morning", 3); tap("Open player", 2, True); shot("L4_player_en"); english_only("player"); tap("Open queue"); shot("L4b_queue_en"); english_only("queue"); tap("Related", 2); shot("L4d_related_en"); english_only("related"); tap("Lyrics", 2); shot("L4c_lyrics_en"); check("গানের কথা পড়া", find("SmartSur test line one") is not None); back()
+    tap("Blue Morning", 3); tap("Open player", 2, True); shot("L4_player_en"); english_only("player"); tap("Open queue"); shot("L4b_queue_en"); english_only("queue"); tap("Suggested", 2); shot("L4d_related_en"); english_only("related"); tap("Lyrics", 2); shot("L4c_lyrics_en"); check("গানের কথা পড়া", find("SmartSur test line one") is not None); back()
     tap("Sleep timer"); shot("L5_sleep_en"); english_only("sleep timer"); back()
     tap("More", 1.5); shot("L6_menu_en"); english_only("player মেনু"); tap("Equalizer"); english_only("equalizer"); back(); back()
     lang("Menu", "Settings", "বাংলা"); shot("L7_settings_bn")
@@ -187,7 +187,7 @@ def look():
         sh("cmd", "media_session", "dispatch", "play")
         for _ in range(2): time.sleep(1.5); sh("input", "tap", str(x), str(y))
         time.sleep(2); check("নিজে মেলানো গানের কথা থাকে", find("গানের সাথে মেলান") is None and find("SmartSur test line one") is not None); shot("A11_synced")
-    tap("কাছাকাছি", 1.5); shot("A12_related"); back()
+    tap("সাজেশন", 1.5); shot("A12_related"); back()
     tap("এই গানের ভিডিও খুঁজুন", 7); shot("A12b_video_search"); check("ভিডিও বোতামে খোঁজা খোলে", find("Blue Morning Test Tone") is not None)
     rows = [x for x in nodes() if " • " in x.get("text", "")]
     if rows: x, y = center(rows[0]); sh("input", "tap", str(x), str(y)); time.sleep(8); shot("A12c_video"); back(); tap("ভিডিও বন্ধ করুন", 2)
@@ -296,9 +296,9 @@ def video_info():
         if find("কমেন্ট দেখুন") is not None: break
         tap("পরের ভিডিও", 5)
     tap("কমেন্ট দেখুন", 6); shot("V2_comments"); check("কমেন্ট আসে", find("লাইক") is not None); back()
-    tap("কাছাকাছি", 8); shot("V3_related"); check("কাছাকাছি গান আসে", find("এখন আনা যাচ্ছে না") is None and sum(" • " in x.get("text", "") for x in nodes()) > 3)
+    tap("সাজেশন", 8); shot("V3_related"); check("কাছাকাছি গান আসে", find("এখন আনা যাচ্ছে না") is None and sum(" • " in x.get("text", "") for x in nodes()) > 3)
     tap("এরপর", 2); shot("V4_next"); check("এরপর তালিকা", find("queue থেকে সরান") is not None)
-    back(); tap("আগের ভিডিও", 6); tap("কাছাকাছি", 8); shot("V6_related2"); check("আরেকটা গানের কাছাকাছি", find("এখন আনা যাচ্ছে না") is None and sum(" • " in x.get("text", "") for x in nodes()) > 3)
+    back(); tap("আগের ভিডিও", 6); tap("সাজেশন", 8); shot("V6_related2"); check("আরেকটা গানের কাছাকাছি", find("এখন আনা যাচ্ছে না") is None and sum(" • " in x.get("text", "") for x in nodes()) > 3)
     back(); shot("V5_back"); check("Back-এ তালিকা নামে", find("পরের ভিডিও") is not None)
 
 def backup():
@@ -460,6 +460,21 @@ def switch():
 def playlist_node():
     return next((x for x in nodes() if x.get("text", "").startswith("প্লেলিস্ট •")), None)
 
+def suggest():
+    """গান বাজলে প্লেয়ারেই সাজেশন, আর প্লেলিস্টের ট্যাব।"""
+    def rows(): return [n.get("text") for n in dump()]
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
+    if find("সব চালান") is None: sh("input", "swipe", "500", "1500", "500", "900"); time.sleep(1)
+    tap("সব চালান", 14); shot("G1_player"); check("প্লেয়ারে সাজেশন দেখা যায়", "আরও শুনতে পারেন" in rows())
+    n = find("আরও শুনতে পারেন"); y = center(n)[1] + 150 if n is not None else 2000
+    before = [x.get("text") for x in dump()]
+    sh("input", "tap", "300", str(y)); time.sleep(6); shot("G2_tapped"); check("সাজেশনে চাপলে সেটা চলে", rows() != before)
+    tap("সাজেশন", 6); shot("G3_songs"); tap("প্লেলিস্ট", 8, True); shot("G4_playlists")
+    n = playlist_node(); check("প্লেলিস্টের সাজেশন", n is not None)
+    if n is not None:
+        x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); shot("G5_open"); check("প্লেলিস্ট খোলে", find("প্লেলিস্ট জমা রাখুন") is not None); back()
+    menu("লাইব্রেরি"); tabs_start(); time.sleep(1); tap("গান", 2); tap("Blue Morning", 4); tap("player খুলুন", 2, True); tap("সাজেশন", 2, True); shot("G6_phone"); check("ফোনের গানের সাজেশন", find("এর কাছাকাছি গান") is not None)
+
 def sources():
     """চলতি গানের উৎস অনুযায়ী প্লেলিস্ট পাতায় কোনটা দেখায়।"""
     def lists(name, phone, yt):
@@ -566,6 +581,8 @@ def main():
         backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+    if os.environ.get("ONLY") == "suggest":
+        suggest(); finish(); return
     if os.environ.get("ONLY") == "sources":
         sources(); finish(); return
     if os.environ.get("ONLY") == "switch":
