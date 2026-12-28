@@ -365,13 +365,13 @@ final class Home {
         List<Track> day = new ArrayList<>(Library.all);
         Collections.sort(day, (x, y) -> x.key().compareTo(y.key()));
         Collections.shuffle(day, new Random(Store.today()));   // দিনে একবার বদলায়
-        v.add(mix(L.s("Daily mix", "আজকের মিক্স"), L.s("New every day", "প্রতিদিন নতুন"), day.subList(0, Math.min(40, day.size())), 0xFF0E7C93));
+        v.add(mix(L.s("Daily mix", "আজকের মিক্স"), L.s("New every day", "প্রতিদিন নতুন"), day.subList(0, Math.min(40, day.size())), 0xFF2F6E5A));
         List<Track> love = new ArrayList<>();
         for (Track t : Library.all) if (Store.isFav(a, t.key())) love.add(t);
-        if (love.size() > 1) v.add(mix(L.s("Favorites mix", "পছন্দের মিক্স"), L.n(love.size(), "song", "টি গান"), love, 0xFFB03A6B));
+        if (love.size() > 1) v.add(mix(L.s("Favorites mix", "পছন্দের মিক্স"), L.n(love.size(), "song", "টি গান"), love, 0xFF93384E));
         List<Library.Group> g = new ArrayList<>(Library.groups(1));
         Collections.sort(g, (x, y) -> y.tracks.size() - x.tracks.size());
-        int[] col = {0xFF6A3FB5, 0xFF2B5CC4, 0xFFB4562A, 0xFF23805A, 0xFF8A3A78};
+        int[] col = {0xFF9A5A2C, 0xFF3D5688, 0xFF7E6A24, 0xFF33784D, 0xFF7A3D55};
         int n = 0;
         for (Library.Group x : g) {
             if (n == col.length || x.tracks.size() < 2) break;

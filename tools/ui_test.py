@@ -61,6 +61,12 @@ def song_rows():
     # গানের সারিতে হয় "ভিউ", নয়তো উৎস "YouTube Music" লেখা থাকে
     return find("ভিউ") is not None or find("YouTube Music") is not None
 
+def tabs_start(end=False):
+    """লাইব্রেরির ট্যাবের সারি প্রথমে ফেরানো; সারিটা যেখানেই থাকুক।"""
+    n = next((x for x in dump() if x.get("text") in ("অ্যালবাম", "শিল্পী", "ফোল্ডার", "Albums", "Artists", "Folders")), None)
+    y = str(center(n)[1]) if n is not None else "560"
+    sh("input", "swipe", *(("1000", y, "100", y) if end else ("100", y, "1000", y)), "200")
+
 def back():
     sh("input", "keyevent", "4")
     time.sleep(1.2)
@@ -144,7 +150,7 @@ def language():
     tap("Menu"); shot("L3b_menu_en"); english_only("মেনু"); back(); tap("Library", 2, True)
     for t in ["Playlists", "Albums", "Artists", "Folders", "For you"]:
         tap(t); shot("L3_lib_" + t.replace(" ", "_")); english_only(t)
-    sh("input", "swipe", "200", "480", "1000", "480", "200"); time.sleep(1); tap("Songs")
+    tabs_start(); time.sleep(1); tap("Songs")
     tap("Blue Morning", 3); tap("Open player", 2, True); shot("L4_player_en"); english_only("player"); tap("Open queue"); shot("L4b_queue_en"); english_only("queue"); tap("Related", 2); shot("L4d_related_en"); english_only("related"); tap("Lyrics", 2); shot("L4c_lyrics_en"); check("গানের কথা পড়া", find("SmartSur test line one") is not None); back()
     tap("Sleep timer"); shot("L5_sleep_en"); english_only("sleep timer"); back()
     tap("More", 1.5); shot("L6_menu_en"); english_only("player মেনু"); tap("Equalizer"); english_only("equalizer"); back(); back()
@@ -199,7 +205,7 @@ def home_used():
         sh("cmd", "media_session", "dispatch", k); time.sleep(1.5)
     menu("হোম"); time.sleep(5); shot("60_dial"); check("স্পিড ডায়ালে শোনা গান", find("Blue Morning") is not None)
     tap("Blue Morning", 2); check("স্পিড ডায়াল থেকে চলে", playing())
-    menu("লাইব্রেরি"); sh("input", "swipe", "1000", "480", "100", "480", "200"); time.sleep(1); tap("আপনার জন্য", 2); seen = set()
+    menu("লাইব্রেরি"); tabs_start(True); time.sleep(1); tap("আপনার জন্য", 2); seen = set()
     for i in range(5):
         for s in ["আপনার বেশি শোনা গান", "আপনার এই সপ্তাহ"]:
             if s not in seen and find(s) is not None:
@@ -592,18 +598,19 @@ def everything():
     for i in range(4):
         sh("input", "swipe", "500", "1700", "500", "500"); time.sleep(1.2); shot(f"00_home_{i}")
     tap("রেডিও", 4, True); back(); check("Back-এ হোমে ফেরে, আগের জায়গায়", find("হোম") is not None and find("স্পিড ডায়াল") is None); tap("হোম", 2, True); check("হোম আবার চাপলে ওপরে", find("স্পিড ডায়াল") is not None)
-    menu("লাইব্রেরি"); sh("input", "swipe", "1000", "480", "100", "480", "200"); time.sleep(1); tap("আপনার জন্য", 2); shot("00_for_you"); tap("আজকের মিক্স", 2); shot("00_mix"); check("মিক্সের গান", find("Night Drive") is not None); back()
+    menu("লাইব্রেরি"); tabs_start(True); time.sleep(1); tap("আপনার জন্য", 2); shot("00_for_you"); tap("আজকের মিক্স", 2); shot("00_mix"); check("মিক্সের গান", find("Night Drive") is not None); back()
     menu("আবিষ্কার"); time.sleep(6); shot("01_discover")
+    sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1)
     check("হোমে YouTube প্লেলিস্ট", playlist_node() is not None)
     tap("বাংলাদেশ", 6)
     check("আবিষ্কার পাতায় YouTube তালিকা", song_rows())
     tap("মেনু"); shot("02_menu"); back()
-    tap("লাইব্রেরি", 2, True); sh("input", "swipe", "100", "480", "1000", "480", "200"); time.sleep(1); tap("গান"); shot("03_songs")
+    tap("লাইব্রেরি", 2, True); tabs_start(); time.sleep(1); tap("গান"); shot("03_songs")
     check("কল রেকর্ডিং লুকানো", find("+8801700000000_20260912_152008") is None)
     tap("অ্যালবাম"); shot("04_albums")
     tap("শিল্পী"); shot("05_artists")
     tap("ফোল্ডার"); shot("06_folders")
-    sh("input", "swipe", "100", "480", "1000", "480", "200"); time.sleep(1); tap("গান"); tap("Blue Morning", 4)
+    tabs_start(); time.sleep(1); tap("গান"); tap("Blue Morning", 4)
     check("গান বাজছে", playing())
     shot("07_mini")
     tap("player খুলুন", 2); shot("08_now")

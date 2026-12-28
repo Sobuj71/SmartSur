@@ -1426,7 +1426,7 @@ public class MainActivity extends Activity {
             View dot = new View(this);
             dot.setBackground(Ui.round(Ui.ACCENT, 11));
             dot.setLayoutParams(Ui.lp(Ui.dp(22), Ui.dp(22)));
-            mark = R.drawable.ic_quality;
+            mark = R.drawable.ic_palette;
             setting(c, L.s("Accent color", "মূল রঙ"), Ui.accentNames()[ac], dot, () -> Dialogs.choose(this, L.s("Accent color", "মূল রঙ"), Ui.accentNames(), ac,
                     i -> { Store.setNum(this, "accent", i); restyle(); }));
 
@@ -1493,11 +1493,11 @@ public class MainActivity extends Activity {
 
             c = section(v, L.s("App", "অ্যাপ"));
             String cloudEmail = BackupClient.getEmail(this);
-            mark = R.drawable.ic_forward;
+            mark = R.drawable.ic_cloud;
             setting(c, L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"),
                     cloudEmail != null ? cloudEmail + (BackupClient.getToken(this) == null ? L.s(" · sign in again", " · আবার লগইন করুন") : "") : L.s("Sync, profile picture & auto-backup", "সিঙ্ক, প্রোফাইল ছবি ও অটো-ব্যাকআপ"),
                     null, () -> startActivity(new Intent(this, CloudBackupActivity.class)));
-            mark = R.drawable.ic_check;
+            mark = R.drawable.ic_lock;
             setting(c, L.s("Privacy", "গোপনীয়তা"), L.s("Favorites, playlists and history stay on this phone, unless you sign in to Cloud Backup. Videos and search run through YouTube.", "পছন্দ, প্লেলিস্ট ও হিস্টরি এই ফোনেই থাকে; ক্লাউড ব্যাকআপে লগইন করলে সেখানেও জমা হয়। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।"), null, null);
         };
         return p;
