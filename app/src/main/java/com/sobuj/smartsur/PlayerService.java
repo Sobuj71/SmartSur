@@ -677,6 +677,7 @@ public class PlayerService extends Service {
         if (!loaded && !foreground) return;   // এখনো কিছু বাজেনি: নোটিফিকেশন লাগবে না
         handler.removeCallbacks(settle);
         handler.postDelayed(settle, 1200);
+        handler.removeCallbacks(settle);
         Notification n = notification(t);
         if (!foreground) {
             try {
@@ -788,7 +789,7 @@ public class PlayerService extends Service {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(action(R.drawable.ic_prev, L.s("Previous", "আগের"), ACTION_PREV, 1))
                 .addAction((extActive ? extPlaying : isPlaying()) ? action(R.drawable.ic_pause, L.s("Pause", "থামান"), ACTION_TOGGLE, 2)
-                        : action(R.drawable.ic_play, L.s("Play", "চালান"), ACTION_TOGGLE, 2))
+                        : action(R.drawable.ic_play, L.s("Play", "চালান"), ACTION_TOGGLE, 5))
                 .addAction(action(R.drawable.ic_next, L.s("Next", "পরের"), ACTION_NEXT, 3))
                 .addAction(action(R.drawable.ic_close, L.s("Close", "বন্ধ"), ACTION_CLOSE, 4))
                 .setStyle(new Notification.MediaStyle()
