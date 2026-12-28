@@ -100,6 +100,15 @@ final class VideoPage {
         audioBtn.setBackground(Ui.ripple(Ui.stroke(Ui.SUB, 16), 16));
         audioBtn.setVisibility(View.GONE); audioBtn.setOnClickListener(null);
         bar.addView(audioBtn, Ui.lp(-2, Ui.dp(30), 48, 0, 0, 0));
+        // গানটা YouTube Music অ্যাপে; দুই জায়গায় একসাথে যেন না বাজে
+        LinearLayout ytm = Ui.chip(a, R.drawable.ic_open, "YouTube Music", L.s("Open in YouTube Music", "YouTube Music-এ খুলুন"), v -> {
+            Track t = current();
+            if (t == null) return;
+            userPaused = true;
+            pause();
+            a.openYtMusic(t);
+        });
+        bar.addView(ytm, Ui.lp(-2, Ui.dp(48)));
         bar.addView(new View(a), Ui.gap());
         bar.addView(Ui.icon(a, R.drawable.ic_cast, Ui.TEXT, L.s("Cast", "টিভিতে দেখান"), v -> {
             try {
