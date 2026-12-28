@@ -33,7 +33,7 @@ final class NowPlaying {
     private final Ui.Tint tint;
     private final GradientDrawable sheet = new GradientDrawable();
     private final GradientDrawable fade = new GradientDrawable();
-    private float radius = Ui.dp(8);
+    private float radius = Ui.dp(24);
     private final MainActivity a;
     private final ImageView art, heart, play, shuffle, repeat, sleep, miniPlay;
     private final TextView title, artist, now, total, speed, count, from, thumbTitle, thumbSub;
@@ -613,6 +613,9 @@ final class NowPlaying {
         Ui.tint(heart, fav ? R.drawable.ic_heart : R.drawable.ic_heart_off, fav ? Ui.HEART : Ui.TEXT);
         Ui.tint(miniPlay, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
         Ui.tint(play, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.ON_ACCENT);
+        // বাজলে চৌকোনা-গোল, থামলে গোল (Material 3 Expressive)
+        ((android.graphics.drawable.GradientDrawable) ((android.graphics.drawable.RippleDrawable) play.getBackground()).getDrawable(0))
+                .setCornerRadius(Ui.dp(s.isPlaying() ? 24 : 48));
         int r = s.getRepeat();
         Ui.tint(repeat, r == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
                 r == PlayerService.REPEAT_OFF ? Ui.alpha(Ui.TEXT, 120) : Ui.TEXT);

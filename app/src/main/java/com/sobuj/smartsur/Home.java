@@ -66,6 +66,7 @@ final class Home {
             section(() -> Store.today() + java.util.Arrays.toString(Store.week(a)), this::week);
         } else {
             greet();
+            section(() -> "" + Store.recent(a).subList(0, Math.min(1, Store.recent(a).size())), this::hero);
             moods();
             section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins"), this::dial);
             fetch(L.s("Quick picks", "ঝটপট বাছাই"), () -> YouTube.popular(app(), "BD", "").tracks, this::picks);
@@ -146,10 +147,45 @@ final class Home {
     /** সময় অনুযায়ী শুভেচ্ছা। */
     private void greet() {
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        TextView t = title(h >= 5 && h < 12 ? L.s("Good morning", "সুপ্রভাত") : h >= 12 && h < 17 ? L.s("Good afternoon", "শুভ অপরাহ্ন")
-                : h >= 17 && h < 21 ? L.s("Good evening", "শুভ সন্ধ্যা") : L.s("Good night", "শুভ রাত্রি"));
-        t.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), Ui.dp(8));
+        TextView t = Ui.text(a, h >= 5 && h < 12 ? L.s("Good morning", "সুপ্রভাত") : h >= 12 && h < 17 ? L.s("Good afternoon", "শুভ অপরাহ্ন")
+                : h >= 17 && h < 21 ? L.s("Good evening", "শুভ সন্ধ্যা") : L.s("Good night", "শুভ রাত্রি"), 14, Ui.SUB, true);
+        t.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), Ui.dp(4));
         body.addView(t);
+    }
+
+    /** হোমের প্রধান জিনিস: শেষ শোনা গান বড় করে, এক চাপে আবার চলে। কিছু না শুনলে দেখায় না। */
+    private void hero() {
+        List<Track> l = Library.resolve(a, Store.recent(a));
+        if (l.isEmpty()) return;
+        Track t = l.get(0);
+        FrameLayout f = new FrameLayout(a);
+        Ui.clip(f, 28);
+        f.setBackgroundColor(Ui.SURFACE);
+        ImageView i = new Pic(a);
+        i.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        Art.into(i, t, 640);
+        f.addView(i, Ui.fill());
+        View shade = new View(a);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE6000000, 0x66000000, 0x14000000}));
+        f.addView(shade, Ui.fill());
+        LinearLayout r = Ui.row(a);
+        r.setPadding(Ui.dp(20), 0, Ui.dp(16), Ui.dp(16));
+        LinearLayout c = Ui.col(a);
+        c.addView(Ui.text(a, L.s("Keep listening", "শোনা চালিয়ে যান"), 12, 0xD9FFFFFF, true));
+        c.addView(Ui.oneLine(Ui.text(a, t.title, 22, 0xFFFFFFFF, true)), Ui.lp(-1, -2, 0, 4, 0, 0));
+        c.addView(Ui.oneLine(Ui.text(a, t.artist, 14, 0xD9FFFFFF, false)), Ui.lp(-1, -2, 0, 2, 0, 0));
+        r.addView(c, Ui.grow());
+        ImageView play = Ui.icon(a, R.drawable.ic_play, Ui.ON_ACCENT, null, null);
+        play.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
+        play.setBackground(Ui.round(Ui.ACCENT, 20));
+        r.addView(play, Ui.lp(Ui.dp(60), Ui.dp(60), 12, 0, 0, 0));
+        f.addView(r, Ui.frame(-1, -2, Gravity.BOTTOM));
+        f.setForeground(Ui.ripple(null, 28));
+        f.setContentDescription(L.s("Keep listening", "শোনা চালিয়ে যান") + ": " + t.title);
+        f.setOnClickListener(v -> a.playFrom(l, 0, false));
+        f.setOnLongClickListener(v -> { a.trackMenu(t, null); return true; });
+        Ui.press(f);
+        now.box.addView(f, Ui.lp(-1, Ui.dp(188), 16, 8, 16, 4));
     }
 
     /** টেনে রিফ্রেশ: অনলাইনের অংশগুলো আবার আনা; না এলে আগেরটাই থাকে। */
@@ -217,7 +253,7 @@ final class Home {
 
     private View tile(String name, int icon, Track t, Runnable act) {
         FrameLayout f = new FrameLayout(a);
-        Ui.clip(f, 12);
+        Ui.clip(f, 16);
         if (t != null) {
             ImageView i = new Pic(a);
             i.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -227,10 +263,10 @@ final class Home {
             shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xD9000000, 0x40000000, 0}));
             f.addView(shade, Ui.fill());
         } else {
-            f.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, tone(icon)));
-            f.addView(Ui.icon(a, icon, 0xFFFFFFFF, null, null), Ui.frame(Ui.dp(54), Ui.dp(54), Gravity.TOP | Gravity.START));
+            f.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Ui.mix(Ui.SURFACE, Ui.ACCENT, .34f), Ui.mix(Ui.SURFACE, Ui.ACCENT, .1f)}));
+            f.addView(Ui.icon(a, icon, Ui.TEXT, null, null), Ui.frame(Ui.dp(54), Ui.dp(54), Gravity.TOP | Gravity.START));
         }
-        TextView n = Ui.text(a, name, 13, 0xFFFFFFFF, true);
+        TextView n = Ui.text(a, name, 13, t != null ? 0xFFFFFFFF : Ui.TEXT, true);
         n.setMaxLines(2);
         n.setEllipsize(TextUtils.TruncateAt.END);
         n.setPadding(Ui.dp(8), 0, Ui.dp(8), Ui.dp(8));
@@ -247,7 +283,8 @@ final class Home {
         h.addView(title(L.s("Quick picks", "ঝটপট বাছাই")), Ui.grow());
         TextView all = Ui.text(a, L.s("Play all", "সব চালান"), 13, Ui.TEXT, true);
         all.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-        all.setBackground(Ui.ripple(Ui.stroke(Ui.alpha(Ui.TEXT, 60), 24), 24));
+        all.setTextColor(Ui.ACCENT);
+        all.setBackground(Ui.ripple(null, 24));
         all.setMinHeight(Ui.dp(48));
         all.setGravity(Gravity.CENTER);
         all.setOnClickListener(v -> a.playFrom(l, 0, false));
@@ -291,11 +328,6 @@ final class Home {
         }
         sc.addView(cols);
         s.box.addView(sc);
-    }
-
-    private static int[] tone(int icon) {
-        return icon == R.drawable.ic_heart ? new int[]{0xFFE0527F, 0xFF7A3FC4} : icon == R.drawable.ic_library ? new int[]{0xFF159FB8, 0xFF2B5CC4}
-                : icon == R.drawable.ic_radio ? new int[]{0xFFD97732, 0xFFB03A5B} : new int[]{0xFF4F6BD8, 0xFF7A3FC4};
     }
 
     private void again() {
@@ -347,7 +379,7 @@ final class Home {
         c.addView(t);
         c.addView(Ui.oneLine(Ui.text(a, sub, 12, 0xE6FFFFFF, false)), Ui.lp(-1, -2, 0, 2, 0, 0));
         f.addView(c, Ui.frame(-1, -2, Gravity.BOTTOM));
-        Ui.clip(f, 12);
+        Ui.clip(f, 16);
         f.setForeground(Ui.ripple(null, 12));
         f.setOnClickListener(v -> a.openSongs(name, songs));
         f.setLayoutParams(Ui.lp(Ui.dp(156), Ui.dp(156), 0, 0, 12, 0));
@@ -490,7 +522,8 @@ final class Home {
         if (all != null) {
             TextView t = Ui.text(a, L.s("See all", "সব দেখুন"), 13, Ui.TEXT, true);
             t.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-            t.setBackground(Ui.ripple(Ui.stroke(Ui.alpha(Ui.TEXT, 60), 24), 24));
+            t.setTextColor(Ui.ACCENT);
+        t.setBackground(Ui.ripple(null, 24));
             t.setContentDescription(L.s("See all", "সব দেখুন") + ": " + name);
             t.setMinHeight(Ui.dp(48));
             t.setGravity(Gravity.CENTER);
@@ -529,7 +562,7 @@ final class Home {
     private LinearLayout card(int w, Track t, String name, String sub) {
         LinearLayout c = Ui.col(a);
         FrameLayout f = new FrameLayout(a);
-        Ui.clip(f, 12);
+        Ui.clip(f, 16);
         f.setBackgroundColor(Ui.SURFACE);
         ImageView i = new Pic(a);
         i.setScaleType(ImageView.ScaleType.CENTER_CROP);

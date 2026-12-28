@@ -309,9 +309,10 @@ public class MainActivity extends Activity {
         mini.addView(r);
         mini.addView(miniLine, Ui.lp(-1, Ui.dp(2)));
         mini.setVisibility(View.GONE);
-        main.addView(mini, Ui.lp(-1, -2));
+        Ui.clip(mini, 16);   // ভাসমান কার্ড
+        main.addView(mini, Ui.lp(-1, -2, 8, 0, 8, 8));
         nav = Ui.row(this);
-        nav.setBackgroundColor(Ui.light ? 0xFFFFFFFF : Ui.mix(Ui.BG, Ui.BAR, .6f));
+        nav.setBackgroundColor(Ui.BAR);
         main.addView(nav);
         root.addView(main, Ui.fill());
     }
@@ -326,15 +327,16 @@ public class MainActivity extends Activity {
             LinearLayout c = Ui.col(this);
             c.setGravity(Gravity.CENTER);
             ImageView i = Ui.icon(this, on ? ICONS[id] : QUIET[id], on ? Ui.ACCENT : Ui.SUB, null, null);
-            i.setPadding(0, 0, 0, 0);
-            c.addView(i, Ui.lp(Ui.dp(25), Ui.dp(25)));
-            TextView t = Ui.oneLine(Ui.text(this, menu()[id], 12, on ? Ui.ACCENT : Ui.SUB, true));
+            i.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
+            if (on) i.setBackground(Ui.round(Ui.CONTAINER, 16));   // চালু পাতার পেছনে পাত
+            c.addView(i, Ui.lp(Ui.dp(60), Ui.dp(32)));
+            TextView t = Ui.oneLine(Ui.text(this, menu()[id], 12, on ? Ui.TEXT : Ui.SUB, true));
             t.setGravity(Gravity.CENTER);
-            c.addView(t, Ui.lp(-1, -2, 0, 3, 0, 0));
+            c.addView(t, Ui.lp(-1, -2, 0, 4, 0, 0));
             c.setBackground(Ui.ripple(null, 28));
             c.setSelected(on);
             c.setOnClickListener(v -> { if (id != stack.get(0).root || stack.size() > 1) openRoot(id); else toTop(top().view); });
-            nav.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(58), 1f));
+            nav.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(72), 1f));
         }
     }
 
@@ -554,14 +556,10 @@ public class MainActivity extends Activity {
             for (int k = i; k < i + 2; k++) {
                 String find = mood[k][1];
                 LinearLayout c = Ui.row(this);
-                c.setBackground(Ui.ripple(Ui.glass(6, false), 6));
-                Ui.clip(c, 12);
-                View side = new View(this);
-                side.setBackgroundColor(edge[k % edge.length]);
-                c.addView(side, Ui.lp(Ui.dp(6), -1));
-                c.addView(Ui.oneLine(Ui.text(this, mood[k][0], 15, Ui.TEXT, true)), Ui.lp(-1, -2, 12, 0, 8, 0));
+                c.setBackground(Ui.ripple(Ui.round(Ui.mix(Ui.BAR, edge[k % edge.length], Ui.light ? .22f : .34f), 16), 16));
+                c.addView(Ui.oneLine(Ui.text(this, mood[k][0], 15, Ui.TEXT, true)), Ui.lp(-1, -2, 16, 0, 8, 0));
                 c.setOnClickListener(x -> openSearch(find, 1));
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(48), 1f);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(56), 1f);
                 p.setMargins(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
                 r.addView(c, p);
             }
@@ -847,7 +845,7 @@ public class MainActivity extends Activity {
                 i -> { tab[0] = i; fill.run(); });
         // ফোনের গান খোঁজা এখানেই: লেখার সাথে সাথে ফল
         LinearLayout find = Ui.row(this);
-        find.setBackground(Ui.glass(8, false));
+        find.setBackground(Ui.round(Ui.SURFACE, 28));
         find.addView(Ui.icon(this, R.drawable.ic_search, Ui.SUB, null, null), Ui.lp(Ui.dp(44), Ui.dp(44)));
         EditText e = new EditText(this);
         e.setHint(L.s("Search your library", "লাইব্রেরিতে খুঁজুন"));
@@ -1496,10 +1494,10 @@ public class MainActivity extends Activity {
     private TextView value(String s) { return Ui.text(this, s, 14, Ui.SUB, false); }
 
     private LinearLayout section(LinearLayout v, String name) {
-        v.addView(Ui.text(this, name, 14, Ui.SUB, true), Ui.lp(-1, -2, 16, 24, 0, 8));
+        v.addView(Ui.text(this, name, 14, Ui.ACCENT, true), Ui.lp(-1, -2, 28, 24, 0, 8));
         LinearLayout c = Ui.col(this);
-        c.setBackground(Ui.glass(12, false));
-        Ui.clip(c, 12);
+        c.setBackground(Ui.round(Ui.BAR, 20));
+        Ui.clip(c, 20);
         v.addView(c);
         return c;
     }

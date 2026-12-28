@@ -43,8 +43,8 @@ final class Dialogs {
                     .format(new Date(System.currentTimeMillis() + min[0] * 60000L))) + L.s("", " টায়"));
             for (int i = 0; i < chips.size(); i++) {
                 boolean on = i < opts.length ? !end[0] && opts[i] == min[0] : end[0];
-                chips.get(i).setBackground(Ui.ripple(on ? Ui.round(Ui.TEXT, 20) : Ui.glass(20, false), 20));
-                chips.get(i).setTextColor(on ? Ui.BG : Ui.TEXT);
+                chips.get(i).setBackground(Ui.ripple(on ? Ui.round(Ui.CONTAINER, 12) : Ui.stroke(Ui.alpha(Ui.TEXT, 46), 12), 12));
+                chips.get(i).setTextColor(Ui.TEXT);
             }
         };
         bar[0] = Ui.slider(a, 119, min[0] - 1, v -> { min[0] = v + 1; end[0] = false; show.run(); });

@@ -38,7 +38,7 @@ import java.util.Locale;
 /** রঙ, মাপ ও বারবার লাগা UI অংশ। */
 final class Ui {
 
-    static int BG, BAR, SURFACE, TEXT, SUB, LINE, ACCENT, ON_ACCENT, HEART;
+    static int BG, BAR, SURFACE, TEXT, SUB, LINE, ACCENT, ON_ACCENT, HEART, CONTAINER;
     static boolean light;
     private static float density = 1;
 
@@ -61,16 +61,18 @@ final class Ui {
         ACCENT = light ? ACCENTS_LIGHT[a] : ACCENTS[a];
         ON_ACCENT = light ? Color.WHITE : 0xFF0B0E1E;
         if (theme == 0) {
-            BG = 0xFF030303; BAR = 0xFF212121; SURFACE = 0xFF2A2A2A;
-            TEXT = 0xFFFFFFFF; SUB = 0xFFAAAAAA; LINE = 0xFF2A2A2A;
+            // পৃষ্ঠতলে মূল রঙের সামান্য আভা (Material 3 tonal surface)
+            BG = mix(0xFF0A0A0A, ACCENT, .025f); BAR = mix(0xFF171718, ACCENT, .05f); SURFACE = mix(0xFF232325, ACCENT, .07f);
+            TEXT = 0xFFFFFFFF; SUB = 0xFFAEB4B0; LINE = SURFACE;
         } else if (theme == 1) {
             BG = 0xFF000000; BAR = 0xFF121212; SURFACE = 0xFF1C1C1E;
             TEXT = 0xFFF5F5F5; SUB = 0xFFA0A0A6; LINE = 0xFF2A2A2D;
         } else {
-            BG = 0xFFFFFFFF; BAR = 0xFFFFFFFF; SURFACE = 0xFFEFEFF2;
+            BG = 0xFFFFFFFF; BAR = mix(0xFFF6F6F7, ACCENT, .04f); SURFACE = mix(0xFFECECEF, ACCENT, .07f);
             TEXT = 0xFF0F0F0F; SUB = 0xFF606060; LINE = 0xFFE5E5E5;
         }
         HEART = TEXT;
+        CONTAINER = mix(BAR, ACCENT, light ? .2f : .26f);
     }
 
     static int dp(float v) { return Math.round(v * density); }
@@ -156,7 +158,7 @@ final class Ui {
     static GradientDrawable sheet() {
         GradientDrawable g = new GradientDrawable();
         g.setColor(BAR);
-        float r = dp(16);
+        float r = dp(28);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         return g;
     }
@@ -347,7 +349,7 @@ final class Ui {
                 Canvas c = new Canvas(b);
                 c.drawColor(BG);
                 c.scale(b.getWidth() / (float) w, b.getHeight() / (float) h);
-                p.setShader(new android.graphics.LinearGradient(0, 0, w * .25f, h * .36f, new int[]{mix(BG, ACCENT, light ? .16f : .26f), mix(BG, 0xFF7A3FC4, light ? .05f : .1f), BG}, null, Shader.TileMode.CLAMP));
+                p.setShader(new android.graphics.LinearGradient(0, 0, w * .25f, h * .36f, new int[]{mix(BG, ACCENT, light ? .12f : .18f), mix(BG, ACCENT, light ? .03f : .05f), BG}, null, Shader.TileMode.CLAMP));
                 c.drawRect(0, 0, w, h, p);
                 ready = b;
                 readyFor = k;
@@ -465,8 +467,8 @@ final class Ui {
             for (int k = 0; k < cells.size(); k++) {
                 boolean on = k == i;
                 TextView t = cells.get(k);
-                t.setTextColor(on ? BG : TEXT);
-                t.setBackground(ripple(on ? round(TEXT, 8) : glass(8, false), 8));
+                t.setTextColor(TEXT);
+                t.setBackground(ripple(on ? round(CONTAINER, 12) : stroke(alpha(TEXT, 46), 12), 12));
                 t.setSelected(on);
             }
             View cell = cells.get(i);
@@ -547,7 +549,12 @@ final class Ui {
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
             LinearLayout box = col(a);
             box.setBackground(sheet());
-            box.setPadding(0, dp(16), 0, dp(12));
+            box.setPadding(0, dp(12), 0, dp(12));
+            View grip = new View(a);
+            grip.setBackground(round(alpha(TEXT, 70), 2));
+            LinearLayout.LayoutParams gp = lp(dp(32), dp(4), 0, 0, 0, 16);
+            gp.gravity = Gravity.CENTER_HORIZONTAL;
+            box.addView(grip, gp);
             TextView t = text(a, title, 17, TEXT, true);
             t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);
