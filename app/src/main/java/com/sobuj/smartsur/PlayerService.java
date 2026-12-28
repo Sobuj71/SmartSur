@@ -247,9 +247,26 @@ public class PlayerService extends Service {
 
     // ---------- চালানো ----------
 
+    /** ফোনের গান বা রেডিও শুরু হলে নোটিফিকেশন ও তার বোতাম এরই; বন্ধ ভিডিওর অবস্থা যেন না থেকে যায়। */
+    private void ownControls() {
+        if (!extActive) return;
+        extActive = false;
+        extPlaying = false;
+        extTrack = null;
+        art = null;
+        artKey = "";
+    }
+
+    /** Android খুব ঘন ঘন বদল ফেলে দেয়, তাই থিতু হলে শেষ অবস্থাটা আরেকবার জানানো। */
+    private final Runnable settle = () -> {
+        Track t = current();
+        if (t != null && foreground && !extActive) getSystemService(NotificationManager.class).notify(NOTIF_ID, notification(t));
+    };
+
     public void play(int i) {
         if (i < 0 || i >= queue.size()) return;
         release();
+        ownControls();
         index = i;
         wantPlay = true;
         pausedByFocus = false;
@@ -370,6 +387,7 @@ public class PlayerService extends Service {
             if (index >= 0) play(index);
             return;
         }
+        ownControls();
         wantPlay = true;
         pausedByFocus = false;
         requestFocus();
@@ -510,6 +528,7 @@ public class PlayerService extends Service {
         saveState();
         startAt = getPosition();
         wantPlay = false;
+        handler.removeCallbacks(settle);
         release();
         clearSleep();
         session.setActive(false);
@@ -571,6 +590,8 @@ public class PlayerService extends Service {
                         live() ? PlaybackState.PLAYBACK_POSITION_UNKNOWN : getPosition(), live() ? 1f : speed())
                 .build());
         if (player == null && !foreground) return;   // এখনো কিছু বাজেনি: নোটিফিকেশন লাগবে না
+        handler.removeCallbacks(settle);
+        handler.postDelayed(settle, 1200);
         session.setActive(true);
         Notification n = notification(t);
         if (!foreground) {
