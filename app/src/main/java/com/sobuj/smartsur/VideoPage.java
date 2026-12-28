@@ -1030,7 +1030,7 @@ final class VideoPage {
 
         @JavascriptInterface public void state(int s) {
             ui(() -> {
-                boolean p = s == 1;
+                boolean p = (s == 1) || (s == 3 && !userPaused);
                 if (p && hidden && !audioOnly) {
                     js("pl.pauseVideo()");
                     return;
