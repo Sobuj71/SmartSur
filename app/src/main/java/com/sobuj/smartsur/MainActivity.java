@@ -1007,6 +1007,19 @@ public class MainActivity extends Activity {
 
     // ---------- প্লেলিস্ট ----------
 
+    /** এখন কী চলছে: 1 YouTube, 2 ফোনের গান, 0 কিছুই না বা রেডিও। */
+    private int source() {
+        if (video.active()) return 1;
+        return service != null && service.current() != null && !service.live() && !miniHidden ? 2 : 0;
+    }
+
+    /** YouTube চললে শুধু ফোনের গানের তালিকা, আর ফোনের গান চললে শুধু YouTube-এর তালিকা লুকানো; কিছুই মোছে না। */
+    private static boolean fits(List<String> keys, int from) {
+        if (from == 0 || keys.isEmpty()) return true;
+        for (String k : keys) if (k.startsWith("yt:") == (from == 1)) return true;
+        return false;
+    }
+
     private Page playlists() {
         Page p = new Page();
         ScrollView sc = new ScrollView(this);
@@ -1014,7 +1027,11 @@ public class MainActivity extends Activity {
         v.setPadding(0, Ui.dp(8), 0, Ui.dp(16));
         sc.addView(v);
         p.view = sc;
+        int[] made = {-1};
+        p.player = () -> { if (made[0] >= 0 && made[0] != source()) p.refresh.run(); };
         p.refresh = () -> {
+            int from = made[0] = source();
+            boolean hid = false;
             v.removeAllViews();
             LinearLayout add = groupRow(R.drawable.ic_add, L.s("New playlist", "নতুন প্লেলিস্ট"), L.s("Arrange songs your way", "নিজের মতো গান সাজান"), null);
             add.setOnClickListener(x -> Dialogs.newPlaylist(this, this::openPlaylist));
@@ -1026,12 +1043,20 @@ public class MainActivity extends Activity {
             old.setOnClickListener(x -> openRoot(HISTORY));
             v.addView(old);
             for (String n : Store.playlistNames(this)) {
+                if (!fits(Store.playlistKeys(this, n), from)) {
+                    hid = true;
+                    continue;
+                }
                 LinearLayout r = groupRow(R.drawable.ic_playlist, n,
                         L.n(Store.playlistKeys(this, n).size(), "song", "টি গান"), () -> playlistMenu(n));
                 r.setOnClickListener(x -> openPlaylist(n));
                 v.addView(r);
             }
             List<String> saved = Store.strings(this, "yt_lists");
+            if (from == 2 && !saved.isEmpty()) {
+                hid = true;
+                saved = new ArrayList<>();
+            }
             if (!saved.isEmpty()) {
                 v.addView(Ui.text(this, L.s("Saved from YouTube", "YouTube থেকে জমা রাখা"), 18, Ui.TEXT, true), Ui.lp(-1, -2, 16, 16, 16, 8));
             }
@@ -1039,6 +1064,8 @@ public class MainActivity extends Activity {
                 YouTube.Playlist y = YouTube.Playlist.from(j);
                 if (y != null) v.addView(Lists.playlistRow(this, y));
             }
+            if (hid) v.addView(Ui.text(this, from == 1 ? L.s("YouTube is playing, so playlists of phone songs are hidden. Nothing is deleted.", "YouTube চলছে, তাই ফোনের গানের প্লেলিস্ট এখন লুকানো। কিছু মোছেনি।")
+                    : L.s("A phone song is playing, so YouTube playlists are hidden. Nothing is deleted.", "ফোনের গান চলছে, তাই YouTube-এর প্লেলিস্ট এখন লুকানো। কিছু মোছেনি।"), 13, Ui.SUB, false), Ui.lp(-1, -2, 16, 16, 16, 8));
         };
         return p;
     }

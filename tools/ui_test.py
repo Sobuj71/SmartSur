@@ -451,6 +451,29 @@ def switch():
     time.sleep(4); m = re.search(r"SmartSur.*?description=([^,\n]*)", sh("dumpsys", "media_session"), re.S)
     check("দ্রুত বদলালেও গান বাজে", sounding()); state(m.group(1) if m else "?", "থামান", "দ্রুত বদলালে শেষ গানের নাম")
 
+def sources():
+    """চলতি গানের উৎস অনুযায়ী প্লেলিস্ট পাতায় কোনটা দেখায়।"""
+    def lists(name, phone, yt):
+        menu("প্লেলিস্ট"); time.sleep(1); t = [n.get("text") for n in dump()]; shot(name)
+        check(name + " ফোনের প্লেলিস্ট " + ("আছে" if phone else "লুকানো"), ("PhoneMix" in t) == phone)
+        check(name + " YouTube প্লেলিস্ট " + ("আছে" if yt else "লুকানো"), ("YouTube থেকে জমা রাখা" in t) == yt)
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
+    menu("আবিষ্কার"); time.sleep(5); n = playlist_node()
+    if n is not None:
+        x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); tap("প্লেলিস্ট জমা রাখুন"); back()
+    menu("লাইব্রেরি"); tap("গান", 2); n = find("Blue Morning"); x, y = center(n)
+    m = min((q for q in nodes() if q.get("content-desc", "").startswith("আরও অপশন")), key=lambda q: abs(center(q)[1] - y), default=None)
+    if m is None: check("গানের মেনু বোতাম", False); return
+    x2, y2 = center(m); sh("input", "tap", str(x2), str(y2)); time.sleep(1.5); tap("প্লেলিস্টে যোগ"); tap("নতুন প্লেলিস্ট"); sh("input", "text", "PhoneMix"); time.sleep(1); tap("বানান", 2)
+    lists("P1_nothing", True, True)
+    menu("লাইব্রেরি"); tap("গান", 2); tap("Blue Morning", 4); lists("P2_phone", True, False)
+    menu("হোম"); time.sleep(3)
+    if find("সব চালান") is None: sh("input", "swipe", "500", "600", "500", "1800"); time.sleep(1)
+    if find("সব চালান") is None: sh("input", "swipe", "500", "1500", "500", "900"); time.sleep(1)
+    tap("সব চালান", 10); back(); time.sleep(1); lists("P3_youtube", False, True)
+    tap("ভিডিও বন্ধ করুন", 2); tap("গান বন্ধ করুন", 2) if find("গান বন্ধ করুন") is not None else None
+    lists("P4_closed", True, True)
+
 def perf():
     """তালিকা ও হোম সরানো আর পাতা বদলানোর সময় মূল thread-এর কাজ মাপা (আঁকার GPU সময় emulator-এ অর্থহীন)।"""
     sh("sh", "-c", "'cd /sdcard/Music; for i in $(seq 1 60); do for f in t1 t2 t3 t4; do [ -f $f.mp3 ] && cp $f.mp3 p_${i}_$f.mp3; done; done; content call --uri content://media --method scan_volume --arg external_primary'")
@@ -529,6 +552,8 @@ def main():
         backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+    if os.environ.get("ONLY") == "sources":
+        sources(); finish(); return
     if os.environ.get("ONLY") == "switch":
         switch(); finish(); return
     if os.environ.get("ONLY") == "extras":
