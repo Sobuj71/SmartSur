@@ -66,7 +66,7 @@ final class Home {
             section(() -> Store.today() + java.util.Arrays.toString(Store.week(a)), this::week);
         } else {
             greet();
-            section(() -> "" + Store.recent(a).subList(0, Math.min(1, Store.recent(a).size())) + Store.num(a, "queue_p", 0) / 1000, this::hero);
+            section(() -> Library.version + recent(1) + Store.num(a, "queue_p", 0) / 1000, this::hero);
             moods();
             section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins"), this::dial);
             fetch(L.s("Quick picks", "ঝটপট বাছাই"), () -> YouTube.popular(app(), "BD", "").tracks, this::picks);
