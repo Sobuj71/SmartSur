@@ -451,6 +451,9 @@ def switch():
     time.sleep(4); m = re.search(r"SmartSur.*?description=([^,\n]*)", sh("dumpsys", "media_session"), re.S)
     check("দ্রুত বদলালেও গান বাজে", sounding()); state(m.group(1) if m else "?", "থামান", "দ্রুত বদলালে শেষ গানের নাম")
 
+def playlist_node():
+    return next((x for x in nodes() if x.get("text", "").startswith("প্লেলিস্ট •")), None)
+
 def sources():
     """চলতি গানের উৎস অনুযায়ী প্লেলিস্ট পাতায় কোনটা দেখায়।"""
     def lists(name, phone, yt):
@@ -586,8 +589,6 @@ def everything():
     tap("রেডিও", 4, True); back(); check("Back-এ হোমে ফেরে, আগের জায়গায়", find("হোম") is not None and find("স্পিড ডায়াল") is None); tap("হোম", 2, True); check("হোম আবার চাপলে ওপরে", find("স্পিড ডায়াল") is not None)
     menu("লাইব্রেরি"); sh("input", "swipe", "1000", "480", "100", "480", "200"); time.sleep(1); tap("আপনার জন্য", 2); shot("00_for_you"); tap("আজকের মিক্স", 2); shot("00_mix"); check("মিক্সের গান", find("Night Drive") is not None); back()
     menu("আবিষ্কার"); time.sleep(6); shot("01_discover")
-    def playlist_node():
-        return next((x for x in nodes() if x.get("text", "").startswith("প্লেলিস্ট •")), None)
     check("হোমে YouTube প্লেলিস্ট", playlist_node() is not None)
     tap("বাংলাদেশ", 6)
     check("আবিষ্কার পাতায় YouTube তালিকা", song_rows())
