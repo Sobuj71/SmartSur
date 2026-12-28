@@ -21,6 +21,7 @@ import android.media.session.PlaybackState;
 import android.os.Binder;
 import android.os.Build;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.os.IBinder;
 import android.os.Looper;
 
@@ -724,7 +725,8 @@ public class PlayerService extends Service {
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(acts)
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                        PlaybackState.PLAYBACK_POSITION_UNKNOWN, playing ? 1f : 0f)
+                        PlaybackState.PLAYBACK_POSITION_UNKNOWN, playing ? 1f : 0f,
+                        SystemClock.elapsedRealtime())
                 .build());
         session.setActive(true);
         Notification n = notification(t);
