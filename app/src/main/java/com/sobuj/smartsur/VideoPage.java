@@ -284,7 +284,18 @@ final class VideoPage {
         panel.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout up = Ui.col(a);
         count = Ui.text(a, "", 13, Ui.SUB, false);
-        up.addView(count, Ui.lp(-1, -2, 18, 10, 18, 6));
+        up.addView(count, Ui.lp(-1, -2, 18, 10, 18, 4));
+        HorizontalScrollView moodScroll = new HorizontalScrollView(a);
+        moodScroll.setHorizontalScrollBarEnabled(false);
+        moodScroll.setPadding(Ui.dp(14), Ui.dp(2), Ui.dp(14), Ui.dp(8));
+        LinearLayout moodRow = Ui.row(a);
+        String[] moods = new String[]{"All", "Familiar", "Discover", "Romance", "Downbeat"};
+        for (String m : moods) {
+            TextView chip = Ui.pill(a, m, "All".equals(m), v -> loadMoodQueue(m));
+            moodRow.addView(chip, Ui.lp(-2, -2, 4, 0, 4, 0));
+        }
+        moodScroll.addView(moodRow);
+        up.addView(moodScroll, Ui.lp(-1, -2));
         list = new Lists.QueueList(a) {
             @Override List<Track> q() { return queue; }
             @Override int cur() { return index; }
@@ -1246,6 +1257,45 @@ final class VideoPage {
                     refresh();
                 }
             });
+        }).start();
+    }
+
+
+    private void loadMoodQueue(String mood) {
+        Track t = current();
+        if (t == null) return;
+        if ("All".equals(mood)) {
+            lastSugFor = "";
+            loadSimilarSongs(t);
+            return;
+        }
+        String q = (t.artist == null || t.artist.isEmpty() ? t.title : t.artist) + " " + mood + " songs";
+        new Thread(() -> {
+            try {
+                List<YTMusicClient.Track> rel = YTMusicClient.searchSongs(q);
+                if (rel == null || rel.isEmpty()) return;
+                List<Track> found = new ArrayList<>();
+                for (YTMusicClient.Track r : rel) {
+                    found.add(new Track(r.videoId, r.title, r.artist, r.thumbnailUrl, 0, ""));
+                }
+                a.runOnUiThread(() -> {
+                    Track cur = current();
+                    if (cur == null) return;
+                    queue.clear();
+                    queue.add(cur);
+                    index = 0;
+                    java.util.Set<String> in = new java.util.HashSet<>();
+                    in.add(cur.key());
+                    for (Track x : found) {
+                        if (queue.size() >= 16) break;
+                        if (!in.add(x.key())) continue;
+                        queue.add(x);
+                    }
+                    unshuffled = null;
+                    refresh();
+                    list.changed();
+                });
+            } catch (Exception ignored) {}
         }).start();
     }
 
