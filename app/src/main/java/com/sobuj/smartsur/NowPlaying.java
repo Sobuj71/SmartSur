@@ -33,7 +33,7 @@ final class NowPlaying {
     private final Ui.Tint tint;
     private final GradientDrawable sheet = new GradientDrawable();
     private final GradientDrawable fade = new GradientDrawable();
-    private float radius = Ui.dp(24);
+    private float radius = Ui.dp(36);
     private final MainActivity a;
     private final ImageView art, heart, play, shuffle, repeat, sleep, miniPlay;
     private final TextView title, artist, now, total, speed, count, from, thumbTitle, thumbSub;
@@ -45,7 +45,7 @@ final class NowPlaying {
     private final Lists.Tracks near;
     private int tab = 0;
     private String nearOf = "";
-    private final SeekBar seek;
+    private final WaveBar seek;
     private final Lists.QueueList list;
     private boolean open = false, dragging = false, queueOpen = false;
     private String shown = "";
@@ -74,9 +74,10 @@ final class NowPlaying {
         // মাঝখানে গান / ভিডিও; ভিডিও চাপলে এই গানের ভিডিও খোঁজা হয়
         FrameLayout mid = new FrameLayout(a);
         seg = Ui.row(a);
-        seg.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 18), 21));
+        seg.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 22), 18));
         ImageView song = Ui.icon(a, R.drawable.ic_headphones, Ui.TEXT, null, null);
-        song.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 60), 21));
+        song.setBackground(Ui.round(Ui.TEXT, 18));
+        song.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.BG));
         song.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
         seg.addView(song, Ui.lp(Ui.dp(56), Ui.dp(48)));
         ImageView clip = Ui.icon(a, R.drawable.ic_video, Ui.alpha(Ui.TEXT, 170), L.s("Find the video", "এই গানের ভিডিও খুঁজুন"), v -> {
@@ -108,7 +109,7 @@ final class NowPlaying {
         art.setElevation(Ui.dp(10));
         hero.addView(art, Ui.frame(0, 0, Gravity.CENTER));
         hero.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int s = Math.min((r - l) * 88 / 100, (b - t) - Ui.dp(20));
+            int s = Math.min((r - l) - Ui.dp(40), (b - t) - Ui.dp(20));
             if (s > 0 && art.getLayoutParams().width != s) {
                 art.getLayoutParams().width = s;
                 art.getLayoutParams().height = s;
@@ -137,10 +138,13 @@ final class NowPlaying {
         names.addView(title, Ui.lp(-1, -2));
         names.addView(artist, Ui.lp(-1, -2, 0, 2, 0, 0));
         nr.addView(names, Ui.grow());
-        ImageView go = Ui.icon(a, R.drawable.ic_down, Ui.SUB, null, null);
-        go.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        go.setRotation(-90);
-        nr.addView(go, Ui.lp(Ui.dp(30), Ui.dp(30), 8, 0, 0, 0));
+        heart = Ui.icon(a, R.drawable.ic_heart_off, Ui.TEXT, L.s("Favorite", "পছন্দ"), v -> {
+            if (a.current() != null) a.toggleFav(a.current());
+        });
+        heart.setBackground(Ui.ripple(Ui.round(Ui.alpha(Ui.TEXT, 24), 18), 18));
+        heart.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
+        Ui.press(heart);
+        nr.addView(heart, Ui.lp(Ui.dp(52), Ui.dp(52), 12, 0, 0, 0));
         rest.addView(nr);
 
         // ছোট বোতামের সারি, পাশে সরে
@@ -148,11 +152,6 @@ final class NowPlaying {
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout acts = Ui.row(a);
         acts.setPadding(Ui.dp(24), 0, Ui.dp(16), 0);
-        LinearLayout like = Ui.chip(a, R.drawable.ic_heart_off, null, L.s("Favorite", "পছন্দ"), v -> {
-            if (a.current() != null) a.toggleFav(a.current());
-        });
-        heart = (ImageView) like.getChildAt(0);
-        acts.addView(like);
         words = Ui.chip(a, R.drawable.ic_lyrics, L.s("Lyrics", "গানের কথা"), L.s("Show lyrics", "কথা দেখুন"), v -> { pick(1); queue(true); });
         acts.addView(words);
         acts.addView(Ui.chip(a, R.drawable.ic_playlist_add, L.s("Save", "রাখুন"), L.s("Add to playlist", "প্লেলিস্টে যোগ"), v -> { if (a.current() != null) Dialogs.addTo(a, a.current()); }));
@@ -171,12 +170,10 @@ final class NowPlaying {
         acts.addView(Ui.chip(a, R.drawable.ic_fwd10, null, L.s("Forward 10 seconds", "১০ সেকেন্ড সামনে"), v -> with(x -> x.skip(10000))));
         acts.addView(Ui.chip(a, R.drawable.ic_headphones, "Bluetooth", L.s("Bluetooth & headphones", "Bluetooth ও headphone"), v -> system(Settings.ACTION_BLUETOOTH_SETTINGS)));
         hs.addView(acts);
-        rest.addView(hs, Ui.lp(-1, -2));
 
         // সময়ের দাগ
-        seek = new SeekBar(a);
-        Ui.slim(seek);
-        rest.addView(seek, Ui.lp(-1, -2, 0, tall ? 14 : 4, 0, 0));
+        seek = new WaveBar(a);
+        rest.addView(seek, Ui.lp(-1, Ui.dp(48)));
         LinearLayout times = Ui.row(a);
         times.setPadding(Ui.dp(24), 0, Ui.dp(24), 0);
         now = Ui.text(a, "0:00", 13, Ui.SUB, false);
@@ -196,16 +193,17 @@ final class NowPlaying {
         // চালানোর বোতাম
         LinearLayout ctl = Ui.row(a);
         ctl.setGravity(Gravity.CENTER);
-        ctl.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(tall ? 14 : 2));
+        ctl.setPadding(Ui.dp(12), Ui.dp(tall ? 12 : 4), Ui.dp(12), Ui.dp(tall ? 16 : 8));
         shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, L.s("Shuffle", "এলোমেলো"), v -> with(PlayerService::toggleShuffle));
         repeat = Ui.icon(a, R.drawable.ic_repeat, Ui.SUB, L.s("Repeat", "বারবার"), v -> with(PlayerService::cycleRepeat));
         play = Ui.playDisc(a, L.s("Play or pause", "চালান বা থামান"), v -> with(PlayerService::toggle));
-        ctl.addView(shuffle, cell());
-        ctl.addView(skip(R.drawable.ic_prev, L.s("Previous track", "আগের গান"), v -> with(PlayerService::prev)), cell());
-        ctl.addView(play, sq(76));
-        ctl.addView(skip(R.drawable.ic_next, L.s("Next track", "পরের গান"), v -> with(PlayerService::next)), cell());
-        ctl.addView(repeat, cell());
+        ctl.addView(shuffle, sq(48));
+        ctl.addView(side(R.drawable.ic_prev, L.s("Previous track", "আগের গান"), v -> with(PlayerService::prev)), wide(1));
+        ctl.addView(play, wide(1.7f));
+        ctl.addView(side(R.drawable.ic_next, L.s("Next track", "পরের গান"), v -> with(PlayerService::next)), wide(1));
+        ctl.addView(repeat, sq(48));
         rest.addView(ctl);
+        rest.addView(hs, Ui.lp(-1, -2, 0, 4, 0, 0));
 
         // ওপরের ছোট শিরোনাম, তালিকা পুরো উঠলে দেখা যায়
         compact = Ui.row(a);
@@ -296,6 +294,17 @@ final class NowPlaying {
     private void with(Act x) { if (a.service != null) x.on(a.service); }
     private static LinearLayout.LayoutParams sq(int d) { return Ui.lp(Ui.dp(d), Ui.dp(d)); }
     private static LinearLayout.LayoutParams cell() { return new LinearLayout.LayoutParams(0, Ui.dp(50), 1f); }
+    private static LinearLayout.LayoutParams wide(float w) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(76), w);
+        p.setMargins(Ui.dp(3), 0, Ui.dp(3), 0);
+        return p;
+    }
+    private ImageView side(int res, String label, View.OnClickListener l) {
+        ImageView v = skip(res, label, l);
+        v.setPadding(Ui.dp(20), Ui.dp(20), Ui.dp(20), Ui.dp(20));
+        v.setBackground(Ui.ripple(Ui.round(Ui.alpha(Ui.TEXT, 28), 24), 24));
+        return v;
+    }
     private ImageView skip(int res, String label, View.OnClickListener l) {
         ImageView v = Ui.icon(a, res, Ui.TEXT, label, l);
         v.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
@@ -310,7 +319,7 @@ final class NowPlaying {
         g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
         g.setColors(
                 new int[]{Ui.mix(c, Ui.light ? 0xFFFFFFFF : Ui.SURFACE, .35f), Ui.mix(tint.at(.75f), Ui.BAR, .4f)});
-        float r = Ui.dp(18);
+        float r = Ui.dp(32);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         if (panel.getBackground() != g) panel.setBackground(g);
         int f = tint.at(.45f);
@@ -424,7 +433,7 @@ final class NowPlaying {
         art.setTranslationX(x - x0 + side * (1 - p));
         art.setTranslationY(y - y0);
         art.setAlpha((1 - Math.min(.7f, Math.abs(side) / Math.max(1, w))));
-        radius = Ui.lerp(Ui.lerp(Ui.dp(24), 0, zoom), Ui.dp(4), p) / k;
+        radius = Ui.lerp(Ui.lerp(Ui.dp(36), 0, zoom), Ui.dp(14), p) / k;
         art.invalidateOutline();
         fade.setAlpha((int) (255 * zoom * (1 - p)));
     }
@@ -618,10 +627,11 @@ final class NowPlaying {
         boolean fav = Store.isFav(a, t.key());
         Ui.tint(heart, fav ? R.drawable.ic_heart : R.drawable.ic_heart_off, fav ? Ui.HEART : Ui.TEXT);
         Ui.tint(miniPlay, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.TEXT);
+        seek.moving(s.isPlaying() && open);
         Ui.tint(play, s.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play, Ui.ON_ACCENT);
         // বাজলে চৌকোনা-গোল, থামলে গোল (Material 3 Expressive)
         ((android.graphics.drawable.GradientDrawable) ((android.graphics.drawable.RippleDrawable) play.getBackground()).getDrawable(0))
-                .setCornerRadius(Ui.dp(s.isPlaying() ? 24 : 48));
+                .setCornerRadius(Ui.dp(s.isPlaying() ? 24 : 38));
         int r = s.getRepeat();
         Ui.tint(repeat, r == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
                 r == PlayerService.REPEAT_OFF ? Ui.alpha(Ui.TEXT, 120) : Ui.TEXT);

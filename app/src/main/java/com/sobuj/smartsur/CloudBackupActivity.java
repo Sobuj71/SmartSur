@@ -51,7 +51,7 @@ public class CloudBackupActivity extends Activity {
         super.onCreate(savedInstanceState);
         L.init(this);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#0B0F14"));
+        scroll.setBackgroundColor(Ui.BG);
         scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -59,18 +59,18 @@ public class CloudBackupActivity extends Activity {
         scroll.addView(root);
 
         // Header
-        TextView title = text(L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"), 22, "#FFFFFF", true);
+        TextView title = text(L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"), 22, Ui.TEXT, true);
         root.addView(title);
 
-        statusText = text(L.s("Favorites, playlists, history, lyrics and settings", "পছন্দ, প্লেলিস্ট, হিস্টরি, গানের কথা ও সেটিংস"), 13, "#8FA3B0", false);
+        statusText = text(L.s("Favorites, playlists, history, lyrics and settings", "পছন্দ, প্লেলিস্ট, হিস্টরি, গানের কথা ও সেটিংস"), 13, Ui.SUB, false);
         statusText.setPadding(0, dp(4), 0, dp(16));
         root.addView(statusText);
 
         // Login Card (shown when signed out)
         loginCard = card();
-        formTitle = text("", 17, "#FFFFFF", true);
+        formTitle = text("", 17, Ui.TEXT, true);
         loginCard.addView(formTitle);
-        formNote = text("", 13, "#8FA3B0", false);
+        formNote = text("", 13, Ui.SUB, false);
         formNote.setPadding(0, dp(8), 0, 0);
         loginCard.addView(formNote);
         emailInput = input(L.s("Email address", "ইমেইল"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
@@ -101,8 +101,8 @@ public class CloudBackupActivity extends Activity {
         avatarView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         GradientDrawable avatarBg = new GradientDrawable();
         avatarBg.setShape(GradientDrawable.OVAL);
-        avatarBg.setColor(Color.parseColor("#1B2632"));
-        avatarBg.setStroke(dp(2), Color.parseColor("#10B981"));
+        avatarBg.setColor(Ui.SURFACE);
+        avatarBg.setStroke(dp(2), Ui.ACCENT);
         avatarView.setBackground(avatarBg);
         avatarView.setClipToOutline(true);
         LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(64), dp(64));
@@ -113,15 +113,15 @@ public class CloudBackupActivity extends Activity {
 
         LinearLayout infoCol = new LinearLayout(this);
         infoCol.setOrientation(LinearLayout.VERTICAL);
-        emailText = text(L.s("Not signed in", "লগইন করা নেই"), 15, "#FFFFFF", true);
-        TextView tapHint = text(L.s("Tap circle to upload profile picture", "ছবি দিতে গোল ঘরে চাপুন"), 12, "#10B981", false);
+        emailText = text(L.s("Not signed in", "লগইন করা নেই"), 15, Ui.TEXT, true);
+        TextView tapHint = text(L.s("Tap circle to upload profile picture", "ছবি দিতে গোল ঘরে চাপুন"), 12, Ui.ACCENT, false);
         infoCol.addView(emailText);
         infoCol.addView(tapHint);
         profileRow.addView(infoCol);
 
         accountCard.addView(profileRow);
 
-        lastBackupText = text(L.s("Last backup: Never", "শেষ ব্যাকআপ: এখনো হয়নি"), 13, "#9FB0BE", false);
+        lastBackupText = text(L.s("Last backup: Never", "শেষ ব্যাকআপ: এখনো হয়নি"), 13, Ui.SUB, false);
         lastBackupText.setPadding(0, dp(16), 0, dp(12));
         accountCard.addView(lastBackupText);
 
@@ -146,7 +146,7 @@ public class CloudBackupActivity extends Activity {
         accountCard.addView(btnCode);
 
         // Schedule section
-        TextView schedLabel = text(L.s("Auto-backup (when you open the app)", "অটো-ব্যাকআপ (অ্যাপ খুললে)"), 14, "#FFFFFF", true);
+        TextView schedLabel = text(L.s("Auto-backup (when you open the app)", "অটো-ব্যাকআপ (অ্যাপ খুললে)"), 14, Ui.TEXT, true);
         schedLabel.setPadding(0, dp(16), 0, dp(8));
         accountCard.addView(schedLabel);
 
@@ -163,7 +163,7 @@ public class CloudBackupActivity extends Activity {
         accountCard.addView(schedRow);
 
         Button btnLogout = secondaryButton(L.s("Sign Out", "লগআউট"));
-        btnLogout.setTextColor(Color.parseColor("#F87171"));
+        btnLogout.setTextColor(0xFFF08A7D);
         btnLogout.setOnClickListener(v -> {
             BackupClient.clearSession(this);
             avatarView.setImageDrawable(null);
@@ -263,7 +263,7 @@ public class CloudBackupActivity extends Activity {
     /** কোডটা শুধু এখনই দেখা যায়; ফোনে জমা রাখা হয় না। */
     private void showCode(String code, Runnable then) {
         if (isFinishing()) return;
-        TextView t = text(code, 21, "#FFFFFF", true);
+        TextView t = text(code, 21, Ui.TEXT, true);
         t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         t.setGravity(Gravity.CENTER);
         t.setTextIsSelectable(true);
@@ -339,15 +339,15 @@ public class CloudBackupActivity extends Activity {
 
     private EditText password(String hint) {
         EditText e = input(hint, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        e.setTypeface(Typeface.DEFAULT);
+        e.setTypeface(Ui.REG);
         return e;
     }
 
     private CheckBox eye(EditText... boxes) {
         CheckBox c = new CheckBox(this);
         c.setText(L.s("Show password", "পাসওয়ার্ড দেখান"));
-        c.setTextColor(Color.parseColor("#9FB0BE"));
-        c.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#10B981")));
+        c.setTextColor(Ui.SUB);
+        c.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
         c.setOnCheckedChangeListener((v, on) -> {
             for (EditText e : boxes) {
                 e.setTransformationMethod(on ? null : android.text.method.PasswordTransformationMethod.getInstance());
@@ -358,7 +358,7 @@ public class CloudBackupActivity extends Activity {
     }
 
     private TextView link() {
-        TextView t = text("", 14, "#10B981", true);
+        TextView t = text("", 14, Ui.ACCENT, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(8), dp(16), dp(8), dp(8));
         return t;
@@ -533,7 +533,7 @@ public class CloudBackupActivity extends Activity {
             } else {
                 avatarView.setPadding(dp(16), dp(16), dp(16), dp(16));
                 avatarView.setImageResource(R.drawable.ic_person);
-                avatarView.setImageTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#8FA3B0")));
+                avatarView.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.SUB));
             }
 
             long last = getSharedPreferences("smartsur_cloud_prefs", MODE_PRIVATE).getLong("last_backup_at", 0);
@@ -553,11 +553,11 @@ public class CloudBackupActivity extends Activity {
         String[] keys = {"off", "daily", "weekly", "monthly"};
         for (int i = 0; i < all.length; i++) {
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(18));
+            bg.setCornerRadius(dp(28));
             boolean sel = keys[i].equals(active);
-            bg.setColor(Color.parseColor(sel ? "#10B981" : "#1B2632"));
+            bg.setColor(sel ? Ui.ACCENT : Ui.SURFACE);
             all[i].setBackground(bg);
-            all[i].setTextColor(Color.parseColor(sel ? "#062318" : "#CBD5E1"));
+            all[i].setTextColor(sel ? Ui.ON_ACCENT : Ui.TEXT);
         }
     }
 
@@ -566,9 +566,9 @@ public class CloudBackupActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(16), dp(16), dp(16), dp(16));
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(18));
-        bg.setColor(Color.parseColor("#131B24"));
-        bg.setStroke(dp(1), Color.parseColor("#1E2A36"));
+        bg.setCornerRadius(dp(28));
+        bg.setColor(Ui.BAR);
+        bg.setStroke(dp(1), Ui.SURFACE);
         c.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -580,13 +580,13 @@ public class CloudBackupActivity extends Activity {
     private EditText input(String hint, int type) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setHintTextColor(Color.parseColor("#6B7F8E"));
+        e.setHintTextColor(Ui.SUB);
         e.setTextColor(Color.WHITE);
         e.setInputType(type);
         e.setPadding(dp(16), dp(12), dp(16), dp(12));
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(12));
-        bg.setColor(Color.parseColor("#1B2632"));
+        bg.setCornerRadius(dp(18));
+        bg.setColor(Ui.SURFACE);
         e.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -599,11 +599,11 @@ public class CloudBackupActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextColor(Color.parseColor("#062318"));
-        b.setTypeface(null, Typeface.BOLD);
+        b.setTextColor(Ui.ON_ACCENT);
+        b.setTypeface(Ui.SEMI);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(14));
-        bg.setColor(Color.parseColor("#10B981"));
+        bg.setCornerRadius(dp(18));
+        bg.setColor(Ui.ACCENT);
         b.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -618,8 +618,8 @@ public class CloudBackupActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(14));
-        bg.setColor(Color.parseColor("#1B2632"));
+        bg.setCornerRadius(dp(18));
+        bg.setColor(Ui.SURFACE);
         b.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -640,12 +640,12 @@ public class CloudBackupActivity extends Activity {
         return b;
     }
 
-    private TextView text(String s, int sp, String hex, boolean bold) {
+    private TextView text(String s, int sp, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(Ui.size(sp));
-        t.setTextColor(Color.parseColor(hex));
-        if (bold) t.setTypeface(null, Typeface.BOLD);
+        t.setTextColor(color);
+        t.setTypeface(bold ? Ui.SEMI : Ui.REG);
         return t;
     }
 

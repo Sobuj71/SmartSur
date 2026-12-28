@@ -39,8 +39,8 @@ final class Art {
                 @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
             };
     private static final int[][] COLORS = {
-            {0xFF22D3EE, 0xFF3B6FD8}, {0xFF3B82F6, 0xFF7C4DDB}, {0xFF7C4DDB, 0xFFC02FD8},
-            {0xFF14B8A6, 0xFF2563EB}, {0xFF6366F1, 0xFFDB2777}, {0xFF0EA5E9, 0xFF6D28D9}};
+            {0xFF3F8F6B, 0xFF1F3D36}, {0xFFC2703D, 0xFF5A2B22}, {0xFF4F74A8, 0xFF222E4A},
+            {0xFFB0913B, 0xFF4B3A1A}, {0xFFA34E63, 0xFF40202F}, {0xFF6E7F45, 0xFF2B3420}};
 
     private Art() { }
 

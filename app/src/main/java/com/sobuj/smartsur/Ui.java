@@ -43,36 +43,51 @@ final class Ui {
     private static float density = 1;
 
     static String[] themes() { return new String[]{L.s("Dark", "গাঢ়"), L.s("Pure black", "পুরো কালো"), L.s("Light", "হালকা")}; }
-    static String[] accentNames() { return new String[]{L.s("Cyan", "সায়ান"), L.s("Blue", "নীল"), L.s("Violet", "বেগুনি"), L.s("Magenta", "ম্যাজেন্টা"), L.s("Orange", "কমলা"), L.s("Green", "সবুজ")}; }
-    static final int[] ACCENTS = {0xFF22D3EE, 0xFF5B9BFF, 0xFFA07BF5, 0xFFD85BEB, 0xFFF08A3C, 0xFF1ED760};
+    static String[] accentNames() { return new String[]{L.s("Cyan", "সায়ান"), L.s("Blue", "নীল"), L.s("Violet", "বেগুনি"), L.s("Rose", "গোলাপি"), L.s("Orange", "কমলা"), L.s("Green", "সবুজ")}; }
+    static final int[] ACCENTS = {0xFF6FD3DC, 0xFF8FB4FF, 0xFFBBA4F7, 0xFFF09BC4, 0xFFF5B071, 0xFF62E39A};
     private static final int[] ACCENTS_LIGHT =
-            {0xFF0E7490, 0xFF2563EB, 0xFF6D3FD0, 0xFFA21CAF, 0xFFB45309, 0xFF15803D};
+            {0xFF0B6A78, 0xFF2456C4, 0xFF6240B8, 0xFFA02A6C, 0xFF9A4A0C, 0xFF11693A};
 
     interface Pick { void at(int i); }
 
     private Ui() { }
 
+    static Typeface REG, SEMI, BOLD;   // Anek Bangla: বাংলা ও ইংরেজি একই ধাঁচে
+
+    private static Typeface face(Context c, String n) {
+        try {
+            return Typeface.createFromAsset(c.getAssets(), "fonts/" + n + ".ttf");
+        } catch (RuntimeException e) {
+            return n.equals("regular") ? Typeface.DEFAULT : Typeface.DEFAULT_BOLD;
+        }
+    }
+
     static void init(Context c) {
         L.init(c);
+        if (REG == null) {
+            REG = face(c, "regular");
+            SEMI = face(c, "semibold");
+            BOLD = face(c, "bold");
+        }
         density = c.getResources().getDisplayMetrics().density;
         int theme = (int) Store.num(c, "theme", 0);
         int a = (int) Store.num(c, "accent", 5);
         light = theme == 2;
         ACCENT = light ? ACCENTS_LIGHT[a] : ACCENTS[a];
-        ON_ACCENT = light ? Color.WHITE : 0xFF0B0E1E;
+        ON_ACCENT = light ? Color.WHITE : 0xFF0F1712;
         if (theme == 0) {
-            // পৃষ্ঠতলে মূল রঙের সামান্য আভা (Material 3 tonal surface)
-            BG = mix(0xFF0A0A0A, ACCENT, .025f); BAR = mix(0xFF171718, ACCENT, .05f); SURFACE = mix(0xFF232325, ACCENT, .07f);
-            TEXT = 0xFFFFFFFF; SUB = 0xFFAEB4B0; LINE = SURFACE;
+            // উষ্ণ কালি-কালো, হাতির দাঁতের মতো সাদা লেখা
+            BG = 0xFF100F0E; BAR = 0xFF1B1A18; SURFACE = 0xFF282623;
+            TEXT = 0xFFF6F2EA; SUB = 0xFFB4AEA3; LINE = SURFACE;
         } else if (theme == 1) {
-            BG = 0xFF000000; BAR = 0xFF121212; SURFACE = 0xFF1C1C1E;
-            TEXT = 0xFFF5F5F5; SUB = 0xFFA0A0A6; LINE = 0xFF2A2A2D;
+            BG = 0xFF000000; BAR = 0xFF131211; SURFACE = 0xFF211F1D;
+            TEXT = 0xFFF6F2EA; SUB = 0xFFB0AA9F; LINE = SURFACE;
         } else {
-            BG = 0xFFFFFFFF; BAR = mix(0xFFF6F6F7, ACCENT, .04f); SURFACE = mix(0xFFECECEF, ACCENT, .07f);
-            TEXT = 0xFF0F0F0F; SUB = 0xFF606060; LINE = 0xFFE5E5E5;
+            BG = 0xFFF8F5EE; BAR = 0xFFEFEAE0; SURFACE = 0xFFE4DED1;
+            TEXT = 0xFF1D1A15; SUB = 0xFF605A4E; LINE = SURFACE;
         }
         HEART = TEXT;
-        CONTAINER = mix(BAR, ACCENT, light ? .2f : .26f);
+        CONTAINER = mix(BAR, ACCENT, light ? .2f : .2f);
     }
 
     static int dp(float v) { return Math.round(v * density); }
@@ -124,7 +139,9 @@ final class Ui {
         t.setText(s);
         t.setTextSize(size(sp));
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(bold ? SEMI : REG);
+        t.setIncludeFontPadding(false);
+        t.setLineSpacing(0, 1.12f);
         return t;
     }
 
@@ -158,14 +175,19 @@ final class Ui {
     static GradientDrawable sheet() {
         GradientDrawable g = new GradientDrawable();
         g.setColor(BAR);
-        float r = dp(28);
+        float r = dp(36);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         return g;
     }
 
     /** তালিকার সারি: সাদামাটা, শুধু চলতি গানেরটা হালকা উজ্জ্বল। */
     static void card(View v, boolean on) {
-        v.setBackground(ripple(on ? round(alpha(TEXT, 24), 0) : null, 0));
+        v.setBackground(on ? row(true) : ripple(null, 0));
+    }
+
+    /** চলতি গানের সারি: পাশে ফাঁকা রেখে গোল কোনার পাত। */
+    static Drawable row(boolean soft) {
+        return ripple(new android.graphics.drawable.InsetDrawable(round(soft ? CONTAINER : alpha(TEXT, 46), 22), dp(8), dp(2), dp(8), dp(2)), 0);
     }
 
     static ImageView circle(Context c, int res, String label, View.OnClickListener l) {
@@ -177,7 +199,7 @@ final class Ui {
 
     static ImageView capsule(Context c, int res, String label, View.OnClickListener l) {
         ImageView v = icon(c, res, TEXT, label, l);
-        v.setBackground(ripple(glass(21, false), 21));
+        v.setBackground(ripple(round(SURFACE, 18), 18));
         v.setPadding(dp(12), dp(12), dp(12), dp(12));
         return v;
     }
@@ -186,7 +208,7 @@ final class Ui {
     static ImageView playDisc(Context c, String label, View.OnClickListener l) {
         ImageView v = icon(c, R.drawable.ic_play, ON_ACCENT, label, l);
         v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(ON_ACCENT, 50)), round(ACCENT, 40), null));
-        v.setPadding(dp(20), dp(20), dp(20), dp(20));
+        v.setPadding(dp(18), dp(18), dp(18), dp(18));
         press(v);
         return v;
     }
@@ -196,28 +218,28 @@ final class Ui {
         LinearLayout r = row(c);
         r.setGravity(Gravity.CENTER);
         r.setPadding(dp(16), 0, dp(16), 0);
-        r.setBackground(ripple(round(alpha(TEXT, light ? 20 : 30), 20), 20));
+        r.setBackground(ripple(round(alpha(TEXT, light ? 18 : 24), 16), 16));
         if (res != 0) {
             ImageView i = icon(c, res, TEXT, null, null);
             i.setPadding(0, 0, 0, 0);
-            r.addView(i, lp(dp(21), dp(21)));
+            r.addView(i, lp(dp(20), dp(20)));
         }
         if (s != null) r.addView(text(c, s, 14, TEXT, true), lp(-2, -2, res == 0 ? 0 : 8, 0, 0, 0));
         r.setContentDescription(label);
         r.setOnClickListener(l);
         press(r);
-        LinearLayout.LayoutParams p = lp(-2, dp(40));
-        p.setMarginEnd(dp(9));
+        LinearLayout.LayoutParams p = lp(-2, dp(48));
+        p.setMarginEnd(dp(8));
         r.setLayoutParams(p);
         return r;
     }
 
     /** সরু গোল কিনারার দাগ, ছোট মাথা। */
     static void slim(SeekBar s) {
-        GradientDrawable dot = round(TEXT, 6);
-        dot.setSize(dp(12), dp(12));
+        GradientDrawable dot = round(ACCENT, 3);
+        dot.setSize(dp(5), dp(22));
         LayerDrawable d = new LayerDrawable(new Drawable[]{round(alpha(TEXT, 52), 2),
-                new android.graphics.drawable.ClipDrawable(round(TEXT, 2), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)});
+                new android.graphics.drawable.ClipDrawable(round(ACCENT, 2), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)});
         d.setId(0, android.R.id.background);
         d.setId(1, android.R.id.progress);
         for (int i = 0; i < 2; i++) {
@@ -231,8 +253,8 @@ final class Ui {
     }
 
     static TextView big(Context c) {
-        TextView t = oneLine(text(c, "", 25, TEXT, true));
-        t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        TextView t = oneLine(text(c, "", 28, TEXT, true));
+        t.setTypeface(BOLD);
         t.setEllipsize(TextUtils.TruncateAt.MARQUEE);
         t.setMarqueeRepeatLimit(-1);
         t.setSelected(true);
@@ -305,7 +327,7 @@ final class Ui {
     /** চাপ দিলে একটু ছোট হয়, ছাড়লে ফেরে। */
     static void press(View v) {
         android.animation.StateListAnimator s = new android.animation.StateListAnimator();
-        s.addState(new int[]{android.R.attr.state_pressed}, squeeze(.9f, 90));
+        s.addState(new int[]{android.R.attr.state_pressed}, squeeze(.95f, 90));
         s.addState(new int[]{}, squeeze(1f, 180));
         v.setStateListAnimator(s);
     }
@@ -349,8 +371,6 @@ final class Ui {
                 Canvas c = new Canvas(b);
                 c.drawColor(BG);
                 c.scale(b.getWidth() / (float) w, b.getHeight() / (float) h);
-                p.setShader(new android.graphics.LinearGradient(0, 0, w * .25f, h * .36f, new int[]{mix(BG, ACCENT, light ? .12f : .18f), mix(BG, ACCENT, light ? .03f : .05f), BG}, null, Shader.TileMode.CLAMP));
-                c.drawRect(0, 0, w, h, p);
                 ready = b;
                 readyFor = k;
             }
@@ -399,9 +419,9 @@ final class Ui {
     static TextView pill(Context c, String s, boolean on, View.OnClickListener l) {
         TextView t = text(c, s, 14, on ? ON_ACCENT : TEXT, true);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(16), dp(8), dp(16), dp(8));
+        t.setPadding(dp(20), dp(8), dp(20), dp(8));
         t.setMinHeight(dp(48));
-        t.setBackground(ripple(on ? round(ACCENT, 24) : glass(24, false), 24));
+        t.setBackground(ripple(on ? round(ACCENT, 18) : round(alpha(TEXT, light ? 18 : 24), 18), 18));
         t.setOnClickListener(l);
         return t;
     }
@@ -461,14 +481,17 @@ final class Ui {
         HorizontalScrollView sc = new HorizontalScrollView(c);
         sc.setHorizontalScrollBarEnabled(false);
         LinearLayout row = row(c);
-        row.setPadding(dp(16), dp(8), dp(8), dp(12));
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        row.setBackground(round(BAR, 24));
+        sc.setClipToPadding(false);
+        sc.setPadding(dp(16), dp(8), dp(16), dp(12));
         List<TextView> cells = new ArrayList<>();
         Pick mark = i -> {
             for (int k = 0; k < cells.size(); k++) {
                 boolean on = k == i;
                 TextView t = cells.get(k);
-                t.setTextColor(TEXT);
-                t.setBackground(ripple(on ? round(CONTAINER, 12) : stroke(alpha(TEXT, 46), 12), 12));
+                t.setTextColor(on ? BG : SUB);
+                t.setBackground(ripple(on ? round(TEXT, 20) : null, 20));
                 t.setSelected(on);
             }
             View cell = cells.get(i);
@@ -478,8 +501,9 @@ final class Ui {
             int at = i;
             TextView t = pill(c, names[i], false, v -> { mark.at(at); pick.at(at); });
             t.setSingleLine(true);
+            t.setPadding(dp(16), 0, dp(16), 0);
             cells.add(t);
-            row.addView(t, lp(-2, -2, 0, 0, 8, 0));
+            row.addView(t, lp(-2, dp(48)));
         }
         mark.at(selected);
         sc.addView(row);
@@ -499,18 +523,18 @@ final class Ui {
             @Override protected void onDraw(Canvas k) {
                 for (int i = 0; i < n; i++) {
                     if (cards) {
-                        box(k, 16 + i * 164, 4, 152, 152, 6);
-                        box(k, 16 + i * 164, 166, 130, 12, 4);
-                        box(k, 16 + i * 164, 185, 80, 10, 4);
+                        box(k, 16 + i * 172, 4, 160, 160, 24);
+                        box(k, 16 + i * 172, 176, 130, 12, 6);
+                        box(k, 16 + i * 172, 196, 80, 10, 5);
                     } else {
-                        box(k, 16, 8 + i * 68, 52, 52, 4);
-                        box(k, 84, 18 + i * 68, 190, 12, 4);
-                        box(k, 84, 40 + i * 68, 120, 10, 4);
+                        box(k, 16, 8 + i * 72, 56, 56, 16);
+                        box(k, 88, 20 + i * 72, 190, 12, 6);
+                        box(k, 88, 42 + i * 72, 120, 10, 5);
                     }
                 }
             }
         };
-        v.setLayoutParams(lp(-1, dp(cards ? 210 : 68 * n)));
+        v.setLayoutParams(lp(-1, dp(cards ? 216 : 72 * n)));
         v.setContentDescription(L.s("Loading…", "আনা হচ্ছে…"));
         return v;
     }
@@ -522,9 +546,11 @@ final class Ui {
         b.setPadding(dp(32), dp(48), dp(32), dp(48));
         ImageView i = icon(c, icon, SUB, null, null);
         i.setPadding(dp(16), dp(16), dp(16), dp(16));
-        i.setBackground(glass(40, true));
-        b.addView(i, lp(dp(80), dp(80)));
-        TextView t = text(c, title, 18, TEXT, true);
+        i.setPadding(dp(28), dp(28), dp(28), dp(28));
+        i.setImageTintList(ColorStateList.valueOf(ACCENT));
+        i.setBackground(round(CONTAINER, 32));
+        b.addView(i, lp(dp(96), dp(96)));
+        TextView t = text(c, title, 22, TEXT, true);
         t.setGravity(Gravity.CENTER);
         b.addView(t, lp(-1, -2, 0, 18, 0, 0));
         TextView s = text(c, sub, 14, SUB, false);
@@ -534,6 +560,14 @@ final class Ui {
             b.addView(pill(c, btn, true, v -> act.run()), lp(-2, -2));
         }
         return b;
+    }
+
+    /** ছোট গোল-কোনা পাতে চিহ্ন: মেনু ও সেটিংসে একই রকম। */
+    static ImageView badge(Context c, int icon, boolean on) {
+        ImageView v = icon(c, icon, on ? ON_ACCENT : ACCENT, null, null);
+        v.setBackground(round(on ? ACCENT : CONTAINER, 14));
+        v.setPadding(dp(11), dp(11), dp(11), dp(11));
+        return v;
     }
 
     // ---------- নিচের শিট ও ডায়ালগ ----------
@@ -555,12 +589,13 @@ final class Ui {
             LinearLayout.LayoutParams gp = lp(dp(32), dp(4), 0, 0, 0, 16);
             gp.gravity = Gravity.CENTER_HORIZONTAL;
             box.addView(grip, gp);
-            TextView t = text(a, title, 17, TEXT, true);
+            TextView t = text(a, title, 22, TEXT, true);
+            t.setTypeface(BOLD);
             t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);
-            box.addView(t, lp(-1, -2, 20, 0, 20, 0));
+            box.addView(t, lp(-1, -2, 24, 4, 24, 0));
             if (sub != null && !sub.isEmpty()) {
-                box.addView(oneLine(text(a, sub, 13, SUB, false)), lp(-1, -2, 20, 3, 20, 0));
+                box.addView(oneLine(text(a, sub, 13, SUB, false)), lp(-1, -2, 24, 4, 24, 0));
             }
             list = col(a);
             ScrollView sc = new ScrollView(a) {
@@ -583,10 +618,10 @@ final class Ui {
         Sheet item(int icon, String label, String value, boolean on, Runnable act) {
             LinearLayout r = row(a);
             r.setBackground(ripple(null, 0));
-            r.setPadding(dp(8), 0, dp(20), 0);
-            r.setMinimumHeight(dp(52));
-            r.addView(icon(a, icon, on ? ACCENT : SUB, null, null), lp(dp(48), dp(48)));
-            r.addView(oneLine(text(a, label, 16, on ? ACCENT : TEXT, false)), grow());
+            r.setPadding(dp(20), dp(8), dp(24), dp(8));
+            r.setMinimumHeight(dp(60));
+            r.addView(badge(a, icon, on), lp(dp(44), dp(44), 0, 0, 16, 0));
+            r.addView(oneLine(text(a, label, 16, on ? ACCENT : TEXT, true)), grow());
             if (value != null) r.addView(text(a, value, 14, SUB, false));
             r.setOnClickListener(v -> { d.dismiss(); act.run(); });
             list.addView(r, lp(-1, -2));
@@ -594,21 +629,23 @@ final class Ui {
         }
 
         Sheet view(View v) {
-            list.addView(v, lp(-1, -2, 20, 0, 20, 8));
+            list.addView(v, lp(-1, -2, 24, 0, 24, 8));
             return this;
         }
 
         Sheet buttons(String no, Runnable onNo, String yes, Runnable onYes) {
             LinearLayout r = row(a);
-            r.setGravity(Gravity.END);
-            TextView n = text(a, no, 16, SUB, true);
-            n.setPadding(dp(16), dp(12), dp(16), dp(12));
-            n.setBackground(ripple(null, 20));
-            n.setOnClickListener(v -> { d.dismiss(); if (onNo != null) onNo.run(); });
-            r.addView(n);
+            TextView n = pill(a, no, false, v -> { d.dismiss(); if (onNo != null) onNo.run(); });
             TextView y = pill(a, yes, true, v -> { d.dismiss(); onYes.run(); });
-            y.setTextSize(16);
-            r.addView(y, lp(-2, -2, 8, 0, 0, 0));
+            for (TextView b : new TextView[]{n, y}) {
+                b.setTextSize(16);
+                b.setMinHeight(dp(56));
+            }
+            r.addView(n, grow());
+            LinearLayout.LayoutParams yp = grow();
+            yp.setMarginStart(dp(8));
+            r.addView(y, yp);
+            r.setPadding(0, dp(12), 0, dp(4));
             return view(r);
         }
 

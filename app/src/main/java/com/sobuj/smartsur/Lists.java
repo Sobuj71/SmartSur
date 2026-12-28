@@ -75,6 +75,7 @@ final class Lists {
             }
             if (r.on == null || r.on != cur) {   // পটভূমি শুধু অবস্থা বদলালে নতুন করে
                 Ui.card(v, cur);
+                r.title.setTextColor(cur ? Ui.ACCENT : Ui.TEXT);
                 r.on = cur;
             }
             v.setOnClickListener(x -> a.playFrom(items, i, false));
@@ -94,7 +95,7 @@ final class Lists {
             root = Ui.row(a);
             root.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(8), Ui.dp(8));
             FrameLayout box = new FrameLayout(a);
-            Ui.clip(box, 12);
+            Ui.clip(box, 16);
             box.setBackgroundColor(Ui.SURFACE);
             art = new Pic(a);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -103,7 +104,7 @@ final class Lists {
             bars.setBackgroundColor(0x8C000000);
             bars.setVisibility(View.GONE);
             box.addView(bars, Ui.fill());
-            root.addView(box, Ui.lp(Ui.dp(52), Ui.dp(52)));
+            root.addView(box, Ui.lp(Ui.dp(56), Ui.dp(56)));
             LinearLayout c = Ui.col(a);
             title = Ui.text(a, "", 16, Ui.TEXT, true);
             sub = Ui.text(a, "", 14, Ui.SUB, false);
@@ -140,7 +141,8 @@ final class Lists {
                 int look = i == drag ? 2 : cur ? 1 : 0;
                 if (r.look != look) {
                     r.look = look;
-                    r.root.setBackground(Ui.ripple(look > 0 ? Ui.round(Ui.alpha(Ui.TEXT, look == 2 ? 46 : 24), 0) : null, 0));
+                    r.root.setBackground(look > 0 ? Ui.row(look == 1) : Ui.ripple(null, 0));
+                    r.title.setTextColor(look == 1 ? Ui.ACCENT : Ui.TEXT);
                 }
                 r.root.setOnClickListener(x -> pick(i));
                 r.remove.setVisibility(cur ? View.INVISIBLE : View.VISIBLE);
@@ -208,7 +210,7 @@ final class Lists {
             root.setTag(this);
             root.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(12), Ui.dp(8));
             FrameLayout f = new FrameLayout(a);
-            Ui.clip(f, 5);
+            Ui.clip(f, 14);
             art = new Pic(a);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             f.addView(art, Ui.fill());

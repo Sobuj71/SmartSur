@@ -65,10 +65,7 @@ final class Home {
             section(() -> "" + Library.version, this::fresh);
             section(() -> Store.today() + java.util.Arrays.toString(Store.week(a)), this::week);
         } else {
-            greet();
-            section(() -> Library.version + recent(1) + Store.num(a, "queue_p", 0) / 1000, this::hero);
-            moods();
-            section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins"), this::dial);
+            section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + Store.num(a, "queue_p", 0) / 1000, this::dial);
             fetch(L.s("Quick picks", "ঝটপট বাছাই"), () -> YouTube.popular(app(), "BD", "").tracks, this::picks);
             section(() -> Library.version + recent(12), this::again);
             lists(L.s("Bangla hits", "বাংলা হিট"), () -> YouTube.playlists(app(), "bangla hit songs playlist"));
@@ -145,50 +142,6 @@ final class Home {
     }
 
     /** সময় অনুযায়ী শুভেচ্ছা। */
-    private void greet() {
-        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        TextView t = Ui.text(a, h >= 5 && h < 12 ? L.s("Good morning", "সুপ্রভাত") : h >= 12 && h < 17 ? L.s("Good afternoon", "শুভ অপরাহ্ন")
-                : h >= 17 && h < 21 ? L.s("Good evening", "শুভ সন্ধ্যা") : L.s("Good night", "শুভ রাত্রি"), 14, Ui.SUB, true);
-        t.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), Ui.dp(4));
-        body.addView(t);
-    }
-
-    /** হোমের প্রধান জিনিস: শেষ শোনা গান বড় করে, এক চাপে আবার চলে। কিছু না শুনলে দেখায় না। */
-    private void hero() {
-        List<Track> l = Library.resolve(a, Store.recent(a));
-        if (l.isEmpty()) return;
-        Track t = l.get(0);
-        FrameLayout f = new FrameLayout(a);
-        Ui.clip(f, 28);
-        f.setBackgroundColor(Ui.SURFACE);
-        ImageView i = new Pic(a);
-        i.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Art.into(i, t, 640);
-        f.addView(i, Ui.fill());
-        View shade = new View(a);
-        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE6000000, 0x66000000, 0x14000000}));
-        f.addView(shade, Ui.fill());
-        LinearLayout r = Ui.row(a);
-        r.setPadding(Ui.dp(20), 0, Ui.dp(16), Ui.dp(16));
-        LinearLayout c = Ui.col(a);
-        int stop = stoppedAt(t);
-        c.addView(Ui.text(a, L.s("Keep listening", "শোনা চালিয়ে যান") + (stop > 0 ? " · " + Ui.bn(Ui.time(stop)) : ""), 12, 0xD9FFFFFF, true));
-        c.addView(Ui.oneLine(Ui.text(a, t.title, 22, 0xFFFFFFFF, true)), Ui.lp(-1, -2, 0, 4, 0, 0));
-        c.addView(Ui.oneLine(Ui.text(a, t.artist, 14, 0xD9FFFFFF, false)), Ui.lp(-1, -2, 0, 2, 0, 0));
-        r.addView(c, Ui.grow());
-        ImageView play = Ui.icon(a, R.drawable.ic_play, Ui.ON_ACCENT, null, null);
-        play.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-        play.setBackground(Ui.round(Ui.ACCENT, 20));
-        r.addView(play, Ui.lp(Ui.dp(60), Ui.dp(60), 12, 0, 0, 0));
-        f.addView(r, Ui.frame(-1, -2, Gravity.BOTTOM));
-        f.setForeground(Ui.ripple(null, 28));
-        f.setContentDescription(L.s("Keep listening", "শোনা চালিয়ে যান") + ": " + t.title);
-        f.setOnClickListener(v -> { if (!resume(t)) a.playFrom(l, 0, false); });
-        f.setOnLongClickListener(v -> { a.trackMenu(t, null); return true; });
-        Ui.press(f);
-        now.box.addView(f, Ui.lp(-1, Ui.dp(188), 16, 8, 16, 4));
-    }
-
     /** শেষবার এই গান কোথায় থেমেছিল (মিলিসেকেন্ড); জানা না থাকলে বা রেডিওতে ০। */
     private int stoppedAt(Track t) {
         List<String> keys = Store.strings(a, "queue");
@@ -225,15 +178,6 @@ final class Home {
         refresh();
     }
 
-    private void moods() {
-        HorizontalScrollView hs = scroller();
-        LinearLayout r = Ui.row(a);
-        r.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(8), Ui.dp(4));
-        for (String[] m : moodList()) r.addView(Ui.pill(a, m[0], false, v -> a.openSearch(m[1], 1)), Ui.lp(-2, -2, 0, 0, 8, 0));
-        hs.addView(r);
-        body.addView(hs);
-    }
-
     private Section now;   // এখন যে অংশ বানানো হচ্ছে
 
     private String recent(int n) {
@@ -249,67 +193,115 @@ final class Home {
 
     // ---------- ফোনের তথ্যের অংশ ----------
 
-    /** স্পিড ডায়াল: আগে নিজে রাখা, তারপর বেশি শোনা, তারপর সম্প্রতি শোনা; এক চাপে চলে। */
+    /** হোমের মুখ: বড় ঘরে শেষ শোনা গান (থামার জায়গা থেকে চলে), পাশে ও নিচে নিজের রাখা আর বেশি শোনা গান। */
     private void dial() {
+        List<Track> past = Library.resolve(a, Store.recent(a));
+        Track lead = past.isEmpty() ? null : past.get(0);
         List<Track> l = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
+        if (lead != null) seen.add(lead.key());
         for (List<String> k : java.util.Arrays.asList(Store.strings(a, "pins"), Store.top(a, 2), Store.recent(a))) {
-            for (Track t : Library.resolve(a, k)) if (l.size() < 6 && seen.add(t.key())) l.add(t);
+            for (Track t : Library.resolve(a, k)) if (l.size() < 5 && seen.add(t.key())) l.add(t);
         }
-        head(now, L.s("Speed dial", "স্পিড ডায়াল"), null);
         List<View> v = new ArrayList<>();
+        if (lead != null) {
+            int stop = stoppedAt(lead);
+            View c = tile(lead.title, L.s("Keep listening", "শোনা চালিয়ে যান") + (stop > 0 ? " · " + Ui.bn(Ui.time(stop)) : ""), 0, lead, true,
+                    () -> { if (!resume(lead)) a.playFrom(past, 0, false); });
+            c.setOnLongClickListener(x -> { a.trackMenu(lead, null); return true; });
+            v.add(c);
+        }
         for (int i = 0; i < l.size(); i++) {
             Track t = l.get(i);
             int at = i;
-            View c = tile(t.title, 0, t, () -> a.playFrom(l, at, false));
+            View c = tile(t.title, null, 0, t, false, () -> a.playFrom(l, at, false));
             c.setOnLongClickListener(x -> { a.trackMenu(t, null); return true; });
             v.add(c);
         }
-        if (v.size() < 6) v.add(tile(L.s("Favorites", "পছন্দ"), R.drawable.ic_heart, null, () -> a.go(MainActivity.FAV)));
-        if (v.size() < 6) v.add(tile(L.s("Library", "লাইব্রেরি"), R.drawable.ic_library, null, () -> a.go(MainActivity.LIBRARY)));
-        if (v.size() < 6) v.add(tile(L.s("Live stations", "লাইভ স্টেশন"), R.drawable.ic_radio, null, () -> a.go(MainActivity.RADIO)));
-        int side = (a.getResources().getDisplayMetrics().widthPixels - Ui.dp(24)) / 3;
-        for (int i = 0; i < v.size() / 3 * 3; i += 3) {
-            LinearLayout r = Ui.row(a);
-            r.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
-            for (int k = i; k < i + 3; k++) {
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, side - Ui.dp(8), 1f);
-                p.setMargins(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-                r.addView(v.get(k), p);
-            }
-            now.box.addView(r);
+        if (v.isEmpty()) v.add(tile(L.s("Library", "লাইব্রেরি"), L.s("Songs on this phone", "এই ফোনের গান"), R.drawable.ic_library, null, true, () -> a.go(MainActivity.LIBRARY)));
+        if (v.size() < 6) v.add(tile(L.s("Favorites", "পছন্দ"), null, R.drawable.ic_heart, null, false, () -> a.go(MainActivity.FAV)));
+        if (v.size() < 6) v.add(tile(L.s("Live stations", "লাইভ স্টেশন"), null, R.drawable.ic_radio, null, false, () -> a.go(MainActivity.RADIO)));
+        // এক সারিতে বড় ১ + ছোট ২, পরের সারিতে ছোট ৩
+        int gap = Ui.dp(8), unit = (a.getResources().getDisplayMetrics().widthPixels - Ui.dp(32) - 2 * gap) / 3;
+        LinearLayout box = Ui.col(a);
+        box.setContentDescription(L.s("Speed dial", "স্পিড ডায়াল"));
+        LinearLayout r = Ui.row(a);
+        r.addView(v.get(0), new LinearLayout.LayoutParams(unit * 2 + gap, unit * 2 + gap));
+        LinearLayout side = Ui.col(a);
+        for (int i = 1; i < 3; i++) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(unit, unit);
+            if (i == 2) p.topMargin = gap;
+            side.addView(v.get(i), p);
         }
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(unit, -2);
+        sp.setMarginStart(gap);
+        r.addView(side, sp);
+        box.addView(r);
+        if (v.size() >= 6) {
+            LinearLayout b = Ui.row(a);
+            for (int i = 3; i < 6; i++) {
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(unit, unit);
+                if (i > 3) p.setMarginStart(gap);
+                b.addView(v.get(i), p);
+            }
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+            bp.topMargin = gap;
+            box.addView(b, bp);
+        }
+        now.box.addView(box, Ui.lp(-1, -2, 16, 8, 16, 4));
     }
 
-    private View tile(String name, int icon, Track t, Runnable act) {
+    private View tile(String name, String over, int icon, Track t, boolean lead, Runnable act) {
         FrameLayout f = new FrameLayout(a);
-        Ui.clip(f, 16);
+        Ui.clip(f, lead ? 32 : 24);
+        int ink = t != null ? 0xFFFFFFFF : Ui.TEXT;
         if (t != null) {
+            f.setBackgroundColor(Ui.SURFACE);
             ImageView i = new Pic(a);
             i.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            Art.into(i, t, 320);
+            Art.into(i, t, lead ? 640 : 320);
             f.addView(i, Ui.fill());
             View shade = new View(a);
-            shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xD9000000, 0x40000000, 0}));
+            shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE6000000, 0x73000000, 0x0A000000}));
             f.addView(shade, Ui.fill());
         } else {
-            f.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{Ui.mix(Ui.SURFACE, Ui.ACCENT, .34f), Ui.mix(Ui.SURFACE, Ui.ACCENT, .1f)}));
-            f.addView(Ui.icon(a, icon, Ui.TEXT, null, null), Ui.frame(Ui.dp(54), Ui.dp(54), Gravity.TOP | Gravity.START));
+            f.setBackgroundColor(lead ? Ui.CONTAINER : Ui.BAR);
+            int d = Ui.dp(lead ? 28 : 24);
+            ImageView i = Ui.icon(a, icon, Ui.ACCENT, null, null);
+            i.setPadding(0, 0, 0, 0);
+            FrameLayout.LayoutParams ip = Ui.frame(d, d, Gravity.TOP | Gravity.START);
+            ip.setMargins(Ui.dp(lead ? 20 : 14), Ui.dp(lead ? 20 : 14), 0, 0);
+            f.addView(i, ip);
         }
-        TextView n = Ui.text(a, name, 13, t != null ? 0xFFFFFFFF : Ui.TEXT, true);
+        LinearLayout c = Ui.col(a);
+        int pad = Ui.dp(lead ? 20 : 12);
+        c.setPadding(pad, 0, pad, pad);
+        if (over != null) c.addView(Ui.oneLine(Ui.text(a, over, 12, Ui.alpha(ink, 215), true)), Ui.lp(-1, -2, 0, 0, 0, 4));
+        TextView n = Ui.text(a, name, lead ? 22 : 12, ink, true);
+        if (lead) n.setTypeface(Ui.BOLD);
         n.setMaxLines(2);
         n.setEllipsize(TextUtils.TruncateAt.END);
-        n.setPadding(Ui.dp(8), 0, Ui.dp(8), Ui.dp(8));
-        f.addView(n, Ui.frame(-1, -2, Gravity.BOTTOM));
-        f.setForeground(Ui.ripple(null, 12));
+        c.addView(n);
+        f.addView(c, Ui.frame(-1, -2, Gravity.BOTTOM));
+        if (lead && t != null) {
+            ImageView play = Ui.icon(a, R.drawable.ic_play, Ui.ON_ACCENT, null, null);
+            play.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
+            play.setBackground(Ui.round(Ui.ACCENT, 18));
+            FrameLayout.LayoutParams pp = Ui.frame(Ui.dp(52), Ui.dp(52), Gravity.TOP | Gravity.END);
+            pp.setMargins(0, Ui.dp(12), Ui.dp(12), 0);
+            f.addView(play, pp);
+        }
+        f.setForeground(Ui.ripple(null, lead ? 32 : 24));
+        f.setContentDescription(over == null ? name : over + ": " + name);
         f.setOnClickListener(v -> act.run());
+        Ui.press(f);
         return f;
     }
 
     /** চারটা করে সারির পাতা, পাশে টানলে পরের চারটা। */
     private void picks(Section s, List<Track> l) {
         LinearLayout h = Ui.row(a);
-        h.setPadding(Ui.dp(16), Ui.dp(24), Ui.dp(16), Ui.dp(8));
+        h.setPadding(Ui.dp(16), Ui.dp(28), Ui.dp(8), Ui.dp(4));
         h.addView(title(L.s("Quick picks", "ঝটপট বাছাই")), Ui.grow());
         TextView all = Ui.text(a, L.s("Play all", "সব চালান"), 13, Ui.TEXT, true);
         all.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
@@ -409,10 +401,10 @@ final class Home {
         c.addView(t);
         c.addView(Ui.oneLine(Ui.text(a, sub, 12, 0xE6FFFFFF, false)), Ui.lp(-1, -2, 0, 2, 0, 0));
         f.addView(c, Ui.frame(-1, -2, Gravity.BOTTOM));
-        Ui.clip(f, 16);
-        f.setForeground(Ui.ripple(null, 12));
+        Ui.clip(f, 24);
+        f.setForeground(Ui.ripple(null, 24));
         f.setOnClickListener(v -> a.openSongs(name, songs));
-        f.setLayoutParams(Ui.lp(Ui.dp(156), Ui.dp(156), 0, 0, 12, 0));
+        f.setLayoutParams(Ui.lp(Ui.dp(172), Ui.dp(172), 0, 0, 12, 0));
         return f;
     }
 
@@ -464,7 +456,7 @@ final class Home {
         LinearLayout c = Ui.row(a);
         c.setGravity(Gravity.BOTTOM);
         c.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-        c.setBackground(Ui.glass(12, false));
+        c.setBackground(Ui.round(Ui.BAR, 28));
         LinearLayout t = Ui.col(a);
         t.addView(Ui.text(a, Ui.bn(sum), 34, Ui.TEXT, true));
         t.addView(Ui.text(a, L.s(sum == 1 ? "play in 7 days" : "plays in 7 days", "বার গান চলেছে ৭ দিনে"), 13, Ui.SUB, false));
@@ -541,13 +533,13 @@ final class Home {
 
     private TextView title(String s) {
         TextView t = Ui.oneLine(Ui.text(a, s, 23, Ui.TEXT, true));
-        t.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        t.setTypeface(Ui.BOLD);
         return t;
     }
 
     private void head(Section s, String name, Runnable all) {
         LinearLayout r = Ui.row(a);
-        r.setPadding(Ui.dp(16), Ui.dp(24), Ui.dp(16), Ui.dp(12));
+        r.setPadding(Ui.dp(16), Ui.dp(28), Ui.dp(8), Ui.dp(8));
         r.addView(title(name), Ui.grow());
         if (all != null) {
             TextView t = Ui.text(a, L.s("See all", "সব দেখুন"), 13, Ui.TEXT, true);
@@ -575,7 +567,7 @@ final class Home {
 
     private View trackCard(List<Track> l, int i) {
         Track t = l.get(i);
-        LinearLayout c = card(152, t, t.title, t.radio() ? L.s("Live", "লাইভ") : t.artist);
+        LinearLayout c = card(160, t, t.title, t.radio() ? L.s("Live", "লাইভ") : t.artist);
         c.setOnClickListener(v -> a.playFrom(l, i, false));
         c.setOnLongClickListener(v -> { a.trackMenu(t, null); return true; });
         return c;
@@ -583,7 +575,7 @@ final class Home {
 
     private View listCard(List<YouTube.Playlist> l, int i) {
         YouTube.Playlist p = l.get(i);
-        LinearLayout c = card(152, new Track(p.id, p.title, p.channel, p.thumb, 0, ""), p.title,
+        LinearLayout c = card(160, new Track(p.id, p.title, p.channel, p.thumb, 0, ""), p.title,
                 p.count > 0 ? L.n(p.count, "song", "টি গান") : p.channel);
         c.setOnClickListener(v -> a.openYtPlaylist(p));
         return c;
@@ -592,7 +584,7 @@ final class Home {
     private LinearLayout card(int w, Track t, String name, String sub) {
         LinearLayout c = Ui.col(a);
         FrameLayout f = new FrameLayout(a);
-        Ui.clip(f, 16);
+        Ui.clip(f, 24);
         f.setBackgroundColor(Ui.SURFACE);
         ImageView i = new Pic(a);
         i.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -604,7 +596,7 @@ final class Home {
         n.setEllipsize(TextUtils.TruncateAt.END);
         c.addView(n, Ui.lp(-1, -2, 2, 8, 2, 0));
         c.addView(Ui.oneLine(Ui.text(a, sub, 12, Ui.SUB, false)), Ui.lp(-1, -2, 2, 2, 2, 0));
-        c.setForeground(Ui.ripple(null, 12));
+        c.setForeground(Ui.ripple(null, 24));
         c.setLayoutParams(Ui.lp(Ui.dp(w), -2, 0, 0, 12, 0));
         return c;
     }
