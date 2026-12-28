@@ -464,6 +464,41 @@ def perf():
     for t in spots: go(t)
     frames("পাতা বদল", lambda: [go(t) for t in ("হোম", "রেডিও", "আবিষ্কার", "লাইব্রেরি")], 3)
 
+def position():
+    m = re.search(r"SmartSur.*?state=PlaybackState \{.*?position=(\d+)", sh("dumpsys", "media_session"), re.S)
+    return int(m.group(1)) if m else 0
+
+def extras():
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
+    tap("লাইব্রেরি", 2, True); tap("গান"); tap("Blue Morning", 4)
+    tap("player খুলুন", 2); shot("X1_player"); tap("তালিকা খুলুন", 1.5)
+    before = sum(1 for n in nodes() if n.get("content-desc") == "queue থেকে সরান")
+    tap("queue থেকে সরান", .2); shot("X2_removed")
+    check("সরানোর পর ফেরান বোতাম", find("ফেরান") is not None)
+    tap("queue থেকে সরান", .2); tap("ফেরান", 1.5); shot("X3_undone")
+    after = sum(1 for n in nodes() if n.get("content-desc") == "queue থেকে সরান")
+    check("ফেরান চাপলে গান ফেরে", after == before - 1, f"{before} → {after}")
+    back(); back()
+    time.sleep(20); sh("cmd", "media_session", "dispatch", "pause"); time.sleep(2)
+    stopped = position()
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
+    shot("X4_home")
+    check("হোমে শোনা চালিয়ে যান", find("শোনা চালিয়ে যান") is not None)
+    tap("শোনা চালিয়ে যান", 2)
+    sh("cmd", "media_session", "dispatch", "pause"); time.sleep(1)
+    now = position()
+    check("থামার জায়গা থেকে চলে", stopped > 10000 and now >= stopped - 1500, f"{stopped} → {now}")
+    sh("cmd", "media_session", "dispatch", "play"); time.sleep(2)
+    tap("player খুলুন", 2, True); shot("X5_resumed")
+    tap("Sleep timer", 1.5)
+    bars = [n for n in nodes() if n.get("class", "").endswith("SeekBar")]
+    if bars:
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", bars[-1].get("bounds")))
+        sh("input", "tap", str(x1 + 30), str((y1 + y2) // 2)); time.sleep(1)
+    shot("X6_sleep"); tap("শুরু", 1)
+    time.sleep(80)
+    check("sleep timer শেষে থামে", not playing()); shot("X7_slept")
+
 def main():
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
@@ -471,6 +506,8 @@ def main():
         backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+    if os.environ.get("ONLY") == "extras":
+        extras(); finish(); return
     if os.environ.get("ONLY") == "radio":
         radio(); finish(); return
     if os.environ.get("ONLY") == "perf":

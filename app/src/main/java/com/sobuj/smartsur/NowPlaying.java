@@ -424,7 +424,7 @@ final class NowPlaying {
         art.setTranslationX(x - x0 + side * (1 - p));
         art.setTranslationY(y - y0);
         art.setAlpha((1 - Math.min(.7f, Math.abs(side) / Math.max(1, w))));
-        radius = Ui.lerp(Ui.lerp(Ui.dp(8), 0, zoom), Ui.dp(4), p) / k;
+        radius = Ui.lerp(Ui.lerp(Ui.dp(24), 0, zoom), Ui.dp(4), p) / k;
         art.invalidateOutline();
         fade.setAlpha((int) (255 * zoom * (1 - p)));
     }
