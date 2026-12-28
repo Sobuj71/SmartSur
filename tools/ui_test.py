@@ -489,16 +489,19 @@ def autoplay():
     check("ফোনের তালিকা শেষে সাজেশন চলে", playing() and title() != was, f"{was} → {title()}"); shot("H1_phone")
     back(); menu("সেটিংস"); sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1); tap("সাজেশন নিজে চলবে"); shot("H2_setting")
     last_song(); sh("cmd", "media_session", "dispatch", "next"); time.sleep(3); check("সুইচ বন্ধে তালিকা শেষে থামে", not playing(), title())
-    back(); menu("সেটিংস"); sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1); tap("সাজেশন নিজে চলবে")
+    back(); menu("সেটিংস"); time.sleep(1)
+    for _ in range(4):
+        if any(n.get("content-desc") == "সাজেশন নিজে চলবে" for n in dump()): break
+        sh("input", "swipe", "500", "1500", "500", "1000"); time.sleep(1)
+    tap("সাজেশন নিজে চলবে"); shot("H2b_setting_on")
     menu("হোম"); time.sleep(2)
     if find("সব চালান") is None: sh("input", "swipe", "500", "1500", "500", "900"); time.sleep(1)
-    tap("সব চালান", 12); tap("এরপর", 2)
-    for _ in range(8): sh("input", "swipe", "500", "2000", "500", "1300", "150")
-    time.sleep(1); r = [n for n in dump() if n.get("content-desc") == "queue থেকে সরান"]
-    x, y = center(max(r, key=lambda n: center(n)[1])); sh("input", "tap", "400", str(y)); time.sleep(8); shot("H3_last")
-    num = lambda: next((n.get("text") for n in dump() if re.fullmatch(r"[০-৯]+ / [০-৯]+.*", n.get("text", ""))), "")
-    a = num(); back(); time.sleep(1); tap("পরের ভিডিও", 6); tap("এরপর", 2); b = num(); shot("H4_more")
-    check("YouTube তালিকা শেষে সাজেশন জোড়ে", bool(a) and bool(b) and a != b, f"{a} → {b}")
+    tap("সব চালান", 12); tap("ভিডিও পছন্দ", 2); back(); time.sleep(1); menu("পছন্দ")   # পছন্দে একটাই গান, তাই তালিকাও এক গানের
+    r = [n for n in dump() if n.get("content-desc") == "আরও অপশন"]; check("পছন্দে এক গান", len(r) == 1, str(len(r)))
+    x, y = center(r[0]); sh("input", "tap", "400", str(y)); time.sleep(12)
+    num = lambda: next((n.get("text") for n in dump() if re.fullmatch(r"[০-৯]+ / [০-৯]+", n.get("text", ""))), "")
+    tap("এরপর", 2); a = num(); shot("H3_last"); back(); time.sleep(1); tap("পরের ভিডিও", 6); tap("এরপর", 2); b = num(); shot("H4_more")
+    check("YouTube তালিকা শেষে সাজেশন চলে", a == "১ / ১" and b.startswith("২ / "), f"{a} → {b}")
 
 def sources():
     """চলতি গানের উৎস অনুযায়ী প্লেলিস্ট পাতায় কোনটা দেখায়।"""
