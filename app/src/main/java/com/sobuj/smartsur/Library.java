@@ -164,4 +164,18 @@ final class Library {
         }
         return out;
     }
+
+    /** কাছাকাছি গান: একই শিল্পী ও অ্যালবাম আগে, তারপর বাকিগুলো এলোমেলো। */
+    static List<Track> near(Track t) {
+        List<Track> near = new ArrayList<>(), rest = new ArrayList<>();
+        for (Track x : all) {
+            if (x.key().equals(t.key())) continue;
+            boolean same = !x.artist.equals(unknown()) && x.artist.equalsIgnoreCase(t.artist) || !x.album.isEmpty() && x.album.equalsIgnoreCase(t.album);
+            (same ? near : rest).add(x);
+        }
+        Collections.shuffle(near);
+        Collections.shuffle(rest);
+        near.addAll(rest);
+        return new ArrayList<>(near.subList(0, Math.min(49, near.size())));
+    }
 }

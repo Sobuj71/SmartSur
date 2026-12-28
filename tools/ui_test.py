@@ -476,6 +476,30 @@ def suggest():
         x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); shot("G5_open"); check("প্লেলিস্ট খোলে", find("প্লেলিস্ট জমা রাখুন") is not None); back()
     menu("লাইব্রেরি"); tabs_start(); time.sleep(1); tap("গান", 2); tap("Blue Morning", 4); tap("player খুলুন", 2, True); tap("সাজেশন", 2, True); shot("G6_phone"); check("ফোনের গানের সাজেশন", find("এর কাছাকাছি গান") is not None)
 
+def autoplay():
+    """তালিকা শেষ হলে সাজেশন থেকে চলা; সুইচ বন্ধ থাকলে থামা।"""
+    def title():
+        m = re.search(r"SmartSur.*?description=([^,\n]*)", sh("dumpsys", "media_session"), re.S); return m.group(1) if m else ""
+    def last_song():
+        menu("লাইব্রেরি"); tabs_start(); time.sleep(1); tap("শিল্পী", 2); tap("Test Tone", 2); rows = [n for n in nodes() if n.get("text") in ("Blue Morning", "Night Drive")]
+        x, y = center(max(rows, key=lambda n: center(n)[1])); sh("input", "tap", str(x), str(y)); time.sleep(3)
+    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(10)
+    last_song(); was = title(); dur = 200
+    sh("cmd", "media_session", "dispatch", "next"); time.sleep(3)
+    check("ফোনের তালিকা শেষে সাজেশন চলে", playing() and title() != was, f"{was} → {title()}"); shot("H1_phone")
+    back(); menu("সেটিংস"); sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1); tap("সাজেশন নিজে চলবে"); shot("H2_setting")
+    last_song(); sh("cmd", "media_session", "dispatch", "next"); time.sleep(3); check("সুইচ বন্ধে তালিকা শেষে থামে", not playing(), title())
+    back(); menu("সেটিংস"); sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1); tap("সাজেশন নিজে চলবে")
+    menu("হোম"); time.sleep(2)
+    if find("সব চালান") is None: sh("input", "swipe", "500", "1500", "500", "900"); time.sleep(1)
+    tap("সব চালান", 12); tap("এরপর", 2)
+    for _ in range(8): sh("input", "swipe", "500", "2000", "500", "1300", "150")
+    time.sleep(1); r = [n for n in dump() if n.get("content-desc") == "queue থেকে সরান"]
+    x, y = center(max(r, key=lambda n: center(n)[1])); sh("input", "tap", "400", str(y)); time.sleep(8); shot("H3_last")
+    num = lambda: next((n.get("text") for n in dump() if re.fullmatch(r"[০-৯]+ / [০-৯]+.*", n.get("text", ""))), "")
+    a = num(); back(); time.sleep(1); tap("পরের ভিডিও", 6); tap("এরপর", 2); b = num(); shot("H4_more")
+    check("YouTube তালিকা শেষে সাজেশন জোড়ে", bool(a) and bool(b) and a != b, f"{a} → {b}")
+
 def sources():
     """চলতি গানের উৎস অনুযায়ী প্লেলিস্ট পাতায় কোনটা দেখায়।"""
     def lists(name, phone, yt):
@@ -582,6 +606,8 @@ def main():
         backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+    if os.environ.get("ONLY") == "autoplay":
+        autoplay(); finish(); return
     if os.environ.get("ONLY") == "suggest":
         suggest(); finish(); return
     if os.environ.get("ONLY") == "sources":

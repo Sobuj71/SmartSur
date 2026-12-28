@@ -749,6 +749,18 @@ final class VideoPage {
     void next() {
         if (index + 1 < queue.size()) go(index + 1);
         else if (loop == PlayerService.REPEAT_ALL) go(0);
+        else if (a.onScreen() && Store.flag(a, "autoplay", true)) {   // অ্যাপ সামনে খোলা থাকলে সাজেশন থেকে চলে
+            java.util.Set<String> in = new java.util.HashSet<>();
+            for (Track q : queue) in.add(q.key());
+            int at = queue.size();
+            for (Track x : sug) {
+                if (queue.size() == at + 10) break;
+                if (!in.add(x.key())) continue;
+                queue.add(x);
+                if (unshuffled != null) unshuffled.add(x);
+            }
+            if (queue.size() > at) go(at);
+        }
     }
 
     private void ended() {

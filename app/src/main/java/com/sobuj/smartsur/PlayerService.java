@@ -399,7 +399,25 @@ public class PlayerService extends Service {
         failures = 0;
         if (index + 1 < queue.size()) play(index + 1);
         else if ((repeat == REPEAT_ALL || live()) && !queue.isEmpty()) play(0);
+        else if (more()) play(index + 1);
         else { seekTo(0); pause(); }
+    }
+
+    /** তালিকা শেষ: ফোনের কাছাকাছি গান পেছনে জোড়া। যোগ করার কিছু না থাকলে false। */
+    private boolean more() {
+        Track t = current();
+        if (t == null || live() || !Store.flag(this, "autoplay", true)) return false;
+        java.util.Set<String> in = new java.util.HashSet<>();
+        for (Track q : queue) in.add(q.key());
+        int n = 0;
+        for (Track x : Library.near(t)) {
+            if (n == 10) break;
+            if (!in.add(x.key())) continue;
+            queue.add(x);
+            if (unshuffled != null) unshuffled.add(x);
+            n++;
+        }
+        return n > 0;
     }
 
     public void prev() {

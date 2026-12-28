@@ -422,6 +422,8 @@ public class MainActivity extends Activity {
         push(p);
     }
 
+    boolean onScreen() { return visible; }
+
     Track playingTrack() { return video.active() ? video.current() : current(); }
 
     private void openRoot(int id) {
@@ -1215,18 +1217,7 @@ public class MainActivity extends Activity {
     }
 
     /** একই শিল্পী বা অ্যালবামের গান আগে, তারপর বাকিগুলো থেকে কয়েকটা। */
-    List<Track> near(Track t) {
-        List<Track> near = new ArrayList<>(), rest = new ArrayList<>();
-        for (Track x : Library.all) {
-            if (x.key().equals(t.key())) continue;
-            boolean same = !x.artist.equals(Library.unknown()) && x.artist.equalsIgnoreCase(t.artist) || !x.album.isEmpty() && x.album.equalsIgnoreCase(t.album);
-            (same ? near : rest).add(x);
-        }
-        Collections.shuffle(near);
-        Collections.shuffle(rest);
-        near.addAll(rest);
-        return new ArrayList<>(near.subList(0, Math.min(49, near.size())));
-    }
+    List<Track> near(Track t) { return Library.near(t); }
 
     /** একটা গান থেকে মিক্স: আগে একই শিল্পী ও অ্যালবাম, তারপর বাকি গান এলোমেলো। */
     void startMix(Track t) {
@@ -1447,6 +1438,8 @@ public class MainActivity extends Activity {
             setting(c, "Sleep timer", L.s("Stops the music after a set time", "নির্দিষ্ট সময় পরে গান থামবে"), null, () -> Dialogs.sleep(this));
             mark = R.drawable.ic_vol_low;
             check(c, L.s("Pause for other sounds", "অন্য শব্দে থামা"), L.s("Pauses for calls or when another app plays", "কল এলে বা অন্য অ্যাপ বাজলে গান থামবে"), "focus", true, () -> { });
+            mark = R.drawable.ic_radio;
+            check(c, L.s("Autoplay suggestions", "সাজেশন নিজে চলবে"), L.s("When the list ends, similar songs keep playing", "তালিকা শেষ হলে কাছাকাছি গান চলতে থাকবে"), "autoplay", true, () -> { });
             boolean shown = notes();
             mark = R.drawable.ic_note;
             setting(c, L.s("Notification & lock screen", "নোটিফিকেশন ও লক স্ক্রিন"), shown ? L.s("If controls don't show on the lock screen, allow it here", "লক স্ক্রিনে বোতাম না এলে এখান থেকে অনুমতি দিন")
