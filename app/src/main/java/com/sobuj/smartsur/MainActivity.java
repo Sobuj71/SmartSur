@@ -44,14 +44,15 @@ import java.util.Random;
 public class MainActivity extends Activity {
 
     private static final int REQ = 7;
-    static final int HOME = 0, DISCOVER = 1, LIBRARY = 2, RADIO = 3, FAV = 4, LISTS = 5, HISTORY = 6, SETTINGS = 7;
+    static final int HOME = 0, DISCOVER = 1, LIBRARY = 2, RADIO = 3, FAV = 4, LISTS = 5, HISTORY = 6, MINE = 7,
+            SETTINGS = 8;
     private static final int[] NAV = {HOME, DISCOVER, RADIO, LIBRARY};
     private static String[] menu() {
-        return new String[]{L.s("Home", "হোম"), L.s("Explore", "আবিষ্কার"), L.s("Library", "লাইব্রেরি"), L.s("Radio", "রেডিও"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"),
+        return new String[]{L.s("Home", "হোম"), L.s("Explore", "আবিষ্কার"), L.s("Library", "লাইব্রেরি"), L.s("Radio", "রেডিও"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
             L.s("Settings", "সেটিংস")};
     }
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_explore, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
-            R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_tune};
+            R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune};
     private static final int[] QUIET = {R.drawable.ic_home_off, R.drawable.ic_explore_off, R.drawable.ic_library_off, R.drawable.ic_radio};   // নিচের বারে বন্ধ অবস্থা
     private static final List<Integer> past = new ArrayList<>();   // Back চাপলে যে পাতাগুলোয় ফেরা
     private long backAt = 0;
@@ -225,7 +226,7 @@ public class MainActivity extends Activity {
         topBar.addView(barTitle, tp);
         topBar.addView(Ui.circle(this, R.drawable.ic_search, L.s("Search", "খুঁজুন"), v -> openSearch("", 1)),
                 Ui.lp(Ui.dp(44), Ui.dp(44)));
-        menuBtn = Ui.icon(this, R.drawable.ic_menu, Ui.TEXT, L.s("Menu", "মেনু"), v -> openMenu());
+        menuBtn = Ui.icon(this, R.drawable.ic_person, Ui.TEXT, L.s("Menu", "মেনু"), v -> openMenu());
         menuBtn.setClipToOutline(true);
         menuBtn.setOutlineProvider(new android.view.ViewOutlineProvider() {   // ছোঁয়ার জায়গা ৪৮, দেখা যায় ৩২
             @Override public void getOutline(View v, android.graphics.Outline o) {
@@ -233,8 +234,7 @@ public class MainActivity extends Activity {
             }
         });
         topBar.addView(menuBtn, Ui.lp(Ui.dp(48), Ui.dp(48)));
-        menuBtn.setBackground(Ui.ripple(new android.graphics.drawable.InsetDrawable(Ui.glass(16, true), Ui.dp(8)), 24));
-        menuBtn.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));   // পটভূমি বসানোর পরে, নাহলে inset-এর padding থেকে যায়
+        avatar();
         main.addView(topBar);
         content = new FrameLayout(this);
         main.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -340,9 +340,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** sign in করা থাকলে নিজের ছবি, নাহলে মানুষের চিহ্ন। */
+    private void avatar() {
+        String u = Account.on(this) ? Store.str(this, "yt_pic") : "";
+        int p = Ui.dp(u.isEmpty() ? 12 : 8);
+        menuBtn.setBackground(Ui.ripple(new android.graphics.drawable.InsetDrawable(Ui.glass(16, true), Ui.dp(8)), 24));
+        menuBtn.setPadding(p, p, p, p);   // পটভূমি বসানোর পরে, নাহলে inset-এর padding থেকে যায়
+        if (u.isEmpty()) {
+            Ui.tint(menuBtn, R.drawable.ic_person, Ui.TEXT);
+        } else {
+            menuBtn.setImageTintList(null);
+            Art.into(menuBtn, new Track("me" + u.hashCode(), "", "", u, 0, ""), 160);
+        }
+    }
+
     private void openMenu() {
         Ui.Sheet s = new Ui.Sheet(this, "SmartSur", L.s("Version ", "সংস্করণ ") + BuildConfig.VERSION_NAME);
-        for (int id : new int[]{FAV, LISTS, HISTORY, SETTINGS}) {
+        for (int id : new int[]{MINE, FAV, LISTS, HISTORY, SETTINGS}) {
             s.item(ICONS[id], menu()[id], null, false, () -> openRoot(id));
         }
         s.show();
@@ -403,7 +417,7 @@ public class MainActivity extends Activity {
         if (p == null) {
             p = makeRoot(id);
             p.root = id;
-            if (id != SETTINGS) kept.put(id, p);
+            if (id != SETTINGS && id != MINE) kept.put(id, p);
         }
         p.title = id == HOME ? "SmartSur" : menu()[id];
         push(p);
@@ -426,7 +440,7 @@ public class MainActivity extends Activity {
 
     private Page makeRoot(int id) {
         return id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
-                : id == SETTINGS ? settings() : id == RADIO ? radio()
+                : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
                 : id == FAV ? tracksPage(null, () -> Library.resolve(this, sortedFavs()),
                         R.drawable.ic_heart_off, L.s("No favorites yet", "এখনো কোনো পছন্দ নেই"), L.s("Tap the thumbs up on a song to add it here.", "গানের 'পছন্দ' বোতামে চাপলে এখানে জমা হবে।"))
                 : tracksPage(null, () -> Library.resolve(this, Store.recent(this)),
@@ -597,6 +611,80 @@ public class MainActivity extends Activity {
         return p;
     }
 
+    /** গানটা YouTube Music অ্যাপে; অ্যাপ না থাকলে browser-এ। */
+    void openYtMusic(Track t) {
+        Uri u = Uri.parse("https://music.youtube.com/watch?v=" + t.videoId);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, u).setPackage("com.google.android.apps.youtube.music"));
+        } catch (ActivityNotFoundException e) {
+            openUrl(u);
+        }
+    }
+
+    // ---------- আমার YouTube ----------
+
+    private Page mine() {
+        Page p = new Page();
+        FrameLayout box = new FrameLayout(this);
+        p.view = box;
+        Boolean[] shown = {null};
+        p.refresh = () -> {
+            boolean on = Account.on(this);
+            if (shown[0] != null && shown[0] == on) return;
+            shown[0] = on;
+            box.removeAllViews();
+            box.addView(on ? myYoutube() : signInPage());
+        };
+        return p;
+    }
+
+    private View signInPage() {
+        ScrollView sc = new ScrollView(this);
+        LinearLayout v = Ui.col(this);
+        v.setPadding(Ui.dp(20), Ui.dp(20), Ui.dp(20), Ui.dp(24));
+        LinearLayout h = Ui.row(this);
+        ImageView i = Ui.icon(this, R.drawable.ic_person, Ui.ON_ACCENT, null, null);
+        i.setBackground(Ui.round(Ui.ACCENT, 16));
+        h.addView(i, Ui.lp(Ui.dp(60), Ui.dp(60)));
+        LinearLayout c = Ui.col(this);
+        c.addView(Ui.text(this, L.s("Sign in to YouTube", "YouTube-এ sign in"), 21, Ui.TEXT, true));
+        c.addView(Ui.text(this, L.s("Bring your own music to SmartSur", "আপনার নিজের গান SmartSur-এ আনুন"), 14, Ui.SUB, false), Ui.lp(-1, -2, 0, 3, 0, 0));
+        LinearLayout.LayoutParams cp = Ui.grow();
+        cp.setMarginStart(Ui.dp(16));
+        h.addView(c, cp);
+        v.addView(h);
+        v.addView(Ui.line(this), Ui.lp(-1, 1, 0, 24, 0, 16));
+        v.addView(Ui.text(this, L.s("Signing in gives you", "Sign in করলে যা পাবেন"), 15, Ui.SUB, true), Ui.lp(-1, -2, 0, 0, 0, 8));
+        for (String s : new String[]{L.s("Videos you liked on YouTube", "YouTube-এ like দেওয়া ভিডিও"), L.s("All your playlists, including private ones", "আপনার সব প্লেলিস্ট, private সহ"),
+                L.s("New videos from your subscriptions", "Subscribe করা channel-এর নতুন ভিডিও")}) {
+            LinearLayout r = Ui.row(this);
+            View dot = new View(this);
+            dot.setBackground(Ui.round(Ui.ACCENT, 5));
+            r.addView(dot, Ui.lp(Ui.dp(10), Ui.dp(10), 0, 0, 16, 0));
+            r.addView(Ui.text(this, s, 16, Ui.TEXT, false), Ui.grow());
+            v.addView(r, Ui.lp(-1, -2, 0, 8, 0, 8));
+        }
+        TextView b = Ui.pill(this, L.s("Sign in with Google", "Google দিয়ে sign in"), true, x -> Account.signIn(this, this::signedIn));
+        b.setTextSize(17);
+        b.setPadding(0, Ui.dp(16), 0, Ui.dp(16));
+        v.addView(b, Ui.lp(-1, -2, 0, 24, 0, 16));
+        v.addView(Ui.text(this, L.s("You enter your password only on Google's own screen; SmartSur never sees it. ", "Password শুধু Google-এর নিজের পর্দায় দেবেন, SmartSur সেটা পায় না। ")
+                + L.s("SmartSur asks for view-only access and can't change anything in your account.", "SmartSur শুধু দেখার অনুমতি নেয়, account-এ কিছু বদলাতে পারে না।"), 13, Ui.SUB, false));
+        sc.addView(v);
+        return sc;
+    }
+
+    private void signedIn(String error) {
+        if (error != null) {
+            new Ui.Sheet(this, L.s("Sign in failed", "Sign in হয়নি"), null).view(Ui.text(this, error, 15, Ui.TEXT, false)).show();
+            return;
+        }
+        kept.remove(HOME);   // হোমে নিজের তালিকা আসবে
+        avatar();
+        toast(L.s("Signed in", "Sign in হয়েছে"));
+        refreshPage();
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
@@ -604,6 +692,69 @@ public class MainActivity extends Activity {
             if (res == RESULT_OK && data != null && data.getData() != null) nowPlaying.lyricFile(data.getData());
             return;
         }
+        if (req != Account.REQ) return;
+        if (data == null) signedIn(L.s("Sign in was cancelled", "Sign in বাতিল হয়েছে"));
+        else Account.returned(this, data, this::signedIn);
+    }
+
+    private View myYoutube() {
+        ScrollView sc = new ScrollView(this);
+        LinearLayout v = Ui.col(this);
+        v.setPadding(0, Ui.dp(8), 0, Ui.dp(16));
+        LinearLayout h = Ui.row(this);
+        h.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(12), Ui.dp(12));
+        ImageView pic = Ui.icon(this, R.drawable.ic_person, Ui.ACCENT, null, null);
+        pic.setBackground(Ui.round(Ui.SURFACE, 26));
+        Ui.clip(pic, 26);
+        h.addView(pic, Ui.lp(Ui.dp(52), Ui.dp(52)));
+        TextView name = Ui.oneLine(Ui.text(this, "YouTube account", 18, Ui.TEXT, true));
+        LinearLayout.LayoutParams np = Ui.grow();
+        np.setMarginStart(Ui.dp(14));
+        h.addView(name, np);
+        h.addView(Ui.pill(this, "Sign out", false, x -> askSignOut()));
+        v.addView(h);
+        Runnable fill = () -> {
+            String n = Store.str(this, "yt_name"), u = Store.str(this, "yt_pic");
+            if (!n.isEmpty()) name.setText(n);
+            avatar();
+            if (!u.isEmpty()) {
+                pic.setImageTintList(null);
+                pic.setPadding(0, 0, 0, 0);
+                Art.into(pic, new Track("me" + u.hashCode(), n, "", u, 0, ""), 160);
+            }
+        };
+        fill.run();
+        new Thread(() -> {
+            try {
+                YouTube.loadProfile(getApplicationContext());
+                handler.post(fill);
+            } catch (Exception e) {
+                // নাম না এলেও নিচের তালিকা নিজের ত্রুটি দেখাবে
+            }
+        }).start();
+        LinearLayout like = groupRow(R.drawable.ic_heart, L.s("Liked videos", "Like দেওয়া ভিডিও"), L.s("Videos you liked on YouTube", "YouTube-এ যেগুলোতে like দিয়েছেন"), null);
+        like.setOnClickListener(x -> openYtPlaylist(new YouTube.Playlist("LL", L.s("Liked videos", "Like দেওয়া ভিডিও"), L.s("My YouTube", "আমার YouTube"), "", 0, true)));
+        v.addView(like);
+        Context app = getApplicationContext();
+        v.addView(Ui.text(this, L.s("My playlists", "আমার প্লেলিস্ট"), 19, Ui.TEXT, true), Ui.lp(-1, -2, 16, 16, 16, 8));
+        LinearLayout a = Ui.col(this);
+        v.addView(a);
+        Lists.playlists(this, a, () -> YouTube.myPlaylists(app), 6, L.s("This account has no playlists", "এই account-এ কোনো প্লেলিস্ট নেই"));
+        v.addView(Ui.text(this, L.s("Subscriptions", "Subscribe করা channel"), 19, Ui.TEXT, true), Ui.lp(-1, -2, 16, 16, 16, 8));
+        LinearLayout b = Ui.col(this);
+        v.addView(b);
+        Lists.playlists(this, b, () -> YouTube.subscriptions(app), 6, L.s("No subscriptions", "কোনো channel subscribe করা নেই"));
+        sc.addView(v);
+        return sc;
+    }
+
+    private void askSignOut() {
+        Dialogs.confirm(this, L.s("Sign out?", "Sign out করবেন?"), L.s("Songs on your phone and playlists in the app will stay.", "ফোনের গান ও অ্যাপের প্লেলিস্ট থেকে যাবে।"), "Sign out", () -> {
+            Account.signOut(this);
+            avatar();
+            kept.remove(HOME);
+            refreshPage();
+        });
     }
 
     /** YouTube প্লেলিস্টের পাতা। */
@@ -1250,6 +1401,12 @@ public class MainActivity extends Activity {
             setting(c, L.s("Rescan songs", "আবার গান খুঁজুন"), L.n(Library.all.size(), "song", "টি গান") + L.s(" found", " আছে"), null, () -> { scan(); toast(L.s("Looking for songs", "গান খোঁজা হচ্ছে")); });
             setting(c, L.s("Clear play history", "শোনার হিস্টরি মুছুন"), null, null, () -> Dialogs.confirm(this, L.s("Clear history?", "হিস্টরি মুছবেন?"),
                     L.s("Your History list will be emptied.", "'আবার শুনুন' তালিকা খালি হবে।"), L.s("Delete", "মুছুন"), () -> { Store.clearRecent(this); toast(L.s("History cleared", "হিস্টরি মোছা হয়েছে")); }));
+
+            c = section(v, "Account");
+            boolean in = Account.on(this);
+            String who = Store.str(this, "yt_name");
+            setting(c, "YouTube account", in ? (who.isEmpty() ? L.s("Signed in", "Sign in করা আছে") : who) : L.s("Bring in your playlists and likes", "নিজের প্লেলিস্ট ও like আনুন"),
+                    Ui.pill(this, in ? "Sign out" : "Sign in", !in, x -> { if (in) askSignOut(); else openRoot(MINE); }), null);
 
             c = section(v, L.s("Updates", "আপডেট"));
             if (Updater.supported()) {
