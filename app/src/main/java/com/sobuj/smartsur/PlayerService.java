@@ -716,11 +716,14 @@ public class PlayerService extends Service {
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist);
         if (art != null) mm.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
         session.setMetadata(mm.build());
+        long acts = PlaybackState.ACTION_PLAY_PAUSE
+                | (playing ? PlaybackState.ACTION_PAUSE : PlaybackState.ACTION_PLAY)
+                | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                | PlaybackState.ACTION_STOP;
         session.setPlaybackState(new PlaybackState.Builder()
-                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
-                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                        | PlaybackState.ACTION_STOP)
-                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 0, 1f)
+                .setActions(acts)
+                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                        PlaybackState.PLAYBACK_POSITION_UNKNOWN, playing ? 1f : 0f)
                 .build());
         session.setActive(true);
         Notification n = notification(t);
