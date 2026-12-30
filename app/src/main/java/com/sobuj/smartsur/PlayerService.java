@@ -678,7 +678,6 @@ public class PlayerService extends Service {
         if (!loaded && !foreground) return;   // এখনো কিছু বাজেনি: নোটিফিকেশন লাগবে না
         handler.removeCallbacks(settle);
         handler.postDelayed(settle, 1200);
-        handler.removeCallbacks(settle);
         Notification n = notification(t);
         if (!foreground) {
             try {
@@ -785,7 +784,7 @@ public class PlayerService extends Service {
                 .setShowWhen(false)
                 .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_TRANSPORT)
-                .setDeleteIntent(PendingIntent.getService(this, 4, new Intent(this, PlayerService.class).setAction(ACTION_TOGGLE),
+                .setDeleteIntent(PendingIntent.getService(this, 4, new Intent(this, PlayerService.class).setAction(ACTION_CLOSE),
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(action(R.drawable.ic_prev, L.s("Previous", "আগের"), ACTION_PREV, 1))

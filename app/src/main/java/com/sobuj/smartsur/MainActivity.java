@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
         int root = -1;
         boolean ownBar = false;
         Runnable refresh = () -> { };
+        Runnable reload;   // নিচে টেনে রিফ্রেশ; null হলে টানা যাবে না
         Runnable player = () -> { };
         java.util.function.BooleanSupplier back = () -> false;   // পাতার ভেতরের কিছু আগে বন্ধ করার থাকলে
     }
@@ -468,18 +469,32 @@ public class MainActivity extends Activity {
     private Page wrapRefresh(Page p) {
         if (p == null || p.view == null) return p;
         androidx.swiperefreshlayout.widget.SwipeRefreshLayout srl = new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
-        srl.setColorSchemeColors(Ui.TEXT, 0xFF1DB954);
-        srl.setProgressBackgroundColorSchemeColor(0xFF1E1E1E);
+        srl.setColorSchemeColors(Ui.ACCENT, Ui.TEXT);
+        srl.setProgressBackgroundColorSchemeColor(Ui.SURFACE);
         srl.addView(p.view);
+        // তালিকা ওপরে না থাকলে টান দিলে স্ক্রলই হবে, রিফ্রেশ নয়
+        srl.setOnChildScrollUpCallback((parent, child) -> canScrollUp(child));
         srl.setOnRefreshListener(() -> {
-            if (p.refresh != null) p.refresh.run();
+            p.reload.run();
             handler.postDelayed(() -> srl.setRefreshing(false), 1200);
         });
         p.view = srl;
         return p;
     }
 
+    private static boolean canScrollUp(View v) {
+        if (v.getVisibility() != View.VISIBLE) return false;
+        if (v.canScrollVertically(-1)) return true;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (canScrollUp(((ViewGroup) v).getChildAt(i))) return true;
+        return false;
+    }
+
     private Page makeRoot(int id) {
+        Page p = newRoot(id);
+        return p.reload == null ? p : wrapRefresh(p);
+    }
+
+    private Page newRoot(int id) {
         return id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
                 : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
                 : id == FAV ? tracksPage(null, () -> Library.resolve(this, sortedFavs()),
@@ -562,16 +577,22 @@ public class MainActivity extends Activity {
         Lists.Online on = new Lists.Online(this);
         String[] region = {"BD", "IN", "PK", "US"};
         FrameLayout box = new FrameLayout(this);
-        View home = picks();
+        View[] home = {picks()};
+        int[] tab = {0};
         Ui.Pick load = i -> {
+            tab[0] = i;
             box.removeAllViews();
-            box.addView(i == 0 ? home : on.view);
+            box.addView(i == 0 ? home[0] : on.view);
             if (i > 0) on.load(tok -> YouTube.popular(this, region[i - 1], tok));
         };
         v.addView(Ui.tabs(this, new String[]{L.s("Picks", "বাছাই"), L.s("Bangladesh", "বাংলাদেশ"), L.s("India", "ভারত"), L.s("Pakistan", "পাকিস্তান"), L.s("World", "বিশ্ব")}, 0, load));
         v.addView(box, new LinearLayout.LayoutParams(-1, 0, 1f));
         p.view = v;
         p.player = on.adapter::notifyDataSetChanged;
+        p.reload = () -> {
+            if (tab[0] == 0) home[0] = picks();
+            load.at(tab[0]);
+        };
         load.at(0);
         return p;
     }
@@ -644,11 +665,19 @@ public class MainActivity extends Activity {
         Lists.Online on = new Lists.Online(this);
         String[] f = {"countrycode=BD", "language=bengali", "language=hindi", "countrycode=IN&tag=bollywood",
                 "language=english&tag=pop"};
-        Ui.Pick load = i -> on.load(tok -> Radio.stations(f[i]));
+        int[] tab = {0};
+        Ui.Pick load = i -> {
+            tab[0] = i;
+            on.load(tok -> Radio.stations(f[i]));
+        };
         v.addView(Ui.tabs(this, new String[]{L.s("Bangladesh", "বাংলাদেশ"), L.s("Bangla", "বাংলা"), L.s("Hindi", "হিন্দি"), L.s("Bollywood", "বলিউড"), L.s("English", "ইংরেজি")}, 0, load));
         v.addView(on.view, new LinearLayout.LayoutParams(-1, 0, 1f));
         p.view = v;
         p.player = on.adapter::notifyDataSetChanged;
+        p.reload = () -> {
+            Radio.forget(f[tab[0]]);
+            load.at(tab[0]);
+        };
         load.at(0);
         return p;
     }
@@ -943,6 +972,10 @@ public class MainActivity extends Activity {
             was[0] = loaded;
         };
         p.player = () -> { if (finding.getAsBoolean()) hits.notifyDataSetChanged(); else if (in[0] != null) in[0].player.run(); };
+        p.reload = () -> {
+            if (tab[0] == 5 && you[0] != null) you[0].reload();
+            else if (hasAudio()) scan();
+        };
         return p;
     }
 

@@ -25,6 +25,13 @@ final class Radio {
     private Radio() { }
 
     /** filter যেমন "countrycode=BD" বা "language=hindi"। শুধু চালু ও নিরাপদ (https) স্টেশন। */
+    /** টেনে রিফ্রেশ করলে জমানো তালিকা ফেলে আবার আনা। */
+    static void forget(String filter) {
+        synchronized (cache) {
+            cache.remove(L.bn + filter);
+        }
+    }
+
     static YouTube.Page stations(String filter) throws Exception {
         synchronized (cache) {
             YouTube.Page hit = cache.get(L.bn + filter);

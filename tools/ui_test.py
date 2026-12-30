@@ -439,6 +439,16 @@ def notif():
     o = spots(); at(o, *LIKE); o = spots(); shot("N4_lock_like"); check("লক স্ক্রিন থেকে পছন্দ", "পছন্দ থেকে সরান" in o)
     sh("locksettings", "clear", "--old", "1234"); time.sleep(1); sh("wm", "dismiss-keyguard"); time.sleep(2); sh("input", "keyevent", "3"); time.sleep(1)
     sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); o = spots(); shot("N5_paused"); at(o, *SHUT); check("বন্ধ করলে সরে যায়", "MediaStyle" not in note()); sh("cmd", "statusbar", "collapse")
+    # থামা অবস্থায় সোয়াইপ করে সরালে গান যেন আবার না বাজে
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(3); menu("লাইব্রেরি"); tap("Blue Morning", 4); key("pause"); check("সোয়াইপের আগে থামা", not playing())
+    sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); o = spots()
+    p = o.get(title()); w = int(re.findall(r"\d+", sh("wm", "size"))[0])
+    if p is None: results.append("FAIL  সোয়াইপ: নোটিফিকেশনে গানের নাম পাওয়া যায়নি")
+    else:
+        sh("input", "swipe", str(int(w * .2)), str(p[1]), str(w - 5), str(p[1]), "200"); time.sleep(3); shot("N6_swiped")
+        check("সোয়াইপ করলে গান বাজে না", not playing())
+        results.append("info  সোয়াইপের পরে নোটিফিকেশন " + ("আছে" if "MediaStyle" in note() else "সরে গেছে"))
+    sh("cmd", "statusbar", "collapse")
 
 def switch():
     """YouTube-এর পরে ফোনের গান: নোটিফিকেশনের নাম, চিহ্ন ও বোতাম ফোনের গানেরই কি না।"""
