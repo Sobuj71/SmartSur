@@ -125,14 +125,21 @@ final class VideoPage {
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         Ui.clip(art, 22);
         art.setElevation(Ui.dp(10));
-        int side = heroHeight() - Ui.dp(16);
-        audioHero.addView(art, Ui.frame(side, side, Gravity.CENTER));
+        audioHero.addView(art, Ui.frame(0, 0, Gravity.CENTER));
         wave = new WaveView(a);
         audioHero.setVisibility(View.GONE);
         heroSlot.addView(audioHero, Ui.fill());
-        page.addView(heroSlot, Ui.lp(-1, heroHeight()));   // ভিডিও ঠিক বারের নিচে, ফাঁকা ছাড়া
+        page.addView(heroSlot, new LinearLayout.LayoutParams(-1, 0, 1f));   // ভিডিও ঠিক বারের নিচে, ফাঁকা ছাড়া
         heroSlot.setOnTouchListener(new Hold());
-        heroSlot.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
+        heroSlot.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> {
+            int side = Math.min(x - l - Ui.dp(40), y - t - Ui.dp(12));
+            if (side > 0 && art.getLayoutParams().width != side) {
+                art.getLayoutParams().width = side;
+                art.getLayoutParams().height = side;
+                art.post(art::requestLayout);
+            }
+            if (y - t != ob - ot) view.post(this::place);
+        });
 
         note = Ui.text(a, L.s("This video can't play here. Tap to open it in the YouTube app.", "এই ভিডিও এখানে চলছে না। YouTube অ্যাপে খুলতে এখানে চাপুন।"), 14, Ui.ON_ACCENT, true);
         note.setBackground(Ui.round(Ui.SURFACE, 16));
@@ -213,7 +220,7 @@ final class VideoPage {
         stripBox.addView(strip);
         nextBox.addView(stripBox, Ui.lp(-1, -2));
         nextBox.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::showNext); });
-        page.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1f));   // "আরও" গানগুলো নিচের সাজেশন পাতায়
+        page.addView(mid, new LinearLayout.LayoutParams(-1, -2));   // "আরও" গানগুলো নিচের সাজেশন পাতায়
 
         panel = Ui.col(a);
         panel.setClickable(true);
@@ -332,13 +339,6 @@ final class VideoPage {
     }
 
     private float travel() { return Math.max(1, view.getHeight() - Ui.dp(BAR + PEEK)); }
-
-    /** গানের ছবির জায়গা: চওড়ার সমান, তবে বোতামের জন্য জায়গা রেখে। */
-    private int heroHeight() {
-        android.util.DisplayMetrics m = a.getResources().getDisplayMetrics();
-        int w = Math.min(m.widthPixels, m.heightPixels), h = Math.max(m.widthPixels, m.heightPixels);
-        return Math.max(videoHeight(), Math.min(w - Ui.dp(24), h - Ui.dp(500)));
-    }
 
     void skipBy(int sec) { seekTo(pos + sec); }
 
@@ -917,6 +917,7 @@ final class VideoPage {
         Ui.tint(heart, f ? R.drawable.ic_heart : R.drawable.ic_heart_off, f ? Ui.HEART : Ui.TEXT);
         Ui.tint(play, playing ? R.drawable.ic_pause : R.drawable.ic_play, Ui.BG);
         wave.setPlaying(big && audioOnly && playing);
+        seek.moving(playing && big);
         Ui.tint(repeat, loop == PlayerService.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat,
                 loop == PlayerService.REPEAT_OFF ? Ui.SUB : Ui.ACCENT);
         Ui.tint(shuffle, R.drawable.ic_shuffle, unshuffled != null ? Ui.ACCENT : Ui.SUB);

@@ -676,6 +676,21 @@ def premium():
     start(); tap("মেনু"); tap("আমার YouTube", 3, True); shot("M10_signin")
     start(8); look(); start(8); smooth(); start(8); back_test()
 
+def cover():
+    """ব্যবহারকারীর ফোনের মাপে দুই player।"""
+    sh("wm", "size", "1180x2576"); sh("wm", "density", "480")
+    def start(wait=12):
+        sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(wait)
+    start(); n = find("ঝটপট বাছাই")
+    if n is None:
+        sh("input", "swipe", "500", "1900", "500", "500"); time.sleep(2); n = find("ঝটপট বাছাই")
+    if n is not None:
+        sh("input", "tap", "300", str(center(n)[1] + 130)); time.sleep(14); shot("C1_online")
+        check("অনলাইন গানের player", find("পরের ভিডিও") is not None)
+        tap("ভিডিওর তালিকা", 2); check("অনলাইন তালিকা ওঠে", find("queue থেকে সরান") is not None); back()
+        tap("ছোট করুন", 2); tap("ভিডিও বন্ধ করুন", 2)
+    start(8); menu("লাইব্রেরি"); tap("Blue Morning", 3); tap("player খুলুন", 2, True); shot("C2_phone")
+
 def main():
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
@@ -685,6 +700,8 @@ def main():
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
     if os.environ.get("ONLY") == "premium":
         premium(); finish(); return
+    if os.environ.get("ONLY") == "cover":
+        cover(); finish(); return
     if os.environ.get("ONLY") == "search":
         search(); finish(); return
     if os.environ.get("ONLY") == "autoplay":
