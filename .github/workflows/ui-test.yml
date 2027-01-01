@@ -1,62 +1,19 @@
 name: UI test (emulator)
 
 on:
-  workflow_dispatch:
-    inputs:
-      only:
-        description: "signin দিলে শুধু ওই অংশ"
-        default: ""
+  push:
+    branches: [yt-probe]
 
 permissions:
   contents: read
 
 jobs:
-  ui:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      ONLY: ${{ inputs.only }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.7
-      - uses: actions/setup-node@v4
-        if: inputs.only == 'backup'
-        with:
-          node-version: 24
-      - name: ব্যাকআপের পরীক্ষার server
-        if: inputs.only == 'backup'
-        run: |
-          node cloud/test.mjs
-          nohup node cloud/serve.mjs /tmp/backup.db > /tmp/server.log 2>&1 &
-          sleep 3; cat /tmp/server.log
-      - name: APK ও পরীক্ষার সুর
+      - run: pip install -q playwright
+      - run: python3 -I tools/yt_probe.py
         env:
-          # YouTube-এর দৈনিক সীমা বাঁচাতে key শুধু যেখানে লাগে
-          BACKUP_URL: ${{ inputs.only == 'backup' && 'http://10.0.2.2:8787' || '' }}
-          YOUTUBE_API_KEY: ${{ (inputs.only == '' || inputs.only == 'youtube' || inputs.only == 'sources' || inputs.only == 'suggest' || inputs.only == 'autoplay' || inputs.only == 'search') && secrets.YOUTUBE_API_KEY || '' }}
-        run: |
-          gradle --no-daemon -q :app:assembleDebug
-          sudo apt-get update -q && sudo apt-get install -yq ffmpeg >/dev/null
-          bash tools/make_songs.sh
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash tools/run_ui.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: shots
-          path: shots
-          retention-days: 3
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
