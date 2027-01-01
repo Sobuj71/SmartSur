@@ -248,7 +248,6 @@ final class VideoPage {
         talkBtn.setBackground(Ui.ripple(null, 26));
         talkBtn.addView(Ui.icon(a, R.drawable.ic_comment, Ui.TEXT, null, null), Ui.lp(Ui.dp(48), Ui.dp(52)));
         comments = Ui.text(a, "", 13, Ui.TEXT, true);
-        talkBtn.addView(comments);
         talkBtn.setContentDescription(L.s("Show comments", "কমেন্ট দেখুন"));
         talkBtn.setOnClickListener(v -> talk());
         FrameLayout talkSlot = new FrameLayout(a);
