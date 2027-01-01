@@ -980,37 +980,6 @@ final class VideoPage {
     private void load(String id) {
         if (!id.matches("[A-Za-z0-9_-]{5,20}")) return;
         asked = id;
-        if (audioOnly && a.service != null) {
-            new Thread(() -> {
-                String streamUrl = YTMusicClient.getStreamUrl(id);
-                if (!id.equals(asked)) return;
-                if (streamUrl != null && !streamUrl.isEmpty()) {
-                    a.runOnUiThread(() -> {
-                        if (!id.equals(asked) || a.service == null) return;
-                        Track cur = index >= 0 && index < queue.size() ? queue.get(index) : null;
-                        String tTitle = cur != null ? cur.title : "YouTube Music";
-                        String tArtist = cur != null ? cur.artist : "";
-                        String tThumb = cur != null ? cur.thumb : "";
-                        Track audioTrack = new Track(tTitle, tArtist, "YouTube Music", "", android.net.Uri.parse(streamUrl), 0L, cur != null ? cur.duration : 0L, 0L);
-                        java.util.List<Track> one = new java.util.ArrayList<>();
-                        one.add(audioTrack);
-                        note.setVisibility(View.GONE);
-                        playing = true;
-                        a.service.setQueue(one, 0, false);
-                        showTime();
-                    });
-                } else {
-                    a.runOnUiThread(() -> {
-                        if (id.equals(asked)) loadWeb(id);
-                    });
-                }
-            }).start();
-            return;
-        }
-        loadWeb(id);
-    }
-
-    private void loadWeb(String id) {
         if (web != null) {
             js("pl.loadVideoById('" + id + "')");
             return;
@@ -1025,14 +994,9 @@ final class VideoPage {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
-        web.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
         web.addJavascriptInterface(new Bridge(), "App");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                String u = r.getUrl().toString();
-                if (u.contains("youtube.com") || u.contains("youtu.be")) {
-                    return false;
-                }
                 if (r.isForMainFrame()) {
                     a.openUrl(r.getUrl());
                     return true;
@@ -1052,7 +1016,7 @@ final class VideoPage {
                 + "onReady:function(){App.ready();setInterval(function(){"
                 + "App.time(pl.getCurrentTime()||0,pl.getDuration()||0)},1000)},"
                 + "onStateChange:function(e){App.state(e.data)},"
-                + "onError:function(e){if(e.data==150||e.data==101){location.replace('https://m.youtube.com/watch?v=" + id + "');}else{App.error(e.data)}}})}"
+                + "onError:function(e){App.error(e.data)}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api' onerror='App.error(-1)'></script></body></html>";
         web.loadDataWithBaseURL(origin + "/", html, "text/html", "utf-8", null);
     }
