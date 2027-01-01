@@ -1,0 +1,27 @@
+ok    লাইব্রেরিতে খোঁজা 
+ok    খোঁজা মুছলে সব গান 
+ok    গানের কথা গানের সাথে এগোয় timed line 3 → timed line 5
+ok    লাইনে চাপলে গান সেখানে যায় timed line 2
+ok    নিজে মেলানো গানের কথা থাকে 
+ok    ভিডিও বোতামে খোঁজা খোলে 
+ok    mini টেনে player খোলে 
+ok    তালিকা ওপরে ওঠে 
+ok    queue টেনে সাজানো ['Evening Loop', 'Night Drive', 'Slow River', 'Evening Loop', 'Night Drive', 'Slow River', 'নদীর ধারে', 'বৃষ্টির শব্দ'] → ['Evening Loop', 'Night Drive', 'Slow River', 'নদীর ধারে', 'Evening Loop', 'Night Drive', 'Slow River', 'বৃষ্টির শব্দ']
+ok    Back-এ তালিকা নামে 
+ok    টেনে তালিকা নামে 
+ok    পাশে টানলে পরের গান Blue Morning → নদীর ধারে
+ok    উল্টো টানলে আগের গান Blue Morning
+ok    অল্প টানলে player থাকে 
+ok    নিচে টানলে player নামে 8/8
+info  Total frames rendered: 72 | Janky frames: 67 (93.06%) | 50th percentile: 117ms | 90th percentile: 150ms | Number Slow UI thread: 32 | Number Slow issue draw commands: 67
+ok    সেটিংস → Back: অ্যাপ খোলা 
+ok    সেটিংস → পাশ থেকে টান: অ্যাপ খোলা 
+ok    লাইব্রেরি → সেটিংস → Back: অ্যাপ খোলা 
+ok    আগের পাতায় (লাইব্রেরি) ফেরে 
+ok    থিম বদলে Back: অ্যাপ খোলা 
+FAIL  পাওয়া যায়নি: ইকুয়ালাইজার
+ok    ডায়ালগ বন্ধ, অ্যাপ খোলা 
+ok    তারপর Back: অ্যাপ খোলা 
+ok    দুবার Back: অ্যাপ খোলা 
+ok    হোমে পরপর দুবার Back: অ্যাপ থেকে বের হয় 
+ok    কোনো crash নেই 
