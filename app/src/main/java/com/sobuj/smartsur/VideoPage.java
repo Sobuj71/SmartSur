@@ -1021,7 +1021,7 @@ final class VideoPage {
                 + "onReady:function(){App.ready();setInterval(function(){"
                 + "App.time(pl.getCurrentTime()||0,pl.getDuration()||0)},1000)},"
                 + "onStateChange:function(e){App.state(e.data)},"
-                + "onError:function(e){if(e.data==150||e.data==101){location.replace('https://m.youtube.com/watch?v=" + id + "');}else{App.error(e.data)}}}})"
+                + "onError:function(e){if(e.data==150||e.data==101){location.replace('https://m.youtube.com/watch?v=" + id + "');}else{App.error(e.data)}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api' onerror='App.error(-1)'></script></body></html>";
         web.loadDataWithBaseURL(origin + "/", html, "text/html", "utf-8", null);
     }
