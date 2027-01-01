@@ -987,7 +987,7 @@ final class VideoPage {
         try {
             web = new BgWebView(a);
         } catch (RuntimeException e) {
-            problem();
+            problem(0);
             return;
         }
         web.setBackgroundColor(0xFF000000);
@@ -1021,9 +1021,12 @@ final class VideoPage {
         web.loadDataWithBaseURL(origin + "/", html, "text/html", "utf-8", null);
     }
 
-    private void problem() {
+    /** code: YouTube player-এর ভুলের নম্বর; -1 মানে player-ই নামেনি, 0 মানে ফোনের WebView চালু হয়নি। */
+    private void problem(int code) {
+        note.setText(L.s("This video can't play here (code " + code + "). Tap to open it in the YouTube app.",
+                "এই ভিডিও এখানে চলছে না (কোড " + code + ")। YouTube অ্যাপে খুলতে এখানে চাপুন।"));
         note.setVisibility(View.VISIBLE);
-        if (!big) a.toast(L.s("This video can't play here", "এই ভিডিও এখানে চলছে না"));
+        if (!big) a.toast(L.s("This video can't play here (code " + code + ")", "এই ভিডিও এখানে চলছে না (কোড " + code + ")"));
     }
 
     private final class Bridge {
@@ -1066,7 +1069,7 @@ final class VideoPage {
             });
         }
 
-        @JavascriptInterface public void error(int code) { ui(VideoPage.this::problem); }
+        @JavascriptInterface public void error(int code) { ui(() -> problem(code)); }
     }
 
     private final class Chrome extends WebChromeClient {
