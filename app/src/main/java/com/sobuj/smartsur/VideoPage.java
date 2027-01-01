@@ -991,7 +991,7 @@ final class VideoPage {
                         String tTitle = cur != null ? cur.title : "YouTube Music";
                         String tArtist = cur != null ? cur.artist : "";
                         String tThumb = cur != null ? cur.thumb : "";
-                        Track audioTrack = new Track(tTitle, tArtist, streamUrl, tThumb, id);
+                        Track audioTrack = new Track(tTitle, tArtist, "YouTube Music", "", android.net.Uri.parse(streamUrl), 0L, cur != null ? cur.duration : 0L, 0L);
                         java.util.List<Track> one = new java.util.ArrayList<>();
                         one.add(audioTrack);
                         note.setVisibility(View.GONE);
