@@ -1316,6 +1316,12 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    private ImageView round(int icon, String label, View.OnClickListener l) {
+        ImageView v = Ui.icon(this, icon, Ui.TEXT, label, l);
+        v.setBackground(Ui.ripple(Ui.glass(24, false), 24));
+        return v;
+    }
+
     private ImageView overArt(int icon, String label, View.OnClickListener l) {
         ImageView v = Ui.icon(this, icon, 0xFFFFFFFF, label, l);
         v.setBackground(Ui.ripple(Ui.round(0x33FFFFFF, 22), 22));
