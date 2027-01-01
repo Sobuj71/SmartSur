@@ -980,6 +980,37 @@ final class VideoPage {
     private void load(String id) {
         if (!id.matches("[A-Za-z0-9_-]{5,20}")) return;
         asked = id;
+        if (audioOnly && a.service != null) {
+            new Thread(() -> {
+                String streamUrl = YTMusicClient.getStreamUrl(id);
+                if (!id.equals(asked)) return;
+                if (streamUrl != null && !streamUrl.isEmpty()) {
+                    a.runOnUiThread(() -> {
+                        if (!id.equals(asked) || a.service == null) return;
+                        Track cur = index >= 0 && index < queue.size() ? queue.get(index) : null;
+                        String tTitle = cur != null ? cur.title : "YouTube Music";
+                        String tArtist = cur != null ? cur.artist : "";
+                        String tThumb = cur != null ? cur.thumb : "";
+                        Track audioTrack = new Track(tTitle, tArtist, streamUrl, tThumb, id);
+                        java.util.List<Track> one = new java.util.ArrayList<>();
+                        one.add(audioTrack);
+                        note.setVisibility(View.GONE);
+                        playing = true;
+                        a.service.setQueue(one, 0, false);
+                        showTime();
+                    });
+                } else {
+                    a.runOnUiThread(() -> {
+                        if (id.equals(asked)) loadWeb(id);
+                    });
+                }
+            }).start();
+            return;
+        }
+        loadWeb(id);
+    }
+
+    private void loadWeb(String id) {
         if (web != null) {
             js("pl.loadVideoById('" + id + "')");
             return;
