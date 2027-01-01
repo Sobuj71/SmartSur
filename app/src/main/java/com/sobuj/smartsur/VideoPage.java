@@ -140,7 +140,10 @@ final class VideoPage {
         note.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
         note.setOnClickListener(v -> a.openUrl(current().uri));
         note.setVisibility(View.GONE);
-        page.addView(note, Ui.lp(-1, -2, 20, 0, 20, 0));
+        FrameLayout.LayoutParams np = Ui.frame(-1, -2, Gravity.BOTTOM);   // ছবির ওপরেই, নিচের বোতাম সরে না
+        np.setMargins(Ui.dp(28), 0, Ui.dp(28), Ui.dp(16));
+        note.setElevation(Ui.dp(14));
+        heroSlot.addView(note, np);
 
         LinearLayout nr = Ui.row(a);
         nr.setPadding(Ui.dp(24), Ui.dp(6), Ui.dp(20), Ui.dp(10));
@@ -183,11 +186,11 @@ final class VideoPage {
         shuffle = Ui.icon(a, R.drawable.ic_shuffle, Ui.SUB, L.s("Shuffle videos", "ভিডিও এলোমেলো"), v -> toggleShuffle());
         ctl.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
         ctl.addView(shuffle, sq(48));
-        ctl.addView(skip(R.drawable.ic_prev, L.s("Previous video", "আগের ভিডিও"), v -> { if (pos > 3) seekTo(0); else go(index - 1); }), cell());
+        ctl.addView(skip(R.drawable.ic_prev, L.s("Previous video", "আগের ভিডিও"), v -> { if (pos > 3) seekTo(0); else go(index - 1); }), new LinearLayout.LayoutParams(0, Ui.dp(76), 1f));
         play = Ui.playDisc(a, L.s("Play or pause video", "ভিডিও চালান বা থামান"), v -> toggle());
         play.setPadding(Ui.dp(25), Ui.dp(25), Ui.dp(25), Ui.dp(25));
         ctl.addView(play, Ui.lp(Ui.dp(84), Ui.dp(84), 6, 0, 6, 0));
-        ctl.addView(skip(R.drawable.ic_next, L.s("Next video", "পরের ভিডিও"), v -> next()), cell());
+        ctl.addView(skip(R.drawable.ic_next, L.s("Next video", "পরের ভিডিও"), v -> next()), new LinearLayout.LayoutParams(0, Ui.dp(76), 1f));
         ctl.addView(repeat, sq(48));
         mid.addView(ctl);
 
@@ -335,7 +338,7 @@ final class VideoPage {
     private int heroHeight() {
         android.util.DisplayMetrics m = a.getResources().getDisplayMetrics();
         int w = Math.min(m.widthPixels, m.heightPixels), h = Math.max(m.widthPixels, m.heightPixels);
-        return Math.max(videoHeight(), Math.min(w - Ui.dp(24), h - Ui.dp(470)));
+        return Math.max(videoHeight(), Math.min(w - Ui.dp(24), h - Ui.dp(500)));
     }
 
     void skipBy(int sec) { seekTo(pos + sec); }
