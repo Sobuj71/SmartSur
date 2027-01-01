@@ -713,14 +713,14 @@ def mix():
         sh("input", "tap", "300", str(center(n)[1] + 130)); time.sleep(18); shot("H1_player"); queue("H2")
 
 def main():
-    if os.environ.get("ONLY") == "mix":
-        mix(); finish(); return
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
     if os.environ.get("ONLY") == "backup":
         backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+    if os.environ.get("ONLY") == "mix":
+        mix(); finish(); return
     if os.environ.get("ONLY") == "premium":
         premium(); finish(); return
     if os.environ.get("ONLY") == "cover":
