@@ -454,7 +454,7 @@ final class VideoPage {
             Art.into(r.art, t, 160);
             r.title.setText(t.title);
             r.sub.setText(t.artist);
-            r.root.setOnClickListener(v -> a.playFrom(all, at, false));
+            r.root.setOnClickListener(v -> a.playSong(all, at));
             r.more.setOnClickListener(v -> a.trackMenu(t, null));
             c.addView(r.root, Ui.lp(-1, Ui.dp(NEXT_ROW)));
         }
@@ -464,6 +464,7 @@ final class VideoPage {
     private void suggest(Track t) {
         if (sugOf.equals(t.key())) return;
         sugOf = t.key();
+        if (radioOf.equals(t.key())) return;
         List<Track> known = known(t, Lists.Suggest.lead(t));
         sug = known;   // ইন্টারনেট থেকে আসার আগে হাতের কাছের গান
         showNext();
@@ -478,7 +479,7 @@ final class VideoPage {
                 for (Track x : YouTube.playlist(app, new YouTube.Playlist("UU" + i.channelId.substring(2), "", "", "", 0), "").tracks) if (l.size() < 12 && seen.add(x.key())) l.add(x);
                 for (Track x : known) if (seen.add(x.key())) l.add(x);
                 a.runOnUiThread(() -> {
-                    if (!sugOf.equals(t.key()) || l.isEmpty()) return;
+                    if (!sugOf.equals(t.key()) || radioOf.equals(t.key()) || l.isEmpty()) return;
                     sug = l;
                     showNext();
                 });
@@ -717,7 +718,10 @@ final class VideoPage {
 
     // ---------- queue ----------
 
-    void open(List<Track> l, int i) {
+    /** mix: একটা গান বেছে চালানো, তাই পরের গানগুলো YouTube Music-এর রেডিও থেকে। */
+    void open(List<Track> l, int i, boolean mix) {
+        mixFor = mix ? l.get(i).key() : "";
+        lastSugFor = "";
         List<Track> copy = new ArrayList<>(l);
         queue.clear();
         queue.addAll(copy);
@@ -785,7 +789,7 @@ final class VideoPage {
         sub.setText(t.artist);
         if (!shownArt.equals(t.key())) {
             shownArt = t.key();
-            Art.load(a, t, 512, b -> {
+            Art.load(a, t, 1080, b -> {
                 if (!shownArt.equals(t.key())) return;
                 art.setImageBitmap(b);
                 Bitmap soft = Art.blur(b);
@@ -1229,6 +1233,8 @@ final class VideoPage {
     }
 
     private String lastSugFor = "";
+    private String mixFor = "";     // যে গানের রেডিও দিয়ে তালিকা বদলাবে
+    private String radioOf = "";    // sug-এ এখন যে গানের রেডিও আছে
     private void loadSimilarSongs(Track t) {
         if (t == null || t.videoId == null || t.videoId.isEmpty() || t.videoId.equals(lastSugFor)) return;
         lastSugFor = t.videoId;
@@ -1241,18 +1247,34 @@ final class VideoPage {
                 found.add(nt);
             }
             a.runOnUiThread(() -> {
-                sug.clear();
-                sug.addAll(found);
+                Track now = current();
+                if (now == null || !now.key().equals(t.key())) return;   // ততক্ষণে অন্য গান
+                radioOf = sugOf = t.key();
+                sug = new ArrayList<>(found);
+                stripFor = "";
+                showNext();
+                boolean mix = mixFor.equals(t.key()) && Store.flag(a, "autoplay", true);
+                if (mix) {
+                    mixFor = "";
+                    queue.clear();
+                    queue.add(now);
+                    index = 0;
+                    unshuffled = null;
+                }
                 if (queue.size() <= 1 && Store.flag(a, "autoplay", true)) {
                     java.util.Set<String> in = new java.util.HashSet<>();
                     for (Track q : queue) in.add(q.key());
                     for (Track x : found) {
-                        if (queue.size() >= 15) break;
+                        if (queue.size() >= 25) break;
                         if (!in.add(x.key())) continue;
                         queue.add(x);
                         if (unshuffled != null) unshuffled.add(x);
                     }
                     refresh();
+                    if (mix) {
+                        list.changed();
+                        list.setSelection(0);
+                    }
                 }
             });
         }).start();

@@ -305,14 +305,14 @@ final class Home {
         if (lead != null) {
             int stop = stoppedAt(lead);
             View c = tile(lead.title, L.s("Keep listening", "শোনা চালিয়ে যান") + (stop > 0 ? " · " + Ui.bn(Ui.time(stop)) : ""), 0, lead, true,
-                    () -> { if (!resume(lead)) a.playFrom(past, 0, false); });
+                    () -> { if (!resume(lead)) a.playSong(past, 0); });
             c.setOnLongClickListener(x -> { a.trackMenu(lead, null); return true; });
             v.add(c);
         }
         for (int i = 0; i < l.size(); i++) {
             Track t = l.get(i);
             int at = i;
-            View c = tile(t.title, null, 0, t, false, () -> a.playFrom(l, at, false));
+            View c = tile(t.title, null, 0, t, false, () -> a.playSong(l, at));
             c.setOnLongClickListener(x -> { a.trackMenu(t, null); return true; });
             v.add(c);
         }
@@ -440,7 +440,7 @@ final class Home {
                 r.title.setText(t.title);
                 r.sub.setText(t.artist + (t.stats.isEmpty() ? "" : " • " + t.stats));
                 Ui.card(r.root, false);
-                r.root.setOnClickListener(v -> a.playFrom(l, at, false));
+                r.root.setOnClickListener(v -> a.playSong(l, at));
                 r.root.setOnLongClickListener(v -> { a.trackMenu(t, null); return true; });
                 r.more.setOnClickListener(v -> a.trackMenu(t, null));
                 c.addView(r.root);
@@ -532,7 +532,7 @@ final class Home {
             c.addView(Ui.oneLine(Ui.text(a, t.artist, 13, Ui.SUB, false)));
             r.addView(c, Ui.grow());
             r.addView(Ui.icon(a, R.drawable.ic_more, Ui.SUB, L.s("More options", "আরও অপশন"), v -> a.trackMenu(t, null)), Ui.lp(Ui.dp(44), Ui.dp(44)));
-            r.setOnClickListener(v -> a.playFrom(l, k, false));
+            r.setOnClickListener(v -> a.playSong(l, k));
             now.box.addView(r);
         }
     }
@@ -667,7 +667,7 @@ final class Home {
     private View trackCard(List<Track> l, int i) {
         Track t = l.get(i);
         LinearLayout c = card(160, t, t.title, t.radio() ? L.s("Live", "লাইভ") : t.artist);
-        c.setOnClickListener(v -> a.playFrom(l, i, false));
+        c.setOnClickListener(v -> a.playSong(l, i));
         c.setOnLongClickListener(v -> { a.trackMenu(t, null); return true; });
         return c;
     }

@@ -75,7 +75,7 @@ final class Art {
         d.mkdirs();
         StringBuilder n = new StringBuilder();
         for (byte b : java.security.MessageDigest.getInstance("SHA-1")
-                .digest((t.key() + "@" + px + "@" + t.added + "@" + t.thumb).getBytes("UTF-8"))) n.append(String.format("%02x", b));
+                .digest((t.key() + "@" + px + "@" + t.added + "@" + t.thumb + "@hd").getBytes("UTF-8"))) n.append(String.format("%02x", b));
         return new java.io.File(d, n.toString());
     }
 
@@ -129,7 +129,7 @@ final class Art {
                     known = b != null;
                 }
                 if (!known) {
-                    b = t.radio() ? (t.thumb.isEmpty() ? null : plate(fetch(t.thumb))) : t.online() ? fetch(t.thumb) : embedded(app, t, px);
+                    b = t.radio() ? (t.thumb.isEmpty() ? null : plate(fetch(t.thumb, px))) : t.online() ? sharp(t.thumb, px) : embedded(app, t, px);
                     if (b != null || !t.online() && !t.radio()) keep(f, b);
                 }
             } catch (Exception | OutOfMemoryError e) {
@@ -183,7 +183,41 @@ final class Art {
         return BitmapFactory.decodeByteArray(d, 0, d.length, o);
     }
 
-    private static Bitmap fetch(String url) throws Exception {
+    /** বড় জায়গায় বড় ছবি: ছোট thumbnail টেনে বড় করলে ঝাপসা দেখায়। বড়টা না থাকলে আগেরটা। */
+    private static Bitmap sharp(String url, int px) throws Exception {
+        int q = url.indexOf("/vi/");
+        if (url.contains("ytimg.com/") && q > 0) {
+            int slash = url.indexOf('/', q + 4);
+            if (slash > 0 && px > 200) {
+                String dir = "https://i.ytimg.com/vi/" + url.substring(q + 4, slash) + "/";
+                String[] names = px > 640 ? new String[]{"maxresdefault", "hq720", "sddefault", "hqdefault"}
+                        : new String[]{"sddefault", "hqdefault"};
+                for (String n : names) {
+                    try {
+                        Bitmap b = fetch(dir + n + ".jpg", px);
+                        if (b != null) return wide(b);
+                    } catch (java.io.FileNotFoundException e) {
+                        // এই মাপটা এই ভিডিওর নেই
+                    }
+                }
+            }
+        } else if (url.contains("googleusercontent.com/") || url.contains("ggpht.com/")) {
+            String big = url.replaceFirst("=w\\d+-h\\d+", "=w" + px + "-h" + px).replaceFirst("=s\\d+", "=s" + px);
+            return fetch(big, px);
+        }
+        Bitmap b = fetch(url, px);
+        return b != null && url.contains("ytimg.com/") ? wide(b) : b;
+    }
+
+    /** 4:3 thumbnail-এর ওপর-নিচের কালো পটি বাদ। */
+    private static Bitmap wide(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        if (Math.abs(w * 3 - h * 4) > 4) return b;
+        int nh = w * 9 / 16;
+        return Bitmap.createBitmap(b, 0, (h - nh) / 2, w, nh);
+    }
+
+    private static Bitmap fetch(String url, int px) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
         h.setReadTimeout(8000);
@@ -194,7 +228,7 @@ final class Art {
             while ((n = in.read(b)) > 0) {
                 o.write(b, 0, n);
             }
-            return decode(o.toByteArray(), 512);
+            return decode(o.toByteArray(), px);
         } finally {
             h.disconnect();
         }

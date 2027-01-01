@@ -37,6 +37,7 @@ final class Lists {
         final List<Track> items = new ArrayList<>();
         private final MainActivity a;
         private final String playlist;
+        boolean mix;   // খোঁজা বা হিস্টরির তালিকা: চাপলে সেই গানের রেডিও
 
         Tracks(MainActivity a, String playlist) {
             this.a = a;
@@ -79,7 +80,7 @@ final class Lists {
                 r.title.setTextColor(cur ? Ui.ACCENT : Ui.TEXT);
                 r.on = cur;
             }
-            v.setOnClickListener(x -> a.playFrom(items, i, false));
+            v.setOnClickListener(x -> { if (mix) a.playSong(items, i); else a.playFrom(items, i, false); });
             v.setOnLongClickListener(x -> { a.trackMenu(t, playlist); return true; });
             r.more.setOnClickListener(x -> a.trackMenu(t, playlist));
             return v;
@@ -369,6 +370,7 @@ final class Lists {
             this.all = all;
             view = new FrameLayout(a);
             adapter = new Tracks(a, null);
+            adapter.mix = !all;
             list = list(a);
             more = Ui.pill(a, L.s("Show more", "আরও দেখান"), false, v -> run(next));
             LinearLayout foot = Ui.col(a);

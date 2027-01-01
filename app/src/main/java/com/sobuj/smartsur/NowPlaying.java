@@ -621,7 +621,7 @@ final class NowPlaying {
             words.setVisibility(t.radio() ? View.GONE : View.VISIBLE);
             for (int i = 1; i < 3; i++) tabs[i].setVisibility(t.radio() ? View.GONE : View.VISIBLE);
             pick(t.radio() ? 0 : tab);
-            Art.load(a, t, 512, b -> {
+            Art.load(a, t, 1080, b -> {
                 if (!shown.equals(t.key())) return;
                 art.setImageBitmap(b);
                 tint.go(Ui.toneOf(b));

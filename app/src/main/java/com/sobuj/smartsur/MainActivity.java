@@ -1194,6 +1194,7 @@ public class MainActivity extends Activity {
         Page p = new Page();
         FrameLayout box = new FrameLayout(this);
         Lists.Tracks ad = new Lists.Tracks(this, playlist);
+        ad.mix = icon == R.drawable.ic_history;
         ListView l = Lists.list(this);
         LinearLayout head = Ui.col(this);
         TextView info = Ui.text(this, "", 14, Ui.SUB, false);
@@ -1782,14 +1783,24 @@ public class MainActivity extends Activity {
         return c != null && c.key().equals(t.key());
     }
 
+    /** তালিকার একটা গানে চাপ (প্লেলিস্ট নয়): অনলাইন গানের পরে YouTube Music-এর সাজেশন চলে। */
+    void playSong(List<Track> l, int i) {
+        if (i >= 0 && i < l.size() && l.get(i).online()) play(l, i, false, true);
+        else playFrom(l, i, false);
+    }
+
     void playFrom(List<Track> l, int i, boolean shuffled) {
+        play(l, i, shuffled, false);
+    }
+
+    private void play(List<Track> l, int i, boolean shuffled, boolean mix) {
         if (l.isEmpty()) return;
         Track t = l.get(i);
         List<Track> same = new ArrayList<>();
         for (Track x : l) if (x.sameKind(t)) same.add(x);
         int at = same.indexOf(t);
         if (t.online()) {
-            video.open(same, at);
+            video.open(same, at, mix);
         } else {
             whenService(() -> service.setQueue(same, at, shuffled));
         }
