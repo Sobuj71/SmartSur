@@ -208,7 +208,21 @@ final class Dialogs {
             s.item(R.drawable.ic_person, L.s("Go to artist", "শিল্পীতে যান"), null, false, () -> a.openGroup(1, t.artist));
         }
         s.item(R.drawable.ic_share, L.s("Share", "শেয়ার"), null, false, () -> share(a, t));
+        if (!t.radio()) {
+            s.item(R.drawable.ic_back10, L.s("Back 10 seconds", "১০ সেকেন্ড পেছনে"), null, false, () -> { if (a.service != null) a.service.skip(-10000); });
+            s.item(R.drawable.ic_fwd10, L.s("Forward 10 seconds", "১০ সেকেন্ড সামনে"), null, false, () -> { if (a.service != null) a.service.skip(10000); });
+        }
+        s.item(R.drawable.ic_cast, L.s("Cast", "টিভিতে দেখান"), null, false, () -> system(a, android.provider.Settings.ACTION_CAST_SETTINGS));
+        s.item(R.drawable.ic_headphones, L.s("Bluetooth & headphones", "Bluetooth ও headphone"), null, false, () -> system(a, android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));
         s.show();
+    }
+
+    static void system(MainActivity a, String action) {
+        try {
+            a.startActivity(new Intent(action));
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            a.toast(L.s("This phone doesn't have that screen", "এই ফোনে এই সুবিধা নেই"));
+        }
     }
 
     static void track(MainActivity a, Track t, String playlist) {
@@ -243,6 +257,12 @@ final class Dialogs {
             a.toast(pin ? L.s("Removed from speed dial", "স্পিড ডায়াল থেকে সরানো হয়েছে") : L.s("Pinned to Home", "হোমের স্পিড ডায়ালে রাখা হয়েছে"));
             a.refreshPage();
         });
+        if (t.online() && a.videoActive() && a.playingTrack() != null && a.playingTrack().key().equals(t.key())) {
+            s.item(R.drawable.ic_sleep, "Sleep timer", null, false, () -> sleep(a));
+            s.item(R.drawable.ic_back10, L.s("Back 10 seconds", "১০ সেকেন্ড পেছনে"), null, false, () -> a.videoSkip(-10));
+            s.item(R.drawable.ic_fwd10, L.s("Forward 10 seconds", "১০ সেকেন্ড সামনে"), null, false, () -> a.videoSkip(10));
+            s.item(R.drawable.ic_cast, L.s("Cast", "টিভিতে দেখান"), null, false, () -> system(a, android.provider.Settings.ACTION_CAST_SETTINGS));
+        }
         if (playlist != null) {
             s.item(R.drawable.ic_delete, L.s("Remove from this playlist", "এই প্লেলিস্ট থেকে সরান"), null, false, () -> {
                 List<String> before = Store.playlistKeys(a, playlist);

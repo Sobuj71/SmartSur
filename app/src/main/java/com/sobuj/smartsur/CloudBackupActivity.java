@@ -52,6 +52,8 @@ public class CloudBackupActivity extends Activity {
         L.init(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Ui.BG);
+        getWindow().setStatusBarColor(Ui.BG);
+        getWindow().setNavigationBarColor(Ui.BG);
         scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -59,7 +61,12 @@ public class CloudBackupActivity extends Activity {
         scroll.addView(root);
 
         // Header
-        TextView title = text(L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"), 22, Ui.TEXT, true);
+        ImageView back = Ui.flat(this, R.drawable.ic_back, L.s("Back", "ফিরে যান"), v -> finish());
+        back.setBackground(Ui.ripple(Ui.round(Ui.alpha(Ui.TEXT, 22), 22), 22));
+        root.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView title = text(L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"), 30, Ui.TEXT, true);
+        title.setTypeface(Ui.BOLD);
+        title.setPadding(0, dp(16), 0, dp(4));
         root.addView(title);
 
         statusText = text(L.s("Favorites, playlists, history, lyrics and settings", "পছন্দ, প্লেলিস্ট, হিস্টরি, গানের কথা ও সেটিংস"), 13, Ui.SUB, false);
@@ -102,7 +109,7 @@ public class CloudBackupActivity extends Activity {
         GradientDrawable avatarBg = new GradientDrawable();
         avatarBg.setShape(GradientDrawable.OVAL);
         avatarBg.setColor(Ui.SURFACE);
-        avatarBg.setStroke(dp(2), Ui.ACCENT);
+        avatarBg.setStroke(dp(1), Ui.alpha(Ui.TEXT, 60));
         avatarView.setBackground(avatarBg);
         avatarView.setClipToOutline(true);
         LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(64), dp(64));
@@ -114,7 +121,7 @@ public class CloudBackupActivity extends Activity {
         LinearLayout infoCol = new LinearLayout(this);
         infoCol.setOrientation(LinearLayout.VERTICAL);
         emailText = text(L.s("Not signed in", "লগইন করা নেই"), 15, Ui.TEXT, true);
-        TextView tapHint = text(L.s("Tap circle to upload profile picture", "ছবি দিতে গোল ঘরে চাপুন"), 12, Ui.ACCENT, false);
+        TextView tapHint = text(L.s("Tap circle to upload profile picture", "ছবি দিতে গোল ঘরে চাপুন"), 12, Ui.SUB, false);
         infoCol.addView(emailText);
         infoCol.addView(tapHint);
         profileRow.addView(infoCol);
@@ -347,7 +354,7 @@ public class CloudBackupActivity extends Activity {
         CheckBox c = new CheckBox(this);
         c.setText(L.s("Show password", "পাসওয়ার্ড দেখান"));
         c.setTextColor(Ui.SUB);
-        c.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
+        c.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT));
         c.setOnCheckedChangeListener((v, on) -> {
             for (EditText e : boxes) {
                 e.setTransformationMethod(on ? null : android.text.method.PasswordTransformationMethod.getInstance());
@@ -358,7 +365,7 @@ public class CloudBackupActivity extends Activity {
     }
 
     private TextView link() {
-        TextView t = text("", 14, Ui.ACCENT, true);
+        TextView t = text("", 14, Ui.TEXT, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(8), dp(16), dp(8), dp(8));
         return t;
@@ -555,20 +562,19 @@ public class CloudBackupActivity extends Activity {
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(dp(28));
             boolean sel = keys[i].equals(active);
-            bg.setColor(sel ? Ui.ACCENT : Ui.SURFACE);
+            bg.setColor(sel ? Ui.TEXT : Ui.SURFACE);
             all[i].setBackground(bg);
-            all[i].setTextColor(sel ? Ui.ON_ACCENT : Ui.TEXT);
+            all[i].setTextColor(sel ? Ui.BG : Ui.TEXT);
         }
     }
 
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(16), dp(16), dp(16), dp(16));
+        c.setPadding(dp(18), dp(18), dp(18), dp(18));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(28));
         bg.setColor(Ui.BAR);
-        bg.setStroke(dp(1), Ui.SURFACE);
         c.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -581,7 +587,7 @@ public class CloudBackupActivity extends Activity {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setHintTextColor(Ui.SUB);
-        e.setTextColor(Color.WHITE);
+        e.setTextColor(Ui.TEXT);
         e.setInputType(type);
         e.setPadding(dp(16), dp(12), dp(16), dp(12));
         GradientDrawable bg = new GradientDrawable();
@@ -599,11 +605,14 @@ public class CloudBackupActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextColor(Ui.ON_ACCENT);
+        b.setTextColor(Ui.BG);
+        b.setTextSize(16);
         b.setTypeface(Ui.SEMI);
+        b.setMinHeight(dp(52));
+        b.setStateListAnimator(null);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(18));
-        bg.setColor(Ui.ACCENT);
+        bg.setCornerRadius(dp(28));
+        bg.setColor(Ui.TEXT);
         b.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -616,9 +625,13 @@ public class CloudBackupActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(Ui.TEXT);
+        b.setTextSize(15);
+        b.setTypeface(Ui.SEMI);
+        b.setMinHeight(dp(50));
+        b.setStateListAnimator(null);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(18));
+        bg.setCornerRadius(dp(28));
         bg.setColor(Ui.SURFACE);
         b.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

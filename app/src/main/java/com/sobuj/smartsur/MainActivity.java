@@ -727,8 +727,8 @@ public class MainActivity extends Activity {
         LinearLayout v = Ui.col(this);
         v.setPadding(Ui.dp(20), Ui.dp(20), Ui.dp(20), Ui.dp(24));
         LinearLayout h = Ui.row(this);
-        ImageView i = Ui.icon(this, R.drawable.ic_person, Ui.ON_ACCENT, null, null);
-        i.setBackground(Ui.round(Ui.ACCENT, 16));
+        ImageView i = Ui.icon(this, R.drawable.ic_person, Ui.TEXT, null, null);
+        i.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 22), 30));
         h.addView(i, Ui.lp(Ui.dp(60), Ui.dp(60)));
         LinearLayout c = Ui.col(this);
         c.addView(Ui.text(this, L.s("Sign in to YouTube", "YouTube-এ sign in"), 21, Ui.TEXT, true));
@@ -743,7 +743,7 @@ public class MainActivity extends Activity {
                 L.s("New videos from your subscriptions", "Subscribe করা channel-এর নতুন ভিডিও")}) {
             LinearLayout r = Ui.row(this);
             View dot = new View(this);
-            dot.setBackground(Ui.round(Ui.ACCENT, 5));
+            dot.setBackground(Ui.round(Ui.TEXT, 5));
             r.addView(dot, Ui.lp(Ui.dp(10), Ui.dp(10), 0, 0, 16, 0));
             r.addView(Ui.text(this, s, 16, Ui.TEXT, false), Ui.grow());
             v.addView(r, Ui.lp(-1, -2, 0, 8, 0, 8));
@@ -851,15 +851,19 @@ public class MainActivity extends Activity {
         TextView info = Ui.text(this, (y.count > 0 ? L.n(y.count, "song", "টি গান") + " • " : "") + y.channel, 14, Ui.SUB, false);
         Art.into(cover(h, y.title, info), new Track(y.id, y.title, y.channel, y.thumb, 0, ""), 512);
         LinearLayout r = Ui.row(this);
-        r.setGravity(android.view.Gravity.CENTER);
+        r.setGravity(Gravity.CENTER);
         Lists.Online[] on = new Lists.Online[1];
-        ImageView save = Ui.icon(this, R.drawable.ic_heart_off, Ui.TEXT, L.s("Save playlist", "প্লেলিস্ট জমা রাখুন"), null);
-        save.setContentDescription(L.s("Save playlist", "প্লেলিস্ট জমা রাখুন"));
+        LinearLayout main = Ui.row(this);
+        main.addView(wideButton(R.drawable.ic_play, L.s("Play", "চালান"), L.s("Play all", "সব চালান"), true, x -> playFrom(on[0].adapter.items, 0, false)), new LinearLayout.LayoutParams(0, Ui.dp(52), 1f));
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, Ui.dp(52), 1f);
+        mp.setMarginStart(Ui.dp(12));
+        main.addView(wideButton(R.drawable.ic_shuffle, L.s("Shuffle", "এলোমেলো"), L.s("Shuffle play", "এলোমেলো চালান"), false, x -> playShuffled(on[0].adapter.items)), mp);
+        h.addView(main, Ui.lp(-1, -2));
+        ImageView save = round(R.drawable.ic_heart_off, L.s("Save playlist", "প্লেলিস্ট জমা রাখুন"), x -> { });
         Runnable mark = () -> {
             boolean s = savedAt(y.id) >= 0;
-            Ui.tint(save, s ? R.drawable.ic_heart : R.drawable.ic_heart_off, s ? Ui.ACCENT : Ui.TEXT);
+            Ui.tint(save, s ? R.drawable.ic_heart : R.drawable.ic_heart_off, s ? Ui.HEART : Ui.TEXT);
         };
-        save.setBackground(Ui.ripple(null, 24));
         save.setOnClickListener(x -> {
             List<String> l = Store.strings(this, "yt_lists");
             int i = savedAt(y.id);
@@ -869,16 +873,14 @@ public class MainActivity extends Activity {
             toast(i >= 0 ? L.s("Removed from saved", "জমা থেকে সরানো হয়েছে") : L.s("Saved to Playlists", "'প্লেলিস্ট' পাতায় জমা হয়েছে"));
         });
         mark.run();
-        r.addView(save, Ui.lp(Ui.dp(48), Ui.dp(48)));
-        r.addView(Ui.icon(this, R.drawable.ic_playlist_add, Ui.TEXT, L.s("Copy to my playlist", "নিজের প্লেলিস্টে কপি"), x -> copyAll(on[0].adapter.items)), Ui.lp(Ui.dp(48), Ui.dp(48)));
-        r.addView(Ui.icon(this, R.drawable.ic_shuffle, Ui.TEXT, L.s("Shuffle play", "এলোমেলো চালান"), x -> playShuffled(on[0].adapter.items)), Ui.lp(Ui.dp(48), Ui.dp(48)));
-        r.addView(Ui.playDisc(this, L.s("Play all", "সব চালান"), x -> playFrom(on[0].adapter.items, 0, false)), Ui.lp(Ui.dp(68), Ui.dp(68), 12, 0, 12, 0));
-        r.addView(Ui.icon(this, R.drawable.ic_share, Ui.TEXT, L.s("Share", "শেয়ার"), x -> startActivity(Intent.createChooser(
+        r.addView(save, Ui.lp(Ui.dp(48), Ui.dp(48), 6, 0, 6, 0));
+        r.addView(round(R.drawable.ic_playlist_add, L.s("Copy to my playlist", "নিজের প্লেলিস্টে কপি"), x -> copyAll(on[0].adapter.items)), Ui.lp(Ui.dp(48), Ui.dp(48), 6, 0, 6, 0));
+        r.addView(round(R.drawable.ic_share, L.s("Share", "শেয়ার"), x -> startActivity(Intent.createChooser(
                 new Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, y.title + "\n" + y.url()), L.s("Share", "শেয়ার")))), Ui.lp(Ui.dp(48), Ui.dp(48)));
-        r.addView(Ui.icon(this, R.drawable.ic_open, Ui.TEXT, L.s("Open in YouTube", "YouTube-এ খুলুন"), x -> openUrl(Uri.parse(y.url()))),
-                Ui.lp(Ui.dp(48), Ui.dp(48)));
-        h.addView(r, Ui.lp(-1, -2));
+                        .putExtra(Intent.EXTRA_TEXT, y.title + "\n" + y.url()), L.s("Share", "শেয়ার")))), Ui.lp(Ui.dp(48), Ui.dp(48), 6, 0, 6, 0));
+        r.addView(round(R.drawable.ic_open, L.s("Open in YouTube", "YouTube-এ খুলুন"), x -> openUrl(Uri.parse(y.url()))),
+                Ui.lp(Ui.dp(48), Ui.dp(48), 6, 0, 6, 0));
+        h.addView(r, Ui.lp(-1, -2, 0, 12, 0, 0));
         on[0] = new Lists.Online(this, h, true);
         on[0].load(tok -> YouTube.playlist(this, y, tok));
         p.view = on[0].view;
@@ -1067,8 +1069,7 @@ public class MainActivity extends Activity {
         Ui.card(r, false);
         ImageView i = Ui.icon(this, icon, Ui.TEXT, null, null);
         i.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-        i.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
-        i.setBackground(Ui.round(Ui.CONTAINER, icon == R.drawable.ic_person ? 28 : 16));
+        i.setBackground(Ui.round(Ui.alpha(Ui.TEXT, Ui.light ? 14 : 22), icon == R.drawable.ic_person ? 28 : 16));
         r.addView(i, Ui.lp(Ui.dp(56), Ui.dp(56)));
         LinearLayout c = Ui.col(this);
         c.addView(Ui.oneLine(Ui.text(this, name, 16, Ui.TEXT, true)));
@@ -1369,10 +1370,17 @@ public class MainActivity extends Activity {
         Page p = new Page();
         p.ownBar = true;
         LinearLayout v = Ui.col(this);
+        LinearLayout top = Ui.row(this);
+        top.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(16), 0);
+        ImageView up = Ui.circle(this, R.drawable.ic_back, L.s("Back", "ফিরে যান"), x -> onBackPressed());
+        up.setBackground(Ui.ripple(Ui.round(Ui.alpha(Ui.TEXT, 22), 22), 22));
+        top.addView(up, Ui.lp(Ui.dp(44), Ui.dp(44), 0, 0, 14, 0));
+        TextView name = Ui.text(this, L.s("Search", "খোঁজা"), 32, Ui.TEXT, true);
+        name.setTypeface(Ui.BOLD);
+        top.addView(name);
+        v.addView(top);
         LinearLayout bar = Ui.row(this);
-        bar.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(8));
-        bar.addView(Ui.circle(this, R.drawable.ic_back, L.s("Back", "ফিরে যান"), x -> onBackPressed()),
-                Ui.lp(Ui.dp(44), Ui.dp(44), 0, 0, 12, 0));
+        bar.setPadding(Ui.dp(16), Ui.dp(14), Ui.dp(16), Ui.dp(4));
         EditText e = new EditText(this);
         e.setHint(L.s("Search songs, artists, playlists", "গান, শিল্পী বা প্লেলিস্ট খুঁজুন"));
         e.setHintTextColor(Ui.SUB);
@@ -1380,8 +1388,13 @@ public class MainActivity extends Activity {
         e.setTextSize(16);
         e.setSingleLine(true);
         e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        e.setBackground(Ui.glass(22, true));
-        e.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
+        e.setBackground(Ui.round(Ui.BAR, 22));
+        e.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(16), Ui.dp(14));
+        android.graphics.drawable.Drawable glass = getDrawable(R.drawable.ic_search).mutate();
+        glass.setTint(Ui.SUB);
+        glass.setBounds(0, 0, Ui.dp(22), Ui.dp(22));
+        e.setCompoundDrawables(glass, null, null, null);
+        e.setCompoundDrawablePadding(Ui.dp(12));
         bar.addView(e, Ui.grow());
         v.addView(bar);
         FrameLayout box = new FrameLayout(this);
@@ -1415,8 +1428,11 @@ public class MainActivity extends Activity {
                             if (!query.equals(e.getText().toString().trim())) return;
                             sugBox.removeAllViews();
                             for (String item : list) {
-                                TextView row = Ui.text(this, "🔍  " + item, 15, Ui.TEXT, false);
-                                row.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
+                                LinearLayout row = Ui.row(this);
+                                row.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(20), Ui.dp(4));
+                                row.setBackground(Ui.ripple(null, 0));
+                                row.addView(Ui.icon(this, R.drawable.ic_search, Ui.SUB, null, null), Ui.lp(Ui.dp(48), Ui.dp(48)));
+                                row.addView(Ui.oneLine(Ui.text(this, item, 16, Ui.TEXT, false)), Ui.grow());
                                 row.setOnClickListener(x -> {
                                     e.setText(item);
                                     e.setSelection(item.length());
@@ -1788,6 +1804,8 @@ public class MainActivity extends Activity {
     }
 
     boolean videoActive() { return video.active(); }
+
+    void videoSkip(int sec) { video.skipBy(sec); }
 
     void queueVideo(Track t, boolean next) {
         video.add(t, next);

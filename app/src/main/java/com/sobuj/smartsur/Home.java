@@ -383,9 +383,9 @@ final class Home {
         c.addView(n);
         f.addView(c, Ui.frame(-1, -2, Gravity.BOTTOM));
         if (lead && t != null) {
-            ImageView play = Ui.icon(a, R.drawable.ic_play, Ui.ON_ACCENT, null, null);
+            ImageView play = Ui.icon(a, R.drawable.ic_play, 0xFF000000, null, null);
             play.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
-            play.setBackground(Ui.round(Ui.ACCENT, 18));
+            play.setBackground(Ui.round(0xFFFFFFFF, 26));
             FrameLayout.LayoutParams pp = Ui.frame(Ui.dp(52), Ui.dp(52), Gravity.TOP | Gravity.END);
             pp.setMargins(0, Ui.dp(12), Ui.dp(12), 0);
             f.addView(play, pp);
@@ -404,7 +404,7 @@ final class Home {
         h.addView(title(L.s("Quick picks", "ঝটপট বাছাই")), Ui.grow());
         TextView all = Ui.text(a, L.s("Play all", "সব চালান"), 13, Ui.TEXT, true);
         all.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-        all.setTextColor(Ui.ACCENT);
+        all.setTextColor(Ui.SUB);
         all.setBackground(Ui.ripple(null, 24));
         all.setMinHeight(Ui.dp(48));
         all.setGravity(Gravity.CENTER);
@@ -641,9 +641,9 @@ final class Home {
         r.setPadding(Ui.dp(16), Ui.dp(28), Ui.dp(8), Ui.dp(8));
         r.addView(title(name), Ui.grow());
         if (all != null) {
-            TextView t = Ui.text(a, L.s("See all", "সব দেখুন"), 13, Ui.TEXT, true);
+            TextView t = Ui.text(a, L.s("See all  ›", "সব দেখুন  ›"), 13, Ui.TEXT, true);
             t.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
-            t.setTextColor(Ui.ACCENT);
+            t.setTextColor(Ui.SUB);
         t.setBackground(Ui.ripple(null, 24));
             t.setContentDescription(L.s("See all", "সব দেখুন") + ": " + name);
             t.setMinHeight(Ui.dp(48));

@@ -138,6 +138,10 @@ final class LyricView extends FrameLayout {
             int k = i;
             String s = lines.get(i).text;
             TextView t = Ui.text(a, s.isEmpty() ? timed ? "♪" : "" : s, timed || marks != null ? 23 : 19, timed || marks != null ? Ui.alpha(Ui.TEXT, 110) : Ui.TEXT, true);
+            if (timed || marks != null) {
+                t.setTextSize(27);
+                t.setTypeface(Ui.BOLD);
+            }
             t.setPadding(Ui.dp(24), Ui.dp(s.isEmpty() && !timed ? 2 : 8), Ui.dp(24), Ui.dp(s.isEmpty() && !timed ? 2 : 8));
             t.setLineSpacing(Ui.dp(3), 1f);
             if (timed && marks == null) t.setOnClickListener(v -> {

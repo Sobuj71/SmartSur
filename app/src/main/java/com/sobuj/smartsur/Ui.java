@@ -427,6 +427,31 @@ final class Ui {
         return t;
     }
 
+    static ImageView flat(Context c, int icon, String label, View.OnClickListener l) {
+        ImageView v = icon(c, icon, TEXT, label, l);
+        v.setPadding(dp(12), dp(12), dp(12), dp(12));
+        return v;
+    }
+
+    /** player-এর নিচের সারি: বাঁয়ে একটা, মাঝে জোড়া বোতামের পাত, ডানে একটা। */
+    static LinearLayout dock(Context c, View left, View capA, View capB, View right) {
+        LinearLayout d = row(c);
+        d.setPadding(dp(20), 0, dp(20), 0);
+        d.addView(left, lp(dp(52), dp(52)));
+        d.addView(new View(c), gap());
+        LinearLayout cap = row(c);
+        cap.setBackground(round(alpha(TEXT, light ? 16 : 26), 28));
+        cap.addView(capA, lp(dp(72), dp(52)));
+        View line = new View(c);
+        line.setBackgroundColor(alpha(TEXT, 40));
+        cap.addView(line, lp(Math.max(1, dp(1)), dp(22)));
+        cap.addView(capB, lp(dp(72), dp(52)));
+        d.addView(cap);
+        d.addView(new View(c), gap());
+        d.addView(right, lp(dp(52), dp(52)));
+        return d;
+    }
+
     static LinearLayout row(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setGravity(Gravity.CENTER_VERTICAL);
@@ -547,8 +572,8 @@ final class Ui {
         ImageView i = icon(c, icon, SUB, null, null);
         i.setPadding(dp(16), dp(16), dp(16), dp(16));
         i.setPadding(dp(28), dp(28), dp(28), dp(28));
-        i.setImageTintList(ColorStateList.valueOf(ACCENT));
-        i.setBackground(round(CONTAINER, 32));
+        i.setImageTintList(ColorStateList.valueOf(TEXT));
+        i.setBackground(round(alpha(TEXT, light ? 14 : 20), 48));
         b.addView(i, lp(dp(96), dp(96)));
         TextView t = text(c, title, 22, TEXT, true);
         t.setGravity(Gravity.CENTER);
