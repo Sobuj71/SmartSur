@@ -42,6 +42,8 @@ final class Home {
     private interface Cards<T> { View make(List<T> all, int i); }
 
     final ScrollView view;
+    java.util.function.IntConsumer onTone = c -> { };
+    int tone = 0;
     private final MainActivity a;
     private final LinearLayout body;
     private final TextView none;
@@ -65,6 +67,8 @@ final class Home {
             section(() -> "" + Library.version, this::fresh);
             section(() -> Store.today() + java.util.Arrays.toString(Store.week(a)), this::week);
         } else {
+            section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + "|" + Calendar.getInstance().get(Calendar.HOUR_OF_DAY), this::hero);
+            section(() -> "chips", this::chips);
             section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + Store.num(a, "queue_p", 0) / 1000, this::dial);
             fetch(L.s("Quick picks", "ঝটপট বাছাই"), () -> YouTube.popular(app(), "BD", "").tracks, this::picks);
             section(() -> Library.version + recent(12), this::again);
@@ -193,6 +197,100 @@ final class Home {
 
     // ---------- ফোনের তথ্যের অংশ ----------
 
+    /** হোমের বড় মুখ: সময়, শুভেচ্ছা, কয়েকটা ছবি আর এক চাপে চালানোর বোতাম। */
+    private void hero() {
+        List<Track> mix = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (List<String> k : java.util.Arrays.asList(Store.recent(a), Store.strings(a, "pins"), Store.top(a, 2))) {
+            for (Track t : Library.resolve(a, k)) if (!t.radio() && mix.size() < 20 && seen.add(t.key())) mix.add(t);
+        }
+        List<Track> more = new ArrayList<>(Library.all);
+        Collections.shuffle(more, new Random(Store.today()));
+        for (Track t : more) if (mix.size() < 20 && seen.add(t.key())) mix.add(t);
+        if (mix.isEmpty()) return;
+        Track lead = mix.get(0);
+        Calendar cal = Calendar.getInstance();
+        int hour = cal.get(Calendar.HOUR_OF_DAY);
+        String name = hour >= 5 && hour < 12 ? L.s("Good morning", "সুপ্রভাত") : hour >= 12 && hour < 17 ? L.s("Good afternoon", "শুভ অপরাহ্ন")
+                : hour >= 17 && hour < 21 ? L.s("Good evening", "শুভ সন্ধ্যা") : L.s("Late night", "গভীর রাত");
+        String line = hour >= 5 && hour < 12 ? L.s("Start the day softly.", "দিনটা শুরু হোক সুরে।") : hour >= 12 && hour < 17 ? L.s("Something light for now.", "এখন একটু হালকা কিছু।")
+                : hour >= 17 && hour < 21 ? L.s("Slow down with these.", "দিনের শেষে একটু জিরিয়ে।") : L.s("Keep it quiet.", "নিরিবিলিতে শোনার মতো।");
+
+        FrameLayout f = new FrameLayout(a);
+        Ui.clip(f, 32);
+        int base = Ui.mix(Ui.ACCENT, 0xFF000000, .55f);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{base, Ui.mix(base, 0xFF000000, .45f)});
+        f.setBackground(bg);
+
+        LinearLayout top = Ui.col(a);
+        top.setPadding(Ui.dp(22), Ui.dp(22), Ui.dp(22), 0);
+        String day = new java.text.SimpleDateFormat("EEEE · h:mm a", L.bn ? new java.util.Locale("bn", "BD") : java.util.Locale.US).format(cal.getTime());
+        TextView over = Ui.text(a, L.bn ? day : day.toUpperCase(java.util.Locale.US), 12, 0xCCFFFFFF, true);
+        if (!L.bn) over.setLetterSpacing(.1f);
+        top.addView(over);
+        TextView big = Ui.text(a, name, 36, 0xFFFFFFFF, true);
+        big.setTypeface(Ui.BOLD);
+        big.setMaxLines(2);
+        top.addView(big, Ui.lp(-1, -2, 0, 10, 0, 0));
+        top.addView(Ui.text(a, line, 16, 0xD9FFFFFF, false), Ui.lp(-1, -2, 0, 8, 0, 0));
+        f.addView(top, Ui.frame(-1, -2, Gravity.TOP));
+
+        // একটার পর একটা হেলানো ছবি
+        float[] turn = {14, 5, -7}, shift = {14, 56, 96}, drop = {168, 156, 148};
+        List<ImageView> covers = new ArrayList<>();
+        for (int i = Math.min(3, mix.size()) - 1; i >= 0; i--) {
+            ImageView c = new Pic(a);
+            c.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            Ui.clip(c, 18);
+            c.setElevation(Ui.dp(14 - i * 3));
+            Art.into(c, mix.get(i), 320);
+            c.setRotation(turn[i]);
+            FrameLayout.LayoutParams p = Ui.frame(Ui.dp(148), Ui.dp(148), Gravity.TOP | Gravity.END);
+            p.setMargins(0, Ui.dp(drop[i]), Ui.dp(shift[2 - i] - 8), 0);
+            f.addView(c, p);
+        }
+
+        LinearLayout foot = Ui.row(a);
+        foot.setPadding(Ui.dp(22), 0, Ui.dp(18), Ui.dp(20));
+        LinearLayout words = Ui.col(a);
+        java.util.LinkedHashSet<String> who = new java.util.LinkedHashSet<>();
+        for (Track t : mix) if (!t.artist.equals(Library.unknown()) && !t.artist.isEmpty()) who.add(t.artist);
+        List<String> names = new ArrayList<>(who);
+        String by = names.isEmpty() ? L.n(mix.size(), "song", "টি গান")
+                : names.size() == 1 ? names.get(0) : names.get(0) + ", " + names.get(1) + (names.size() > 2 ? L.s(" and more", " ও আরও") : "");
+        words.addView(Ui.oneLine(Ui.text(a, by, 16, 0xFFFFFFFF, true)));
+        words.addView(Ui.oneLine(Ui.text(a, L.s("Starts with ", "প্রথমে ") + lead.title, 13, 0xBFFFFFFF, false)), Ui.lp(-1, -2, 0, 4, 0, 0));
+        foot.addView(words, Ui.grow());
+        ImageView play = Ui.icon(a, R.drawable.ic_play, 0xFF000000, L.s("Play mix", "মিক্স চালান"), v -> a.playFrom(mix, 0, false));
+        play.setBackground(Ui.ripple(Ui.round(0xFFFFFFFF, 34), 34));
+        play.setPadding(Ui.dp(18), Ui.dp(18), Ui.dp(18), Ui.dp(18));
+        Ui.press(play);
+        foot.addView(play, Ui.lp(Ui.dp(64), Ui.dp(64), 12, 0, 0, 0));
+        f.addView(foot, Ui.frame(-1, -2, Gravity.BOTTOM));
+
+        Art.load(a, lead, 160, b -> {
+            tone = Ui.toneOf(b);
+            int t1 = tone;
+            bg.setColors(new int[]{Ui.mix(t1, 0xFFFFFFFF, Ui.light ? 0 : .08f), Ui.mix(t1, 0xFF000000, .5f)});
+            if (Ui.light) bg.setColors(new int[]{Ui.mix(t1, 0xFF000000, .45f), Ui.mix(t1, 0xFF000000, .7f)});
+            onTone.accept(t1);
+        });
+        now.box.addView(f, Ui.lp(-1, Ui.dp(420), 12, 4, 12, 0));
+    }
+
+    /** মুখের নিচে পাশে সরানো ছোট বোতাম। */
+    private void chips() {
+        HorizontalScrollView h = scroller();
+        LinearLayout r = Ui.row(a);
+        r.setPadding(Ui.dp(12), Ui.dp(16), Ui.dp(4), 0);
+        r.addView(Ui.chip(a, R.drawable.ic_heart, L.s("Liked", "পছন্দ"), L.s("Liked", "পছন্দ"), v -> a.go(MainActivity.FAV)));
+        r.addView(Ui.chip(a, R.drawable.ic_history, L.s("Recent", "সাম্প্রতিক"), L.s("Recent", "সাম্প্রতিক"), v -> a.go(MainActivity.HISTORY)));
+        r.addView(Ui.chip(a, R.drawable.ic_playlist, L.s("My lists", "আমার তালিকা"), L.s("My lists", "আমার তালিকা"), v -> a.go(MainActivity.LISTS)));
+        r.addView(Ui.chip(a, R.drawable.ic_radio, L.s("Live FM", "লাইভ FM"), L.s("Live FM", "লাইভ FM"), v -> a.go(MainActivity.RADIO)));
+        h.addView(r);
+        now.box.addView(h);
+    }
+
     /** হোমের মুখ: বড় ঘরে শেষ শোনা গান (থামার জায়গা থেকে চলে), পাশে ও নিচে নিজের রাখা আর বেশি শোনা গান। */
     private void dial() {
         List<Track> past = Library.resolve(a, Store.recent(a));
@@ -248,7 +346,8 @@ final class Home {
             bp.topMargin = gap;
             box.addView(b, bp);
         }
-        now.box.addView(box, Ui.lp(-1, -2, 16, 8, 16, 4));
+        head(now, L.s("Speed dial", "স্পিড ডায়াল"), null);
+        now.box.addView(box, Ui.lp(-1, -2, 16, 4, 16, 4));
     }
 
     private View tile(String name, String over, int icon, Track t, boolean lead, Runnable act) {

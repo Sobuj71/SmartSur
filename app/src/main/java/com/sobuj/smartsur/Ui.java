@@ -64,11 +64,6 @@ final class Ui {
 
     static void init(Context c) {
         L.init(c);
-        if (REG == null) {
-            REG = face(c, "regular");
-            SEMI = face(c, "semibold");
-            BOLD = face(c, "bold");
-        }
         density = c.getResources().getDisplayMetrics().density;
         int theme = (int) Store.num(c, "theme", 0);
         int a = (int) Store.num(c, "accent", 5);
@@ -76,18 +71,28 @@ final class Ui {
         ACCENT = light ? ACCENTS_LIGHT[a] : ACCENTS[a];
         ON_ACCENT = light ? Color.WHITE : 0xFF0F1712;
         if (theme == 0) {
-            // উষ্ণ কালি-কালো, হাতির দাঁতের মতো সাদা লেখা
-            BG = 0xFF100F0E; BAR = 0xFF1B1A18; SURFACE = 0xFF282623;
-            TEXT = 0xFFF6F2EA; SUB = 0xFFB4AEA3; LINE = SURFACE;
+            BG = 0xFF060607; BAR = 0xFF161618; SURFACE = 0xFF232326;
+            TEXT = 0xFFFFFFFF; SUB = 0xFF9E9EA6;
         } else if (theme == 1) {
-            BG = 0xFF000000; BAR = 0xFF131211; SURFACE = 0xFF211F1D;
-            TEXT = 0xFFF6F2EA; SUB = 0xFFB0AA9F; LINE = SURFACE;
+            BG = 0xFF000000; BAR = 0xFF121214; SURFACE = 0xFF1F1F22;
+            TEXT = 0xFFFFFFFF; SUB = 0xFF9A9AA2;
         } else {
-            BG = 0xFFF8F5EE; BAR = 0xFFEFEAE0; SURFACE = 0xFFE4DED1;
-            TEXT = 0xFF1D1A15; SUB = 0xFF605A4E; LINE = SURFACE;
+            BG = 0xFFFFFFFF; BAR = 0xFFF2F2F4; SURFACE = 0xFFE7E7EB;
+            TEXT = 0xFF101012; SUB = 0xFF66666E;
         }
-        HEART = TEXT;
-        CONTAINER = mix(BAR, ACCENT, light ? .2f : .2f);
+        LINE = SURFACE;
+        HEART = light ? 0xFFD92D50 : 0xFFFF4D6D;
+        CONTAINER = mix(BAR, ACCENT, .14f);
+        // ইংরেজিতে ফোনের নিজের sans, বাংলায় Anek Bangla
+        if (!L.bn) {
+            REG = Typeface.create("sans-serif", Typeface.NORMAL);
+            SEMI = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+            BOLD = Typeface.create("sans-serif", Typeface.BOLD);
+        } else {
+            REG = face(c, "regular");
+            SEMI = face(c, "semibold");
+            BOLD = face(c, "bold");
+        }
     }
 
     static int dp(float v) { return Math.round(v * density); }
@@ -142,6 +147,7 @@ final class Ui {
         t.setTypeface(bold ? SEMI : REG);
         t.setIncludeFontPadding(false);
         t.setLineSpacing(0, 1f);
+        if (size(sp) >= 20 && !L.bn) t.setLetterSpacing(-.018f);
         return t;
     }
 
@@ -211,8 +217,8 @@ final class Ui {
 
     /** বড় ভরাট গোল বোতাম: গাঢ় থিমে সাদা, হালকায় কালো। */
     static ImageView playDisc(Context c, String label, View.OnClickListener l) {
-        ImageView v = icon(c, R.drawable.ic_play, ON_ACCENT, label, l);
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(ON_ACCENT, 50)), round(ACCENT, 40), null));
+        ImageView v = icon(c, R.drawable.ic_play, BG, label, l);
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(BG, 50)), round(TEXT, 44), null));
         v.setPadding(dp(18), dp(18), dp(18), dp(18));
         press(v);
         return v;
@@ -223,7 +229,7 @@ final class Ui {
         LinearLayout r = row(c);
         r.setGravity(Gravity.CENTER);
         r.setPadding(dp(16), 0, dp(16), 0);
-        r.setBackground(ripple(round(alpha(TEXT, light ? 18 : 24), 16), 16));
+        r.setBackground(ripple(round(alpha(TEXT, light ? 16 : 26), 24), 24));
         if (res != 0) {
             ImageView i = icon(c, res, TEXT, null, null);
             i.setPadding(0, 0, 0, 0);
@@ -344,42 +350,32 @@ final class Ui {
         return a;
     }
 
-    /** পুরো পর্দার পটভূমি: ওপরে হালকা রঙের আভা, নিচে মিলিয়ে যায়। যে পাতাতেই বসুক, আভা এক জায়গায় থাকে। */
+    /** পুরো পর্দার পটভূমি: ওপরে চলতি পাতার ছবির রঙের আভা, নিচে মিলিয়ে যায়। */
     static final class Backdrop extends Drawable {
-        private final View v;   // null হলে পুরো window
-        private static android.graphics.Bitmap ready;
-        private static String readyFor;
-        private final Paint soft = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
         private final Paint p = new Paint(Paint.DITHER_FLAG);
-        private final int[] at = new int[2];
+        private int glow = 0;
+        private android.animation.ValueAnimator anim;
 
-        Backdrop(View v) { this.v = v; }
+        Backdrop() { }
+
+        /** 0 হলে সাদামাটা। */
+        void glow(int color) {
+            int to = color == 0 ? BG : color;
+            int from = glow == 0 ? BG : glow;
+            if (anim != null) anim.cancel();
+            anim = android.animation.ValueAnimator.ofArgb(from, to);
+            anim.setDuration(360);
+            anim.addUpdateListener(v -> { glow = (int) v.getAnimatedValue(); invalidateSelf(); });
+            anim.start();
+        }
 
         @Override public void draw(Canvas c) {
             c.drawColor(BG);
-            float w = getBounds().width(), h = getBounds().height();
-            c.save();
-            if (v != null) {
-                v.getLocationInWindow(at);
-                h = v.getRootView().getHeight();
-                c.translate(0, -at[1]);
-            }
-            if (w >= 1 && h >= 1) c.drawBitmap(picture((int) w, (int) h), null, new android.graphics.RectF(0, 0, w, h), soft);
-            c.restore();
-        }
-
-        /** আভা একবারই আঁকা হয় ছোট ছবিতে; প্রতি ফ্রেমে শুধু বড় করে বসানো। */
-        private android.graphics.Bitmap picture(int w, int h) {
-            String k = w + "x" + h + ":" + BG + ":" + ACCENT;
-            if (ready == null || !k.equals(readyFor)) {
-                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.max(1, w / 6), Math.max(1, h / 6), android.graphics.Bitmap.Config.ARGB_8888);
-                Canvas c = new Canvas(b);
-                c.drawColor(BG);
-                c.scale(b.getWidth() / (float) w, b.getHeight() / (float) h);
-                ready = b;
-                readyFor = k;
-            }
-            return ready;
+            if (glow == 0 || glow == BG) return;
+            float h = getBounds().height() * .5f;
+            p.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[]{glow, mix(glow, BG, .55f), BG},
+                    new float[]{0, .45f, 1}, Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, getBounds().width(), h, p);
         }
 
         @Override public void setAlpha(int a) { }
@@ -422,11 +418,11 @@ final class Ui {
     }
 
     static TextView pill(Context c, String s, boolean on, View.OnClickListener l) {
-        TextView t = text(c, s, 14, on ? ON_ACCENT : TEXT, true);
+        TextView t = text(c, s, 14, on ? BG : TEXT, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(20), dp(8), dp(20), dp(8));
         t.setMinHeight(dp(48));
-        t.setBackground(ripple(on ? round(ACCENT, 18) : round(alpha(TEXT, light ? 18 : 24), 18), 18));
+        t.setBackground(ripple(on ? round(TEXT, 28) : round(alpha(TEXT, light ? 16 : 28), 28), 28));
         t.setOnClickListener(l);
         return t;
     }
@@ -487,7 +483,6 @@ final class Ui {
         sc.setHorizontalScrollBarEnabled(false);
         LinearLayout row = row(c);
         row.setPadding(dp(4), dp(4), dp(4), dp(4));
-        row.setBackground(round(BAR, 24));
         sc.setClipToPadding(false);
         sc.setPadding(dp(16), dp(8), dp(16), dp(12));
         List<TextView> cells = new ArrayList<>();
@@ -496,7 +491,7 @@ final class Ui {
                 boolean on = k == i;
                 TextView t = cells.get(k);
                 t.setTextColor(on ? BG : SUB);
-                t.setBackground(ripple(on ? round(TEXT, 20) : null, 20));
+                t.setBackground(ripple(on ? round(TEXT, 24) : round(alpha(TEXT, light ? 14 : 22), 24), 24));
                 t.setSelected(on);
             }
             View cell = cells.get(i);
@@ -508,7 +503,7 @@ final class Ui {
             t.setSingleLine(true);
             t.setPadding(dp(16), 0, dp(16), 0);
             cells.add(t);
-            row.addView(t, lp(-2, dp(48)));
+            row.addView(t, lp(-2, dp(40), 0, 0, 8, 0));
         }
         mark.at(selected);
         sc.addView(row);
@@ -569,8 +564,8 @@ final class Ui {
 
     /** ছোট গোল-কোনা পাতে চিহ্ন: মেনু ও সেটিংসে একই রকম। */
     static ImageView badge(Context c, int icon, boolean on) {
-        ImageView v = icon(c, icon, on ? ON_ACCENT : ACCENT, null, null);
-        v.setBackground(round(on ? ACCENT : CONTAINER, 14));
+        ImageView v = icon(c, icon, on ? BG : TEXT, null, null);
+        v.setBackground(round(on ? TEXT : alpha(TEXT, light ? 14 : 18), 22));
         v.setPadding(dp(11), dp(11), dp(11), dp(11));
         return v;
     }

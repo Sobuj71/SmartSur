@@ -61,7 +61,7 @@ final class WaveBar extends SeekBar {
             p.setColor(Ui.alpha(Ui.TEXT, 56));
             c.drawLine(x + gap, y, r, y, p);
         }
-        p.setColor(Ui.ACCENT);
+        p.setColor(Ui.TEXT);
         float end = x - gap;
         if (end > l) {
             path.rewind();

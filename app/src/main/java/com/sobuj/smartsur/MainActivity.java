@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
         String title;
         View view;
         int root = -1;
+        int glow = 0;   // ওপরের আভার রঙ
         boolean ownBar = false;
         Runnable refresh = () -> { };
         Runnable reload;   // নিচে টেনে রিফ্রেশ; null হলে টানা যাবে না
@@ -73,6 +74,8 @@ public class MainActivity extends Activity {
     private interface Source { List<Track> get(); }
 
     FrameLayout root;
+    private Ui.Backdrop backdrop;
+    private View miniCard;
     PlayerService service;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Page> stack = new ArrayList<>();
@@ -124,7 +127,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         t0 = android.os.SystemClock.elapsedRealtime();
         Ui.init(this);
-        getWindow().setBackgroundDrawable(new Ui.Backdrop(null));
+        backdrop = new Ui.Backdrop();
+        getWindow().setBackgroundDrawable(backdrop);
         getWindow().setStatusBarColor(0);
         getWindow().setNavigationBarColor(0);
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
@@ -241,8 +245,8 @@ public class MainActivity extends Activity {
         main.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         mini = Ui.col(this);
-        mini.setBackgroundColor(Ui.SURFACE);
-        // গান কতটা হয়েছে, তা চালানোর বোতাম ঘিরে গোল দাগে
+        mini.setBackground(miniPlate(Ui.BAR));
+        // গান কতটা হয়েছে: নিচে সরু দাগ, মাথায় ছোট বিন্দু
         miniLine = new View(this) {
             private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(android.graphics.Canvas c) {
@@ -250,23 +254,25 @@ public class MainActivity extends Activity {
                 boolean v = video.active();
                 float part = v ? video.progress() : service.live() ? 0
                         : service.getPosition() / (float) Math.max(1, service.getDuration());
-                float w = Ui.dp(3), g = Ui.dp(4) + w / 2;
-                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                float y = getHeight() / 2f, w = getWidth() - Ui.dp(6), x = Ui.dp(3) + w * Math.max(0, Math.min(1, part)) - Ui.dp(0);
                 paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-                paint.setStrokeWidth(w);
+                paint.setStrokeWidth(Ui.dp(2));
                 paint.setColor(Ui.alpha(Ui.TEXT, 46));
-                c.drawArc(g, g, getWidth() - g, getHeight() - g, 0, 360, false, paint);
+                c.drawLine(Ui.dp(3), y, Ui.dp(3) + w, y, paint);
+                if (part <= 0) return;
                 paint.setColor(Ui.ACCENT);
-                if (part > 0) c.drawArc(g, g, getWidth() - g, getHeight() - g, -90, 360 * Math.min(1, part), false, paint);
+                c.drawLine(Ui.dp(3), y, x, y, paint);
+                paint.setColor(Ui.TEXT);
+                c.drawCircle(x, y, Ui.dp(3), paint);
             }
         };
         LinearLayout r = Ui.row(this);
         r.setBackground(Ui.ripple(null, 0));
-        r.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(4), Ui.dp(8));
+        r.setPadding(Ui.dp(10), Ui.dp(10), Ui.dp(4), Ui.dp(4));
         miniArt = new ImageView(this);
         miniArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Ui.clip(miniArt, 16);
-        r.addView(miniArt, Ui.lp(Ui.dp(48), Ui.dp(48)));
+        Ui.clip(miniArt, 12);
+        r.addView(miniArt, Ui.lp(Ui.dp(50), Ui.dp(50)));
         LinearLayout c = Ui.col(this);
         miniTitle = Ui.oneLine(Ui.text(this, "", 15, Ui.TEXT, true));
         miniSub = Ui.oneLine(Ui.text(this, "", 13, Ui.SUB, false));
@@ -278,15 +284,12 @@ public class MainActivity extends Activity {
         miniPlay = Ui.icon(this, R.drawable.ic_play, Ui.TEXT, L.s("Play or pause", "চালান বা থামান"), v -> {
             if (video.active()) video.toggle(); else service.toggle();
         });
-        FrameLayout ring = new FrameLayout(this);
-        ring.addView(miniLine, Ui.fill());
-        miniPlay.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-        ring.addView(miniPlay, Ui.fill());
-        r.addView(ring, Ui.lp(Ui.dp(52), Ui.dp(52)));
+        miniPlay.setPadding(Ui.dp(11), Ui.dp(11), Ui.dp(11), Ui.dp(11));
+        r.addView(miniPlay, Ui.lp(Ui.dp(48), Ui.dp(48)));
         r.addView(Ui.icon(this, R.drawable.ic_next, Ui.TEXT, L.s("Next track", "পরের গান"), v -> {
             if (video.active()) video.next(); else service.next();
         }), Ui.lp(Ui.dp(48), Ui.dp(48)));
-        miniClose = Ui.circle(this, R.drawable.ic_close, L.s("Close", "বন্ধ করুন"), v -> {
+        miniClose = Ui.icon(this, R.drawable.ic_close, Ui.SUB, L.s("Close", "বন্ধ করুন"), v -> {
             if (video.active()) {
                 video.close();
             } else {
@@ -295,7 +298,8 @@ public class MainActivity extends Activity {
                 refreshPlayer();
             }
         });
-        r.addView(miniClose, Ui.lp(Ui.dp(48), Ui.dp(48)));
+        miniClose.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(12), Ui.dp(12));
+        r.addView(miniClose, Ui.lp(Ui.dp(40), Ui.dp(48)));
         r.setOnClickListener(v -> { if (video.active()) video.expand(); else nowPlaying.open(); });
         r.setOnTouchListener(new Drag() {
             @Override void start(boolean side) { if (!side && !video.active()) nowPlaying.grab(); }
@@ -318,22 +322,29 @@ public class MainActivity extends Activity {
         });
         r.setContentDescription(L.s("Open player", "player খুলুন"));
         mini.addView(r);
+        mini.addView(miniLine, Ui.lp(-1, Ui.dp(8), 12, 0, 12, 6));
         mini.setVisibility(View.GONE);
-        Ui.clip(mini, 24);
-        // নিচের ডক: চলতি গান আর পাতার বোতাম একই পাতে
+        Ui.clip(mini, 22);
+        // নিচে ভাসমান দুটো পাত: চলতি গান, তার নিচে পাতার বোতাম
         LinearLayout dock = Ui.col(this);
-        android.graphics.drawable.GradientDrawable dg = new android.graphics.drawable.GradientDrawable();
-        dg.setColor(Ui.BAR);
-        float dr = Ui.dp(32);
-        dg.setCornerRadii(new float[]{dr, dr, dr, dr, 0, 0, 0, 0});
-        dock.setBackground(dg);
-        dock.addView(mini, Ui.lp(-1, -2, 8, 8, 8, 0));
+        dock.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(10));
+        dock.addView(mini, Ui.lp(-1, -2, 0, 0, 0, 8));
         nav = Ui.row(this);
-        nav.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
-        dock.addView(nav);
+        nav.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+        android.graphics.drawable.GradientDrawable ng = Ui.round(Ui.BAR, 34);
+        ng.setStroke(Ui.dp(1), Ui.alpha(Ui.TEXT, 20));
+        nav.setBackground(ng);
+        dock.addView(nav, Ui.lp(-1, -2));
+        content.setFadingEdgeLength(0);
         main.addView(dock);
-        getWindow().setNavigationBarColor(Ui.BAR);
+        getWindow().setNavigationBarColor(Ui.BG);
         root.addView(main, Ui.fill());
+    }
+
+    private static android.graphics.drawable.GradientDrawable miniPlate(int color) {
+        android.graphics.drawable.GradientDrawable g = Ui.round(color, 22);
+        g.setStroke(Ui.dp(1), Ui.alpha(Ui.TEXT, 26));
+        return g;
     }
 
     private static String greeting() {
@@ -349,19 +360,18 @@ public class MainActivity extends Activity {
         int cur = stack.get(0).root;
         for (int id : NAV) {
             boolean on = id == cur;
-            LinearLayout c = Ui.row(this);
+            LinearLayout c = Ui.col(this);
             c.setGravity(Gravity.CENTER);
-            ImageView i = Ui.icon(this, on ? ICONS[id] : QUIET[id], on ? Ui.ON_ACCENT : Ui.SUB, null, null);
+            ImageView i = Ui.icon(this, on ? ICONS[id] : QUIET[id], on ? Ui.TEXT : Ui.SUB, null, null);
             i.setPadding(0, 0, 0, 0);
             c.addView(i, Ui.lp(Ui.dp(24), Ui.dp(24)));
-            if (on) c.addView(Ui.oneLine(Ui.text(this, menu()[id], 14, Ui.ON_ACCENT, true)), Ui.lp(-2, -2, 8, 0, 0, 0));
-            else c.setContentDescription(menu()[id]);
-            c.setBackground(Ui.ripple(on ? Ui.round(Ui.ACCENT, 20) : null, 20));
+            TextView name = Ui.oneLine(Ui.text(this, menu()[id], 11, on ? Ui.TEXT : Ui.SUB, true));
+            name.setGravity(Gravity.CENTER);
+            c.addView(name, Ui.lp(-1, -2, 0, 3, 0, 0));
+            c.setBackground(Ui.ripple(on ? Ui.round(Ui.alpha(Ui.TEXT, Ui.light ? 20 : 34), 28) : null, 28));
             c.setSelected(on);
             c.setOnClickListener(v -> { if (id != stack.get(0).root || stack.size() > 1) openRoot(id); else toTop(top().view); });
-            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, Ui.dp(52), on ? 1.9f : 1f);
-            np.setMargins(Ui.dp(2), Ui.dp(10), Ui.dp(2), Ui.dp(10));
-            nav.addView(c, np);
+            nav.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(54), 1f));
         }
     }
 
@@ -393,7 +403,7 @@ public class MainActivity extends Activity {
     void bars(float k, int color) {
         int a = (int) (255 * Math.max(0, Math.min(1, k)));
         getWindow().setStatusBarColor(Ui.alpha(color, a));
-        getWindow().setNavigationBarColor(Ui.mix(Ui.BAR, Ui.BG, a / 255f));
+        getWindow().setNavigationBarColor(Ui.BG);
     }
 
     void go(int id) { openRoot(id); }
@@ -401,6 +411,8 @@ public class MainActivity extends Activity {
     private Page home() {
         Page p = new Page();
         Home h = new Home(this, false);
+        h.onTone = c -> { p.glow = c; if (!stack.isEmpty() && top() == p) backdrop.glow(c); };
+        p.glow = h.tone;
         boolean[] first = {true};
         androidx.swiperefreshlayout.widget.SwipeRefreshLayout srl = new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
         srl.setColorSchemeColors(Ui.ACCENT, Ui.TEXT);
@@ -526,8 +538,9 @@ public class MainActivity extends Activity {
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
         topBar.setVisibility(p.ownBar ? View.GONE : View.VISIBLE);
         boolean sub = stack.size() > 1;
-        barTitle.setText(!sub && p.root == HOME ? greeting() : p.title);
-        barTitle.setTextSize(sub ? 20 : 30);
+        barTitle.setText(p.title);
+        barTitle.setTextSize(sub ? 20 : p.root == HOME ? 24 : 32);
+        backdrop.glow(p.glow);
         navBtn.setVisibility(sub ? View.VISIBLE : View.GONE);
         menuBtn.setVisibility(sub ? View.GONE : View.VISIBLE);
         logo.setVisibility(!sub && p.root == HOME ? View.VISIBLE : View.GONE);
@@ -1185,23 +1198,52 @@ public class MainActivity extends Activity {
         TextView info = Ui.text(this, "", 14, Ui.SUB, false);
         ImageView cover = heading == null ? null : cover(head, heading, info);
         LinearLayout r = Ui.row(this);
+        ImageView hero = null;
         if (heading == null) {
-            head.setPadding(Ui.dp(16), 0, Ui.dp(12), Ui.dp(8));
-            r.addView(info, Ui.grow());
+            head.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), Ui.dp(8));
+            FrameLayout card = new FrameLayout(this);
+            Ui.clip(card, 26);
+            card.setBackgroundColor(Ui.BAR);
+            hero = new Pic(this);
+            hero.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(hero, Ui.fill());
+            View shade = new View(this);
+            shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                    new int[]{0xF0000000, 0x8C000000, 0x33000000}));
+            card.addView(shade, Ui.fill());
+            LinearLayout words = Ui.col(this);
+            TextView name = Ui.oneLine(Ui.text(this, headName(icon, playlist), 23, 0xFFFFFFFF, true));
+            name.setTypeface(Ui.BOLD);
+            words.addView(name);
+            info.setTextColor(0xCCFFFFFF);
+            words.addView(info, Ui.lp(-2, -2, 0, 4, 0, 0));
+            r.addView(words, Ui.grow());
             if (playlist == null && icon == R.drawable.ic_note) {
-                r.addView(Ui.icon(this, R.drawable.ic_sort, Ui.TEXT, L.s("Sort", "সাজান"), v -> sortMenu()), Ui.lp(Ui.dp(44), Ui.dp(44)));
+                r.addView(overArt(R.drawable.ic_sort, L.s("Sort", "সাজান"), v -> sortMenu()), Ui.lp(Ui.dp(44), Ui.dp(44), 0, 0, 8, 0));
             }
-            r.addView(Ui.icon(this, R.drawable.ic_shuffle, Ui.TEXT, L.s("Shuffle play", "এলোমেলো চালান"), v -> playShuffled(ad.items)), Ui.lp(Ui.dp(44), Ui.dp(44)));
-            ImageView play = Ui.playDisc(this, L.s("Play all", "সব চালান"), v -> playFrom(ad.items, 0, false));
-            play.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
-            r.addView(play, Ui.lp(Ui.dp(48), Ui.dp(48), 8, 0, 0, 0));
+            r.addView(overArt(R.drawable.ic_shuffle, L.s("Shuffle play", "এলোমেলো চালান"), v -> playShuffled(ad.items)), Ui.lp(Ui.dp(44), Ui.dp(44), 0, 0, 10, 0));
+            ImageView play = Ui.icon(this, R.drawable.ic_play, 0xFF000000, L.s("Play all", "সব চালান"), v -> playFrom(ad.items, 0, false));
+            play.setBackground(Ui.ripple(Ui.round(0xFFFFFFFF, 30), 30));
+            play.setPadding(Ui.dp(15), Ui.dp(15), Ui.dp(15), Ui.dp(15));
+            Ui.press(play);
+            r.addView(play, Ui.lp(Ui.dp(56), Ui.dp(56)));
+            r.setPadding(Ui.dp(18), 0, Ui.dp(14), Ui.dp(14));
+            card.addView(r, Ui.frame(-1, -2, Gravity.BOTTOM));
+            head.addView(card, Ui.lp(-1, Ui.dp(148)));
         } else {
-            r.setGravity(android.view.Gravity.CENTER);
-            r.addView(round(R.drawable.ic_shuffle, L.s("Shuffle play", "এলোমেলো চালান"), v -> playShuffled(ad.items)), Ui.lp(Ui.dp(48), Ui.dp(48)));
-            r.addView(Ui.playDisc(this, L.s("Play all", "সব চালান"), v -> playFrom(ad.items, 0, false)), Ui.lp(Ui.dp(68), Ui.dp(68), 24, 0, 24, 0));
-            r.addView(round(R.drawable.ic_playlist_add, L.s("Copy to a new playlist", "নতুন প্লেলিস্টে কপি"), v -> copyAll(ad.items)), Ui.lp(Ui.dp(48), Ui.dp(48)));
+            r.setGravity(Gravity.CENTER);
+            r.addView(wideButton(R.drawable.ic_play, L.s("Play", "চালান"), L.s("Play all", "সব চালান"), true, v -> playFrom(ad.items, 0, false)), new LinearLayout.LayoutParams(0, Ui.dp(52), 1f));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, Ui.dp(52), 1f);
+            sp.setMarginStart(Ui.dp(12));
+            r.addView(wideButton(R.drawable.ic_shuffle, L.s("Shuffle", "এলোমেলো"), L.s("Shuffle play", "এলোমেলো চালান"), false, v -> playShuffled(ad.items)), sp);
         }
-        head.addView(r, Ui.lp(-1, -2));
+        ImageView art = hero;
+        if (heading != null) {
+            head.addView(r, Ui.lp(-1, -2));
+            LinearLayout copy = wideButton(R.drawable.ic_playlist_add, L.s("Save as playlist", "প্লেলিস্ট করে রাখুন"), L.s("Copy to a new playlist", "নতুন প্লেলিস্টে কপি"), false, v -> copyAll(ad.items));
+            copy.setPadding(Ui.dp(22), 0, Ui.dp(22), 0);
+            head.addView(copy, Ui.lp(-2, Ui.dp(46), 0, 12, 0, 0));
+        }
         l.addHeaderView(head, null, false);
         l.setAdapter(ad);
         p.view = box;
@@ -1210,7 +1252,17 @@ public class MainActivity extends Activity {
             ad.set(data);
             long ms = 0;
             for (Track t : data) ms += t.duration;
-            if (cover != null && !data.isEmpty()) Art.into(cover, data.get(0), 512);
+            if (cover != null && !data.isEmpty()) {
+                Art.into(cover, data.get(0), 512);
+                Art.load(this, data.get(0), 160, b -> {
+                    p.glow = Ui.toneOf(b);
+                    if (!stack.isEmpty() && top() == p) backdrop.glow(p.glow);
+                });
+            }
+            if (art != null) {
+                if (data.isEmpty()) art.setImageDrawable(null);
+                else Art.into(art, data.get(0), 512);
+            }
             long min = ms / 60000;
             info.setText(L.n(data.size(), "song", "টি গান") + " · " + (min >= 60 ? Ui.bn(min / 60) + L.s(" hr ", " ঘণ্টা ") : "")
                     + Ui.bn(min % 60) + L.s(" min", " মিনিট"));
@@ -1226,30 +1278,53 @@ public class MainActivity extends Activity {
 
     /** পাতার মাথা: মাঝখানে বড় ছবি, নিচে নাম ও তথ্য। */
     private ImageView cover(LinearLayout head, String name, TextView info) {
-        head.setPadding(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(16));
-        head.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        head.setPadding(Ui.dp(24), Ui.dp(8), Ui.dp(24), Ui.dp(20));
+        head.setGravity(Gravity.CENTER_HORIZONTAL);
         FrameLayout f = new FrameLayout(this);
-        Ui.clip(f, 28);
+        Ui.clip(f, 24);
         f.setBackgroundColor(Ui.SURFACE);
         ImageView i = new Pic(this);
         i.setScaleType(ImageView.ScaleType.CENTER_CROP);
         f.addView(i, Ui.fill());
-        head.addView(f, Ui.lp(Ui.dp(212), Ui.dp(212)));
-        TextView t = Ui.text(this, name, 24, Ui.TEXT, true);
+        int side = Math.min(Ui.dp(300), getResources().getDisplayMetrics().widthPixels - Ui.dp(96));
+        head.addView(f, Ui.lp(side, side));
+        TextView t = Ui.text(this, name, 28, Ui.TEXT, true);
         t.setTypeface(Ui.BOLD);
-        t.setGravity(android.view.Gravity.CENTER);
+        t.setGravity(Gravity.CENTER);
         t.setMaxLines(2);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        head.addView(t, Ui.lp(-1, -2, 0, 16, 0, 0));
-        info.setGravity(android.view.Gravity.CENTER);
-        head.addView(info, Ui.lp(-1, -2, 0, 4, 0, 16));
+        head.addView(t, Ui.lp(-1, -2, 0, 20, 0, 0));
+        info.setGravity(Gravity.CENTER);
+        head.addView(info, Ui.lp(-1, -2, 0, 6, 0, 20));
         return i;
     }
 
-    private ImageView round(int icon, String label, View.OnClickListener l) {
-        ImageView v = Ui.icon(this, icon, Ui.TEXT, label, l);
-        v.setBackground(Ui.ripple(Ui.glass(24, false), 24));
+    /** ছবি ও লেখাসহ চওড়া গোল বোতাম; filled হলে সাদা পাত। */
+    private LinearLayout wideButton(int icon, String text, String label, boolean filled, View.OnClickListener l) {
+        LinearLayout b = Ui.row(this);
+        b.setGravity(Gravity.CENTER);
+        int ink = filled ? Ui.BG : Ui.TEXT;
+        b.setBackground(Ui.ripple(Ui.round(filled ? Ui.TEXT : Ui.alpha(Ui.TEXT, Ui.light ? 16 : 28), 28), 28));
+        ImageView i = Ui.icon(this, icon, ink, null, null);
+        i.setPadding(0, 0, 0, 0);
+        b.addView(i, Ui.lp(Ui.dp(20), Ui.dp(20), 0, 0, 8, 0));
+        b.addView(Ui.oneLine(Ui.text(this, text, 16, ink, true)));
+        b.setContentDescription(label);
+        b.setOnClickListener(l);
+        Ui.press(b);
+        return b;
+    }
+
+    private ImageView overArt(int icon, String label, View.OnClickListener l) {
+        ImageView v = Ui.icon(this, icon, 0xFFFFFFFF, label, l);
+        v.setBackground(Ui.ripple(Ui.round(0x33FFFFFF, 22), 22));
+        v.setPadding(Ui.dp(11), Ui.dp(11), Ui.dp(11), Ui.dp(11));
         return v;
+    }
+
+    private String headName(int icon, String playlist) {
+        return icon == R.drawable.ic_heart_off ? L.s("Liked songs", "পছন্দের গান")
+                : icon == R.drawable.ic_history ? L.s("Recently played", "সম্প্রতি শোনা") : L.s("All songs", "সব গান");
     }
 
     private void copyAll(List<Track> from) {
@@ -1613,7 +1688,7 @@ public class MainActivity extends Activity {
     private View about() {
         LinearLayout r = Ui.row(this);
         r.setPadding(Ui.dp(20), Ui.dp(20), Ui.dp(20), Ui.dp(20));
-        r.setBackground(Ui.round(Ui.CONTAINER, 32));
+        r.setBackground(Ui.round(Ui.BAR, 28));
         ImageView i = new ImageView(this);
         i.setImageResource(R.drawable.logo_mark);
         r.addView(i, Ui.lp(Ui.dp(64), Ui.dp(64), 0, 0, 16, 0));
@@ -1630,7 +1705,9 @@ public class MainActivity extends Activity {
     private int mark = 0;   // পরের সারির চিহ্ন
 
     private LinearLayout section(LinearLayout v, String name) {
-        v.addView(Ui.text(this, name, 14, Ui.SUB, true), Ui.lp(-1, -2, 12, 28, 0, 10));
+        TextView h = Ui.text(this, name, 20, Ui.TEXT, true);
+        h.setTypeface(Ui.BOLD);
+        v.addView(h, Ui.lp(-1, -2, 4, 30, 0, 12));
         LinearLayout c = Ui.col(this);
         v.addView(c);
         return c;
@@ -1744,7 +1821,7 @@ public class MainActivity extends Activity {
             String key = m.key();
             if (!key.equals(miniOf)) {
                 miniOf = key;
-                Art.load(this, m, 160, b -> { if (key.equals(miniOf)) mini.setBackgroundColor(Ui.toneOf(b)); });
+                Art.load(this, m, 160, b -> { if (key.equals(miniOf)) mini.setBackground(miniPlate(Ui.mix(Ui.BAR, Ui.toneOf(b), .6f))); });
             }
             miniTitle.setText(m.title);
             miniSub.setText(!v && service.live() ? (service.loading() ? L.s("Connecting…", "সংযোগ হচ্ছে…") : L.s("Live radio", "লাইভ রেডিও")) : m.artist);

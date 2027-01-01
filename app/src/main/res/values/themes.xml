@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SmartSur" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#100F0E</item>
-        <item name="android:statusBarColor">#100F0E</item>
-        <item name="android:navigationBarColor">#100F0E</item>
+        <item name="android:windowBackground">#060607</item>
+        <item name="android:statusBarColor">#060607</item>
+        <item name="android:navigationBarColor">#060607</item>
         <item name="android:colorAccent">#62E39A</item>
         <item name="android:colorBackgroundFloating">#1B1A18</item>
         <item name="android:alertDialogTheme">@style/Dialog.SmartSur</item>

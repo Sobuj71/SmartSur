@@ -632,6 +632,31 @@ def extras():
     time.sleep(80)
     check("sleep timer শেষে থামে", not playing()); shot("X7_slept")
 
+def premium():
+    """নতুন চেহারার ছবি, তারপর মূল কাজগুলো যাচাই।"""
+    def start(wait=12):
+        sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(wait)
+    start(); menu("লাইব্রেরি"); time.sleep(2); shot("P03_library")
+    for t in ["Blue Morning", "Night Drive", "Slow River"]:
+        tap(t, 2)
+    shot("P04_library_playing")
+    tap("player খুলুন", 2, True); shot("P05_player")
+    tap("তালিকা খুলুন", 2); shot("P06_queue"); back(); back()
+    tap("শিল্পী", 2); n = find("পরীক্ষা শিল্পী")
+    if n is not None:
+        x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(3); shot("P07_mix"); back()
+    menu("হোম"); start(); shot("P01_home")
+    sh("input", "swipe", "500", "1800", "500", "700"); time.sleep(2); shot("P02_home_more")
+    menu("আবিষ্কার"); time.sleep(5); shot("P08_explore")
+    menu("রেডিও"); time.sleep(6); shot("P09_radio")
+    tap("খুঁজুন"); time.sleep(2); shot("P10_search"); back(); back()
+    menu("সেটিংস"); time.sleep(2); shot("P11_settings")
+    tap("মেনু") if find("মেনু") is not None else None
+    sh("am", "force-stop", PKG); start(8); lang("মেনু", "সেটিংস", "English"); start(); shot("P12_home_en")
+    menu("Library"); time.sleep(2); tap("Blue Morning", 3); tap("Open player", 2, True); shot("P13_player_en"); back()
+    lang("Menu", "Settings", "বাংলা")
+    start(8); look(); start(8); smooth(); start(8); back_test()
+
 def main():
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
@@ -639,6 +664,8 @@ def main():
         backup(); print(open("/tmp/server.log").read()); finish(); return
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
     lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+    if os.environ.get("ONLY") == "premium":
+        premium(); finish(); return
     if os.environ.get("ONLY") == "search":
         search(); finish(); return
     if os.environ.get("ONLY") == "autoplay":
