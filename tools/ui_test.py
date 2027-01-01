@@ -691,7 +691,30 @@ def cover():
         tap("ছোট করুন", 2); tap("ভিডিও বন্ধ করুন", 2)
     start(8); menu("লাইব্রেরি"); tap("Blue Morning", 3); tap("player খুলুন", 2, True); shot("C2_phone")
 
+def mix():
+    """খোঁজা থেকে একটা গান চালালে পরের গান YouTube Music-এর সাজেশন থেকে; বড় কভার পরিষ্কার।"""
+    sh("wm", "size", "1180x2576"); sh("wm", "density", "480")
+    def start(wait=12):
+        sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(wait)
+    def texts(): return " | ".join(x.get("text") for x in nodes() if x.get("text"))
+    def queue(tag):
+        tap("ভিডিওর তালিকা", 3); shot(tag + "_queue"); results.append(f"info  {tag} queue: {texts()}"); back(); time.sleep(1)
+    start(); tap("খুঁজুন", 2); sh("input", "text", "Tanveer%sEvan%sOviman"); sh("input", "keyevent", "66"); time.sleep(10); shot("S1_results")
+    results.append(f"info  search: {texts()}")
+    rows = [x for x in nodes() if " • " in x.get("text", "")]
+    check("খোঁজার ফল", bool(rows))
+    if rows:
+        x, y = center(rows[0]); sh("input", "tap", str(x), str(y)); time.sleep(18); shot("S2_player"); queue("S3")
+        tap("পরের ভিডিও", 15); shot("S4_next"); queue("S5")
+    start(); n = find("ঝটপট বাছাই")
+    if n is None:
+        sh("input", "swipe", "500", "1900", "500", "500"); time.sleep(2); n = find("ঝটপট বাছাই")
+    if n is not None:
+        sh("input", "tap", "300", str(center(n)[1] + 130)); time.sleep(18); shot("H1_player"); queue("H2")
+
 def main():
+    if os.environ.get("ONLY") == "mix":
+        mix(); finish(); return
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
     if os.environ.get("ONLY") == "backup":
