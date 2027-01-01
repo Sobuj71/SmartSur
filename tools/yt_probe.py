@@ -42,7 +42,7 @@ def status(v):
     i = d["items"][0]
     return "embeddable=%s region=%s" % (i["status"].get("embeddable"), json.dumps(i["contentDetails"].get("regionRestriction", {}))[:80])
 
-def page_html(v):
+def page_html(v, ORIGIN=ORIGIN):
     return ("<!doctype html><html><head><meta name='referrer' content='strict-origin-when-cross-origin'></head><body style='margin:0'><div id='p'></div><script>"
         "window.log=[];function onYouTubeIframeAPIReady(){window.pl=new YT.Player('p',{width:'640',height:'360',videoId:'%s',"
         "playerVars:{controls:1,rel:0,autoplay:1,playsinline:1,origin:'%s'},events:{onReady:function(){log.push('ready');pl.playVideo()},"
@@ -51,31 +51,22 @@ def page_html(v):
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
-    def play(v):
+    def play(v, origin=ORIGIN):
         pg = b.new_page()
-        pg.route(ORIGIN + "/**", lambda route: route.fulfill(status=200, content_type="text/html", body=page_html(v)))
-        pg.goto(ORIGIN + "/")
+        pg.route(origin + "/**", lambda route: route.fulfill(status=200, content_type="text/html", body=page_html(v, origin)))
+        pg.goto(origin + "/")
         pg.wait_for_timeout(9000)
         log = " ".join(pg.evaluate("window.log"))
         text = ""
         for f in pg.frames:
             if "youtube.com/embed" in f.url:
-                try: text = f.evaluate("(document.querySelector('.ytp-error')||{}).innerText||''")
-                except Exception: pass
+                try: text = f.evaluate("document.body.innerText")
+                except Exception as e: text = type(e).__name__
         pg.close()
-        return log + (" [" + " ".join(text.split())[:100] + "]" if text else "")
-    for q in ["Kahani Suno Kaifi Khalil", "Tum Hi Ho Arijit Singh", "Bangla song Habib"]:
-        lines = []
-        try:
-            songs = music(q)[:5]
-        except Exception as e:
-            note(q, "search failed " + str(e)); continue
-        for v, t in songs:
-            lines.append("MUSIC %s %s :: %s :: %s" % (v, t, status(v), play(v)))
-        d = api("search?part=snippet&type=video&videoEmbeddable=true&maxResults=3&regionCode=BD&q=" + urllib.parse.quote(q))
-        if "err" in d: lines.append("DATA search err " + d["err"])
-        for it in d.get("items", []):
-            v = it["id"]["videoId"]
-            lines.append("DATA %s %s :: %s :: %s" % (v, it["snippet"]["title"][:60], status(v), play(v)))
-        note(q, "\n".join(lines))
+        return log + (" [" + " ".join(text.split())[:90] + "]" if text else "")
+    lines = []
+    for v in ["qhYLX8QWIHQ", "fsiPzT50ZiM", "M7lc1UVf-VE", "jNQXAC9IVRw"]:
+        for o in [ORIGIN, "https://example.com", "https://sobuj71.github.io"]:
+            lines.append("%s %s :: %s" % (v, o, play(v, o)))
+    note("control", "\n".join(lines))
     b.close()
