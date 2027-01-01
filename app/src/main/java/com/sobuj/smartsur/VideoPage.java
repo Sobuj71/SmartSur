@@ -994,9 +994,14 @@ final class VideoPage {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        web.getSettings().setUserAgentString("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36");
         web.addJavascriptInterface(new Bridge(), "App");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                if (u.contains("youtube.com") || u.contains("youtu.be")) {
+                    return false;
+                }
                 if (r.isForMainFrame()) {
                     a.openUrl(r.getUrl());
                     return true;
@@ -1016,7 +1021,7 @@ final class VideoPage {
                 + "onReady:function(){App.ready();setInterval(function(){"
                 + "App.time(pl.getCurrentTime()||0,pl.getDuration()||0)},1000)},"
                 + "onStateChange:function(e){App.state(e.data)},"
-                + "onError:function(e){App.error(e.data)}}})}"
+                + "onError:function(e){if(e.data==150||e.data==101){location.replace('https://m.youtube.com/watch?v=" + id + "');}else{App.error(e.data)}}}})"
                 + "</script><script src='https://www.youtube.com/iframe_api' onerror='App.error(-1)'></script></body></html>";
         web.loadDataWithBaseURL(origin + "/", html, "text/html", "utf-8", null);
     }
