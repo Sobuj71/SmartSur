@@ -707,7 +707,48 @@ def taste():
     check("নতুন ফোনে like ফেরে", find("২টি গান") is not None)
     tap("বাছাই", 10, True); shot("T15_picker_restored"); check("নতুন ফোনে বাছাই ফেরে", any(n.get("content-desc") == "Arijit Singh" and n.get("selected") == "true" for n in nodes()))
 
+def swipe_cover():
+    """YouTube player-এ ছবি পাশে টেনে গান বদলানো।"""
+    sh("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
+    n = find("ঝটপট বাছাই")
+    if n is None:
+        sh("input", "swipe", "500", "1900", "500", "500"); time.sleep(2); n = find("ঝটপট বাছাই")
+    if n is None:
+        check("হোমে YouTube সারি", False); shot("S0_none"); return
+    sh("input", "tap", "270", str(center(n)[1] + 130)); time.sleep(14)
+    def info():
+        all_ = nodes(); before = []
+        for x in all_:
+            if x.get("content-desc") == "ভিডিও পছন্দ": break
+            if x.get("text"): before.append(x)
+        return [x.get("text") for x in before[-2:]], (center(before[-2])[1] if len(before) > 1 else 1500)
+    first, ty = info(); y = str((300 + ty) // 2)
+    results.append(f"info  প্রথম গান: {first} y={y}"); shot("S1_first")
+    rec = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "120", "--bit-rate", "2000000", "--size", "540x1200", "/sdcard/swipe.mp4"])
+    time.sleep(2)
+    def drag(x1, x2, ms=300): sh("input", "swipe", str(x1), y, str(x2), y, str(ms)); time.sleep(4)
+    drag(900, 250); second, _ = info(); shot("S2_next"); check("বাঁ দিকে টানলে পরের গান", second != first, str(second))
+    sh("input", "motionevent", "DOWN", "900", y)
+    for x in (820, 720, 620, 500): sh("input", "motionevent", "MOVE", str(x), y)
+    time.sleep(1); shot("S3_half"); sh("input", "motionevent", "UP", "880", y); time.sleep(3)
+    drag(180, 830); back1, _ = info(); shot("S4_prev"); check("ডান দিকে টানলে আগের গান", back1 == first, str(back1))
+    drag(180, 830); same, _ = info(); check("প্রথম গানে ডানে টানলে বদলায় না", same == first, str(same))
+    drag(700, 550, 700); same, _ = info(); shot("S5_short"); check("একটু টানলে ফেরে", same == first, str(same))
+    drag(900, 250); drag(900, 250); third, _ = info(); check("পরপর দুবার", third not in (first, second), str(third))
+    sh("pkill", "-INT", "screenrecord"); rec.wait(); time.sleep(2)
+    subprocess.run(["adb", "pull", "/sdcard/swipe.mp4", f"{OUT}/swipe.mp4"])
+    e = find("এরপর"); ex, ey = center(e)
+    sh("input", "swipe", "540", str(int(int(y) * 1.3)), "540", "300", "300"); time.sleep(2); shot("S6_up")
+    check("ওপরে টানলে তালিকা ওঠে", center(find("এরপর"))[1] < ey - 200); back()
+    sh("input", "swipe", "540", y, "540", "2200", "250"); time.sleep(2); shot("S7_down")
+    check("নিচে টানলে পাতা নামে", find("ভিডিও বন্ধ করুন") is not None)
+
 def main():
+    if os.environ.get("ONLY") == "swipe":
+        sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
+        lang("Menu", "Settings", "বাংলা"); sh("am", "force-stop", PKG)
+        swipe_cover(); finish(); return
     if os.environ.get("ONLY") == "taste":
         sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
         lang("Menu", "Settings", "বাংলা")
