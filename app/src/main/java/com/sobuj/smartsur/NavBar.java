@@ -39,7 +39,8 @@ final class NavBar extends LinearLayout {
     void show(int index, int[] on, int[] off) {
         this.on = on;
         this.off = off;
-        boolean moved = index != selected;
+        boolean moved = index != selected && index >= 0 && selected >= 0;
+        if (selected < 0 && index >= 0) x = -1;
         selected = index;
         over = -1;
         if (moved && x >= 0) {
@@ -91,6 +92,7 @@ final class NavBar extends LinearLayout {
             if (icon == null) continue;
             boolean lit = k == (i < 0 ? selected : i);
             Ui.tint(icon, lit ? on[k] : off[k], lit ? Ui.TEXT : Ui.SUB);
+            ((android.widget.TextView) ((LinearLayout) getChildAt(k)).getChildAt(1)).setTextColor(lit ? Ui.TEXT : Ui.SUB);
             float s = i >= 0 && k == i ? 1.3f : 1;
             icon.animate().scaleX(s).scaleY(s).setDuration(180).setInterpolator(new OvershootInterpolator(2)).start();
         }
@@ -106,7 +108,7 @@ final class NavBar extends LinearLayout {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 getParent().requestDisallowInterceptTouchEvent(true);
-                if (x < 0) x = center(selected);
+                if (x < 0 || selected < 0 && big == 0) x = selected < 0 ? px : center(selected);
                 growTo(1);
                 slideTo(px);
                 hover(at(px));
@@ -130,15 +132,15 @@ final class NavBar extends LinearLayout {
             case MotionEvent.ACTION_CANCEL:
                 growTo(0);
                 hover(-1);
-                slideTo(center(selected));
+                if (selected >= 0) slideTo(center(selected));
                 break;
         }
         return true;
     }
 
     @Override protected void onDraw(Canvas c) {
-        if (getChildCount() == 0) return;
-        if (x < 0) x = center(selected);
+        if (getChildCount() == 0 || selected < 0 && big == 0) return;
+        if (x < 0) x = center(Math.max(0, selected));
         float half = cell() / 2 + Ui.dp(8) * big + stretch / 2;
         float h = (getHeight() - getPaddingTop() - getPaddingBottom()) / 2f + Ui.dp(10) * big - stretch * .08f;
         float y = getHeight() / 2f;

@@ -338,6 +338,7 @@ public class MainActivity extends Activity {
         dock.addView(mini, Ui.lp(-1, -2, 0, 0, 0, 8));
         nav = new NavBar(this);
         dock.setClipChildren(false);
+        dock.setClipToPadding(false);
         main.setClipChildren(false);
         nav.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
         android.graphics.drawable.GradientDrawable ng = Ui.round(Ui.BAR, 34);
@@ -369,7 +370,7 @@ public class MainActivity extends Activity {
         nav.removeAllViews();
         int cur = stack.get(0).root;
         int[] lit = new int[NAV.length], dim = new int[NAV.length];
-        int sel = 0;
+        int sel = -1;   // বারে নেই এমন পাতায় গোলক থাকে না
         for (int n = 0; n < NAV.length; n++) {
             int id = NAV[n];
             lit[n] = ICONS[id];
