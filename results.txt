@@ -1,0 +1,13 @@
+ok    নিচের বারে Radio নেই 
+ok    প্লেলিস্টের তালিকা আসে 
+ok    sign in ছাড়া প্লেলিস্ট রাখা যায় না 
+ok    বাছাই অনুযায়ী সাজেশন 
+ok    অ্যাকাউন্ট পাতা 
+ok    sign in ছাড়া like দেওয়া যায় না 
+ok    আটকানো like পরে বসে ও server-এ যায় ['content://media/external/audio/media/1000000022']
+ok    বাছাই অ্যাকাউন্টে জমা ['Arijit Singh', 'Habib Wahid']['romantic bangla songs']
+ok    ইমেইল দেখায় 
+ok    নতুন like সঙ্গে সঙ্গে server-এ ['content://media/external/audio/media/1000000022', 'content://media/external/audio/media/1000000019']
+ok    নতুন ফোনে like ফেরে 
+ok    নতুন ফোনে বাছাই ফেরে 
+ok    কোনো crash নেই 
