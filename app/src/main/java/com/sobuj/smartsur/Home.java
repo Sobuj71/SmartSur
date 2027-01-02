@@ -69,7 +69,6 @@ final class Home {
         } else {
             section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + "|" + Calendar.getInstance().get(Calendar.HOUR_OF_DAY), this::hero);
             section(() -> "chips", this::chips);
-            section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + Store.num(a, "queue_p", 0) / 1000, this::dial);
             List<String> artists = Taste.artists(a), cats = Taste.cats(a);
             if (artists.isEmpty() && cats.isEmpty()) {
                 section(() -> "taste", this::ask);
@@ -79,6 +78,7 @@ final class Home {
                 String mine = L.s("Made for you", "আপনার পছন্দে");
                 fetch(mine, () -> Taste.mix(app()), (s, l) -> picks(s, mine, l));
             }
+            section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + Store.num(a, "queue_p", 0) / 1000, this::dial);
             section(() -> "" + Store.strings(a, "yt_lists").size(), this::savedLists);
             String liked = Taste.likedSong(a);
             if (!liked.isEmpty()) tracksOnline(L.s("More like your likes", "আপনার like-এর মতো"), () -> Taste.related(liked));

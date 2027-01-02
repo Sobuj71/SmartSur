@@ -557,11 +557,11 @@ def perf():
     frames("হোম সরানো", lambda: (fling(1700, 500), fling(1700, 500), fling(500, 1700), fling(500, 1700)), 3)
     menu("ফোনের গান"); time.sleep(2)
     frames("গানের তালিকা", lambda: (fling(1800, 400), fling(1800, 400), fling(400, 1800), fling(400, 1800)), 3)
-    spots = {t: center(find(t, True)) for t in ("হোম", "রেডিও", "আবিষ্কার", "লাইব্রেরি")}
+    spots = {t: center(find(t, True)) for t in ("হোম", "বাছাই", "আবিষ্কার", "অ্যাকাউন্ট")}
     def go(t):
         sh("input", "tap", *map(str, spots[t])); time.sleep(2)
     for t in spots: go(t)
-    frames("পাতা বদল", lambda: [go(t) for t in ("হোম", "রেডিও", "আবিষ্কার", "লাইব্রেরি")], 3)
+    frames("পাতা বদল", lambda: [go(t) for t in ("হোম", "বাছাই", "আবিষ্কার", "অ্যাকাউন্ট")], 3)
 
 def position():
     m = re.search(r"SmartSur.*?state=PlaybackState \{.*?position=(\d+)", sh("dumpsys", "media_session"), re.S)
@@ -569,7 +569,7 @@ def position():
 
 def extras():
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
-    tap("লাইব্রেরি", 2, True); tap("গান"); tap("Blue Morning", 4)
+    tap("মেনু"); tap("ফোনের গান", 2, True); tap("গান"); tap("Blue Morning", 4)
     tap("player খুলুন", 2); shot("X1_player"); tap("তালিকা খুলুন", 1.5)
     before = sum(1 for n in nodes() if n.get("content-desc") == "queue থেকে সরান")
     tap("queue থেকে সরান", .2); shot("X2_removed")
@@ -614,7 +614,7 @@ def premium():
     menu("হোম"); start(); shot("P01_home")
     sh("input", "swipe", "500", "1800", "500", "700"); time.sleep(2); shot("P02_home_more")
     menu("আবিষ্কার"); time.sleep(5); shot("P08_explore")
-    menu("রেডিও"); time.sleep(6); shot("P09_radio")
+    menu("বাছাই"); time.sleep(6); shot("P09_taste")
     tap("খুঁজুন"); time.sleep(2); shot("P10_search"); back(); back()
     menu("সেটিংস"); time.sleep(2); shot("P11_settings")
     tap("মেনু") if find("মেনু") is not None else None
@@ -675,16 +675,18 @@ def taste():
     check("নিচের বারে Radio নেই", find("রেডিও") is None and find("বাছাই") is not None and find("অ্যাকাউন্ট") is not None)
     tap("বাছাই", 12, True); shot("T2_picker_singers")
     tap("Arijit Singh"); tap("Habib Wahid"); shot("T3_picker_picked")
-    for _ in range(8):
-        if find("রোমান্টিক") is not None: break
-        down()
-    down(); shot("T4_picker_categories"); tap("রোমান্টিক")
-    for _ in range(3): down()
-    time.sleep(6); shot("T5_picker_playlists")
+    def reach(s, n=10):
+        for _ in range(n):
+            x = find(s)
+            if x is not None and center(x)[1] < 1950: return True
+            down()
+        return False
+    reach("রোমান্টিক"); shot("T4_picker_categories"); tap("রোমান্টিক")
+    time.sleep(6); reach("প্লেলিস্ট রাখুন"); shot("T5_picker_playlists")
     n = find("প্লেলিস্ট রাখুন"); check("প্লেলিস্টের তালিকা আসে", n is not None)
     if n is not None:
         tap("প্লেলিস্ট রাখুন"); check("sign in ছাড়া প্লেলিস্ট রাখা যায় না", find("অ্যাকাউন্টে sign in করুন") is not None); tap("পরে")
-    tap("হোম", 18, True); shot("T6_home_after"); check("বাছাই অনুযায়ী সাজেশন", find("আপনার পছন্দে") is not None)
+    tap("হোম", 18, True); shot("T6_home_after"); check("বাছাই অনুযায়ী সাজেশন", reach("আপনার পছন্দে", 3)); time.sleep(3); shot("T6b_home_mix")
     for i in range(3): down(); time.sleep(2); shot(f"T7_home_after_{i}")
     start(); tap("অ্যাকাউন্ট", 3, True); shot("T8_account_signed_out"); check("অ্যাকাউন্ট পাতা", find("Sign in বা নতুন অ্যাকাউন্ট") is not None)
     tap("ফোনের গান", 3); shot("T9_phone_songs"); tap("Night Drive", 3); tap("player খুলুন", 2, True); tap("পছন্দ", 2)
@@ -767,7 +769,7 @@ def everything():
     tap("বাংলাদেশ", 6)
     check("আবিষ্কার পাতায় YouTube তালিকা", song_rows())
     tap("মেনু"); shot("02_menu"); back()
-    tap("লাইব্রেরি", 2, True); tabs_start(); time.sleep(1); tap("গান"); shot("03_songs")
+    tap("মেনু"); tap("ফোনের গান", 2, True); tabs_start(); time.sleep(1); tap("গান"); shot("03_songs")
     check("কল রেকর্ডিং লুকানো", find("+8801700000000_20260912_152008") is None)
     tap("অ্যালবাম"); shot("04_albums")
     tap("শিল্পী"); shot("05_artists")
