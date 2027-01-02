@@ -51,8 +51,8 @@ public class MainActivity extends Activity {
         return new String[]{L.s("Home", "হোম"), L.s("Explore", "আবিষ্কার"), L.s("Phone songs", "ফোনের গান"), L.s("Taste", "বাছাই"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
             L.s("Settings", "সেটিংস"), L.s("Account", "অ্যাকাউন্ট")};
     }
-    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_explore, R.drawable.ic_library, R.drawable.ic_playlist_add, R.drawable.ic_heart,
-            R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune, R.drawable.ic_person};
+    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_explore, R.drawable.ic_library, R.drawable.ic_playlist_add_on, R.drawable.ic_heart,
+            R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune, R.drawable.ic_person_on};
     private static final int[] QUIET = {R.drawable.ic_home_off, R.drawable.ic_explore_off, R.drawable.ic_library_off, R.drawable.ic_playlist_add,
             0, 0, 0, 0, 0, R.drawable.ic_person};   // নিচের বারে বন্ধ অবস্থা
     private static final List<Integer> past = new ArrayList<>();   // Back চাপলে যে পাতাগুলোয় ফেরা
@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
     private boolean loaded = false, restored = false;
     private Runnable onService;
 
-    private LinearLayout nav;
+    private NavBar nav;
     private LinearLayout topBar, mini;
     private FrameLayout content;
     private View miniLine;
@@ -336,7 +336,9 @@ public class MainActivity extends Activity {
         LinearLayout dock = Ui.col(this);
         dock.setPadding(Ui.dp(12), Ui.dp(4), Ui.dp(12), Ui.dp(10));
         dock.addView(mini, Ui.lp(-1, -2, 0, 0, 0, 8));
-        nav = Ui.row(this);
+        nav = new NavBar(this);
+        dock.setClipChildren(false);
+        main.setClipChildren(false);
         nav.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
         android.graphics.drawable.GradientDrawable ng = Ui.round(Ui.BAR, 34);
         ng.setStroke(Ui.dp(1), Ui.alpha(Ui.TEXT, 20));
@@ -366,7 +368,13 @@ public class MainActivity extends Activity {
         nav.setVisibility(top().ownBar ? View.GONE : View.VISIBLE);   // খোঁজার সময় keyboard-এর জায়গা লাগে
         nav.removeAllViews();
         int cur = stack.get(0).root;
-        for (int id : NAV) {
+        int[] lit = new int[NAV.length], dim = new int[NAV.length];
+        int sel = 0;
+        for (int n = 0; n < NAV.length; n++) {
+            int id = NAV[n];
+            lit[n] = ICONS[id];
+            dim[n] = QUIET[id];
+            if (id == cur) sel = n;
             boolean on = id == cur;
             LinearLayout c = Ui.col(this);
             c.setGravity(Gravity.CENTER);
@@ -376,11 +384,11 @@ public class MainActivity extends Activity {
             TextView name = Ui.oneLine(Ui.text(this, menu()[id], 11, on ? Ui.TEXT : Ui.SUB, true));
             name.setGravity(Gravity.CENTER);
             c.addView(name, Ui.lp(-1, -2, 0, 3, 0, 0));
-            c.setBackground(Ui.ripple(on ? Ui.plate(Ui.alpha(Ui.TEXT, Ui.light ? 20 : 34), 28) : null, 28));
-            c.setSelected(on);
+                        c.setSelected(on);
             c.setOnClickListener(v -> { if (id != stack.get(0).root || stack.size() > 1) openRoot(id); else toTop(top().view); });
             nav.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(54), 1f));
         }
+        nav.show(sel, lit, dim);
     }
 
     /** sign in করা থাকলে নিজের ছবি, নাহলে মানুষের চিহ্ন। */
@@ -1838,14 +1846,19 @@ public class MainActivity extends Activity {
         LinearLayout r = Ui.row(this);
         r.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(16), Ui.dp(12));
         r.setMinimumHeight(Ui.dp(68));
-        if (mark != 0) r.addView(Ui.badge(this, mark, false), Ui.lp(Ui.dp(44), Ui.dp(44), 0, 0, 14, 0));
+        int kind = mark;
+        ImageView badge = kind == 0 ? null : Ui.badge(this, kind, false);
+        if (badge != null) r.addView(badge, Ui.lp(Ui.dp(44), Ui.dp(44), 0, 0, 14, 0));
         mark = 0;
         LinearLayout t = Ui.col(this);
         t.addView(Ui.text(this, name, 16, Ui.TEXT, true));
         if (sub != null) t.addView(Ui.text(this, sub, 13, Ui.SUB, false), Ui.lp(-1, -2, 0, 4, 12, 0));
         r.addView(t, Ui.grow());
         if (end != null) r.addView(end);
-        if (act != null) r.setOnClickListener(v -> act.run());
+        if (act != null) r.setOnClickListener(v -> {
+            if (badge != null) Anim.play(badge, kind);
+            act.run();
+        });
         c.addView(r, Ui.lp(-1, -2, 0, c.getChildCount() == 0 ? 0 : 3, 0, 0));
         corners(c);
     }

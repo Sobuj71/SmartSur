@@ -792,7 +792,51 @@ def glass():
     tour("G")
     start(); style("সাধারণ"); shot("Z_classic_again")
 
+def kivo():
+    """নতুন আইকন আর নড়াচড়া: ছবি আর পর্দার রেকর্ড।"""
+    def start(wait=10):
+        sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(wait)
+    def record(name, acts):
+        p = subprocess.Popen(["adb", "shell", "screenrecord", "--bit-rate", "6000000", "--time-limit", "60", f"/sdcard/{name}.mp4"])
+        time.sleep(2)
+        acts()
+        sh("pkill", "-INT", "screenrecord"); p.wait(); time.sleep(2)
+        subprocess.run(["adb", "pull", f"/sdcard/{name}.mp4", f"{OUT}/{name}.mp4"])
+    def spot(s):
+        x, y = center(find(s, True)); return str(x), str(y)
+    start(); menu("সেটিংস"); tap("ধরন", 1.5); tap("কাঁচ (Glass)", 5)
+    start(14); shot("K1_home")
+    home, acct = spot("হোম"), spot("অ্যাকাউন্ট")
+    def bar():
+        sh("input", "swipe", *home, *acct, "3000"); time.sleep(2)
+        sh("input", "swipe", *acct, *home, "3000"); time.sleep(2)
+        for s in ("আবিষ্কার", "বাছাই", "অ্যাকাউন্ট", "হোম"): tap(s, 1.5, True)
+    record("K_bar", bar)
+    p = subprocess.Popen(["adb", "shell", "input", "swipe", *home, *acct, "5000"]); time.sleep(2.2); shot("K2_bar_held"); p.wait()
+    menu("আবিষ্কার"); time.sleep(3); shot("K3_explore"); menu("বাছাই"); time.sleep(3); shot("K4_taste")
+    menu("অ্যাকাউন্ট"); time.sleep(2); shot("K5_account"); menu("সেটিংস"); shot("K6_settings"); back()
+    tap("মেনু", 2); shot("K7_sheet"); back()
+    menu("অ্যাকাউন্ট")
+    for _ in range(5):
+        if find("ফোনের গান") is not None: break
+        sh("input", "swipe", "500", "1600", "500", "700", "400"); time.sleep(1)
+    tap("ফোনের গান", 3); shot("K8_songs"); tap("Night Drive", 3); shot("K9_mini"); tap("player খুলুন", 3, True); shot("K10_player")
+    where = {s: spot(s) for s in ("চালান বা থামান", "পরের গান", "আগের গান", "পছন্দ", "এলোমেলো", "বারবার")}
+    def buttons():
+        for s in ("চালান বা থামান", "চালান বা থামান", "পরের গান", "আগের গান", "এলোমেলো", "বারবার", "পছন্দ"):
+            sh("input", "tap", *where[s]); time.sleep(1.6)
+    record("K_player", buttons)
+    shot("K11_player_after")
+
 def main():
+    if os.environ.get("ONLY") == "kivo":
+        sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
+        lang("Menu", "Settings", "বাংলা")
+        try:
+            kivo()
+        except Exception as e:
+            results.append(f"FAIL  পরীক্ষা মাঝপথে থেমেছে: {e!r}")
+        finish(); return
     if os.environ.get("ONLY") == "glass":
         sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
         lang("Menu", "Settings", "বাংলা")
