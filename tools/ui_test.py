@@ -681,9 +681,11 @@ def taste():
         return False
     tap("অ্যাকাউন্ট", 4, True); shot("U1_account_empty")
     tap("শিল্পী যোগ করুন", 14); shot("U2_chooser")
-    tap("Arijit Singh"); shot("U3_picked"); check("বাছার পর 'আরও' গোলা", find("এর মতো আরও শিল্পী") is not None)
-    tap("এর মতো আরও শিল্পী", 12); shot("U4_more")
-    tap("Habib Wahid", 2)
+    def faces(): return [n.get("content-desc") for n in nodes() if n.get("content-desc") and n.get("clickable") == "true"]
+    before = faces(); tap("Arijit Singh", 14); shot("U3_picked"); after = faces()
+    new = [x for x in after if x not in before]
+    check("বাছতেই মিলের নতুন শিল্পী আসে", len(new) > 0, str(new))
+    reach("Habib Wahid"); tap("Habib Wahid", 8)
     tap("খুঁজুন", 1); sh("input", "text", "Warfaze"); time.sleep(8); shot("U5_search")
     n = next((x for x in nodes() if x.get("content-desc") == "Warfaze"), None)
     check("খোঁজায় শিল্পী আসে", n is not None)
@@ -747,7 +749,8 @@ def taste():
     db = sqlite3.connect("/tmp/backup.db"); o = row(); o["fav"] = o["fav"][:1]; o["playlists"] = {"Other Phone": []}
     db.execute("UPDATE backups SET data_json = ?, updated_at = updated_at + 5000 WHERE user_id = (SELECT id FROM users WHERE email = ?)", (json.dumps(o), "me@test.com")); db.commit(); db.close()
     start(20); tap("অ্যাকাউন্ট", 5, True); shot("A4_other_phone")
-    check("অন্য ফোনের বদল এখানে আসে", find("১টি গান") is not None and find("১টি তালিকা") is not None)
+    liked = find("১টি গান") is not None; reach("প্লেলিস্ট")
+    check("অন্য ফোনের বদল এখানে আসে", liked and find("১টি তালিকা") is not None)
     o = row(); check("পুরোনোটা দিয়ে server চাপা পড়ে না", len(o.get("fav", [])) == 1 and "Other Phone" in o.get("playlists", {}), str(o.get("fav")) + str(o.get("playlists")))
 
 def main():
