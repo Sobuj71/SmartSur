@@ -1,0 +1,28 @@
+ok    নিচের বারে Radio নেই 
+ok    বাছতেই মিলের নতুন শিল্পী আসে ['Amaal Mallik', 'Shahid Mallya', 'Yasser Desai', 'Salim Sulaiman Music', 'Md Irfan', 'Sachin-Jigar']
+ok    খোঁজায় শিল্পী আসে 
+ok    ডেইলি মিক্স আসে 
+ok    মিক্স খোলে 
+ok    অ্যাকাউন্টে বাছা শিল্পী 
+ok    শিল্পীর গান খোলে 
+ok    sign in ছাড়া প্লেলিস্ট রাখা যায় না 
+ok    অ্যাকাউন্ট পাতা 
+ok    sign in ছাড়া like দেওয়া যায় না 
+ok    আটকানো like পরে বসে ও server-এ যায় ['content://media/external/audio/media/1000000022']
+ok    বাছাই অ্যাকাউন্টে জমা ['Arijit Singh', 'Habib Wahid', 'Warfaze']['romantic bangla songs']
+ok    ইমেইল দেখায় 
+ok    নতুন like সঙ্গে সঙ্গে server-এ ['content://media/external/audio/media/1000000022', 'content://media/external/audio/media/1000000019']
+ok    নতুন ফোনে like ফেরে 
+ok    নতুন ফোনে বাছাই ফেরে 
+ok    দৈনিক/সাপ্তাহিক/মাসিক আর ব্যাকআপ বোতাম নেই 
+ok    বেরোলে আগের like ও শিল্পী দেখায় না 
+ok    দ্বিতীয় অ্যাকাউন্ট খালি 
+ok    দ্বিতীয়টার server-এ প্রথমটার কিছু নেই {'fav': [], 'taste_artists': [], 'recent': []}
+ok    দ্বিতীয়টার like নিজে থেকে জমা ['content://media/external/audio/media/1000000022']
+ok    শোনা গানও নিজে থেকে জমা ['content://media/external/audio/media/1000000022']
+ok    প্রথমটার server-এর তথ্য অক্ষত ['content://media/external/audio/media/1000000022', 'content://media/external/audio/media/1000000019']
+ok    দৈনিক/সাপ্তাহিক/মাসিক আর ব্যাকআপ বোতাম নেই 
+ok    প্রথম অ্যাকাউন্টের like ও শিল্পী ফেরে 
+ok    অন্য ফোনের বদল এখানে আসে 
+ok    পুরোনোটা দিয়ে server চাপা পড়ে না ['content://media/external/audio/media/1000000022']{'Other Phone': []}
+ok    কোনো crash নেই 
