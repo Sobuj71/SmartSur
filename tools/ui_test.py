@@ -793,6 +793,7 @@ def glass():
 def main():
     if os.environ.get("ONLY") == "glass":
         sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
+        lang("Menu", "Settings", "বাংলা")
         try:
             glass()
         except Exception as e:
