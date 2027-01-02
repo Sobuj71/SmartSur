@@ -65,7 +65,13 @@ final class Taste {
         List<Track> had = cache.get(query);
         if (had != null) return had;
         List<Track> out = new ArrayList<>();
-        for (YTMusicClient.Track t : YTMusicClient.searchSongs(query)) out.add(track(t));
+        try {
+            for (YTMusicClient.Track t : YTMusicClient.searchSongs(query)) out.add(track(t));
+            android.util.Log.i("SmartSurTaste", query + " = " + out.size());
+        } catch (Throwable e) {
+            android.util.Log.i("SmartSurTaste", query + " " + android.util.Log.getStackTraceString(e) + e);
+            throw e;
+        }
         if (!out.isEmpty()) cache.put(query, out);
         return out;
     }
