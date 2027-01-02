@@ -249,7 +249,10 @@ final class Ui {
         }
         if (s != null) r.addView(text(c, s, 14, TEXT, true), lp(-2, -2, res == 0 ? 0 : 8, 0, 0, 0));
         r.setContentDescription(label);
-        r.setOnClickListener(l);
+        r.setOnClickListener(x -> {
+            if (res != 0) Anim.play(r.getChildAt(0), res);
+            l.onClick(x);
+        });
         press(r);
         LinearLayout.LayoutParams p = lp(-2, dp(48));
         p.setMarginEnd(dp(8));
@@ -446,7 +449,11 @@ final class Ui {
         if (l != null) {
             v.setContentDescription(label);
             v.setBackground(ripple(null, 24));
-            v.setOnClickListener(l);
+            v.setTag(res);
+            v.setOnClickListener(x -> {
+                Anim.play(x, x.getTag() instanceof Integer ? (int) x.getTag() : res);
+                l.onClick(x);
+            });
         } else {
             v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
@@ -454,6 +461,10 @@ final class Ui {
     }
 
     static void tint(ImageView v, int res, int color) {
+        // চালান থেকে থামান, ফাঁপা থেকে ভরাট: চিহ্ন বদলালে একবার লাফায়
+        if (v.getTag() instanceof Integer && (int) v.getTag() != res && v.isShown()
+                && (res == R.drawable.ic_play || res == R.drawable.ic_pause || res == R.drawable.ic_heart)) Anim.pop(v);
+        v.setTag(res);
         v.setImageResource(res);
         v.setImageTintList(ColorStateList.valueOf(color));
     }
@@ -686,7 +697,9 @@ final class Ui {
             r.setBackground(ripple(null, 0));
             r.setPadding(dp(20), dp(8), dp(24), dp(8));
             r.setMinimumHeight(dp(60));
-            r.addView(badge(a, icon, on), lp(dp(44), dp(44), 0, 0, 16, 0));
+            ImageView mark = badge(a, icon, on);
+            r.addView(mark, lp(dp(44), dp(44), 0, 0, 16, 0));
+            mark.postDelayed(() -> Anim.play(mark, icon), 120 + 70L * list.getChildCount());
             r.addView(oneLine(text(a, label, 16, on ? ACCENT : TEXT, true)), grow());
             if (value != null) r.addView(text(a, value, 14, SUB, false));
             r.setOnClickListener(v -> { d.dismiss(); act.run(); });

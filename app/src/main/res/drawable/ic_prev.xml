@@ -1,6 +1,5 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#FFFFFFFF" android:pathData="M18.5,6.5v11L9,12z"/>
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M5.5,6v12"/>
+    <path android:pathData="M6 5L6 19Q6 19.1 5.98 19.2Q5.96 19.29 5.92 19.38Q5.89 19.47 5.83 19.56Q5.78 19.64 5.71 19.71Q5.64 19.78 5.56 19.83Q5.47 19.89 5.38 19.92Q5.29 19.96 5.2 19.98Q5.1 20 5 20Q4.9 20 4.8 19.98Q4.71 19.96 4.62 19.92Q4.53 19.89 4.44 19.83Q4.36 19.78 4.29 19.71Q4.22 19.64 4.17 19.56Q4.11 19.47 4.08 19.38Q4.04 19.29 4.02 19.2Q4 19.1 4 19L4 5Q4 4.9 4.02 4.8Q4.04 4.71 4.08 4.62Q4.11 4.53 4.17 4.44Q4.22 4.36 4.29 4.29Q4.36 4.22 4.44 4.17Q4.53 4.11 4.62 4.08Q4.71 4.04 4.8 4.02Q4.9 4 5 4Q5.1 4 5.2 4.02Q5.29 4.04 5.38 4.08Q5.47 4.11 5.56 4.17Q5.64 4.22 5.71 4.29Q5.78 4.36 5.83 4.44Q5.89 4.53 5.92 4.62Q5.96 4.71 5.98 4.8Q6 4.9 6 5ZM19.14 19.77Q19.75 19.46 19.75 18.5L19.75 5.5Q19.75 4.54 19.14 4.23Q18.53 3.91 17.75 4.47L8.87 10.81Q8.16 11.32 8.16 12Q8.16 12.68 8.87 13.19L17.75 19.53Q18.53 20.09 19.14 19.77Z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd"/>
 </vector>
