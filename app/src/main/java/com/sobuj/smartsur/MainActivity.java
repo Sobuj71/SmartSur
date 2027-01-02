@@ -129,6 +129,7 @@ public class MainActivity extends Activity {
         t0 = android.os.SystemClock.elapsedRealtime();
         Ui.init(this);
         Backup.watch(this);
+        Taste.init(this);
         backdrop = new Ui.Backdrop();
         getWindow().setBackgroundDrawable(backdrop);
         getWindow().setStatusBarColor(0);

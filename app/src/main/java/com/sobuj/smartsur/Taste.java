@@ -42,6 +42,10 @@ final class Taste {
 
     static void forget() { cache.clear(); }
 
+    private static Context app;   // YouTube Music না দিলে YouTube-এ খোঁজার জন্য
+
+    static void init(Context c) { app = c.getApplicationContext(); }
+
     // ---------- সাজেশন ----------
 
     private static Track track(YTMusicClient.Track t) {
@@ -54,14 +58,12 @@ final class Taste {
         List<Track> had = cache.get(query);
         if (had != null) return had;
         List<Track> out = new ArrayList<>();
-        for (int i = 0; i < 2 && out.isEmpty(); i++) {   // প্রথমবার না এলে আরেকবার
-            try {
-                for (YTMusicClient.Track t : YTMusicClient.searchSongs(query)) out.add(track(t));
-            } catch (Exception e) {
-                if (i == 1) throw e;
-                Thread.sleep(1500);
-            }
+        try {
+            for (YTMusicClient.Track t : YTMusicClient.searchSongs(query)) out.add(track(t));
+        } catch (Exception e) {
+            // নিচে YouTube-এর খোঁজ
         }
+        if (out.isEmpty() && app != null) out.addAll(YouTube.search(app, query + " songs", "").tracks);
         if (!out.isEmpty()) cache.put(query, out);
         return out;
     }
