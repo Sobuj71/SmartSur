@@ -65,6 +65,9 @@ final class VideoPage {
     private final MainActivity a;
     private final TextView title, sub, note, now, total, count, audioBtn;
     private final ImageView heart, play, repeat, shuffle, art, artBg;
+    private final ImageView before, after;   // আগের আর পরের গানের ছবি, পাশে টানলে আসে
+    private float side = 0;   // ছবি পাশে কতটা সরেছে
+    private android.animation.ValueAnimator sideAnim;
     private final FrameLayout audioHero;
     private final WaveView wave;
     private final WaveBar seek;
@@ -110,7 +113,7 @@ final class VideoPage {
         bar.addView(Ui.icon(a, R.drawable.ic_cast, Ui.TEXT, L.s("Cast", "টিভিতে দেখান"), v -> Dialogs.system(a, android.provider.Settings.ACTION_CAST_SETTINGS)), sq(48));
         audioOnly = true;
         page.addView(bar, Ui.lp(-1, Ui.dp(BAR)));
-        bar.setOnTouchListener(new Hold());
+        bar.setOnTouchListener(new Hold(false));
         mid = Ui.col(a);
 
         // Hero slot: video stage sits on top in Video mode; audioHero shows in Audio-only mode
@@ -121,22 +124,26 @@ final class VideoPage {
         artBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
         View shade = new View(a);
 
-        art = new ImageView(a);
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Ui.clip(art, 22);
-        art.setElevation(Ui.dp(10));
+        art = cover(a);
+        before = cover(a);
+        after = cover(a);
+        audioHero.addView(before, Ui.frame(0, 0, Gravity.CENTER));
+        audioHero.addView(after, Ui.frame(0, 0, Gravity.CENTER));
         audioHero.addView(art, Ui.frame(0, 0, Gravity.CENTER));
         wave = new WaveView(a);
         audioHero.setVisibility(View.GONE);
         heroSlot.addView(audioHero, Ui.fill());
         page.addView(heroSlot, new LinearLayout.LayoutParams(-1, 0, 1f));   // ভিডিও ঠিক বারের নিচে, ফাঁকা ছাড়া
-        heroSlot.setOnTouchListener(new Hold());
+        heroSlot.setOnTouchListener(new Hold(true));
         heroSlot.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> {
             int side = Math.min(x - l - Ui.dp(40), y - t - Ui.dp(12));
             if (side > 0 && art.getLayoutParams().width != side) {
-                art.getLayoutParams().width = side;
-                art.getLayoutParams().height = side;
-                art.post(art::requestLayout);
+                for (ImageView c : new ImageView[]{art, before, after}) {
+                    c.getLayoutParams().width = side;
+                    c.getLayoutParams().height = side;
+                    c.post(c::requestLayout);
+                }
+                art.post(() -> sideTo(this.side));
             }
             if (y - t != ob - ot) view.post(this::place);
         });
@@ -161,7 +168,7 @@ final class VideoPage {
         names.addView(title, Ui.lp(-1, -2));
         names.addView(sub, Ui.lp(-1, -2, 0, 2, 0, 0));
         nr.addView(names, Ui.grow());
-        nr.setOnTouchListener(new Hold());
+        nr.setOnTouchListener(new Hold(false));
         likes = Ui.text(a, "", 13, Ui.SUB, true);
         likes.setVisibility(View.GONE);
         heart = Ui.flat(a, R.drawable.ic_heart_off, L.s("Favorite video", "ভিডিও পছন্দ"), v -> a.toggleFav(current()));
@@ -229,7 +236,7 @@ final class VideoPage {
         view.addView(panel, pp);
         view.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::place); });
         LinearLayout head = Ui.col(a);
-        head.setOnTouchListener(new Hold());
+        head.setOnTouchListener(new Hold(false));
         head.setOnClickListener(v -> listTo(listAt > .5f ? 0 : 1, 0));
         panel.addView(head);
         // Queue Header
@@ -240,7 +247,7 @@ final class VideoPage {
             int k = i;
             TextView t = Ui.oneLine(Ui.text(a, tn[i], 14, Ui.SUB, true));
             t.setGravity(Gravity.CENTER);
-            t.setOnTouchListener(new Hold());
+            t.setOnTouchListener(new Hold(false));
             t.setOnClickListener(v -> {
                 boolean same = tab == k, open = listAt > .5f;
                 pick(k);
@@ -263,7 +270,7 @@ final class VideoPage {
         ImageView keep = Ui.flat(a, R.drawable.ic_playlist_add, L.s("Save video to playlist", "ভিডিও প্লেলিস্টে রাখুন"), v -> Dialogs.addTo(a, current()));
         ImageView upNext = Ui.flat(a, R.drawable.ic_playlist, L.s("Video queue", "ভিডিওর তালিকা"), v -> { pick(0); listTo(1, 0); });
         dock = Ui.dock(a, talkSlot, nap, keep, upNext);
-        for (View v : new View[]{talkSlot, talkBtn, nap, keep, upNext}) v.setOnTouchListener(new Hold());
+        for (View v : new View[]{talkSlot, talkBtn, nap, keep, upNext}) v.setOnTouchListener(new Hold(false));
         FrameLayout both = new FrameLayout(a);
         both.addView(tr, Ui.frame(-1, Ui.dp(PEEK - 20), Gravity.CENTER_VERTICAL));
         both.addView(dock, Ui.frame(-1, -2, Gravity.CENTER_VERTICAL));
@@ -395,21 +402,91 @@ final class VideoPage {
         a.bars(1 - y / Math.max(1, a.root.getHeight()), tint.top);
     }
 
-    /** নিচে টানলে ভিডিওসহ পাতা নামে, ওপরে টানলে তালিকা ওঠে। */
+    private static ImageView cover(MainActivity a) {
+        ImageView v = new ImageView(a);
+        v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        Ui.clip(v, 22);
+        v.setElevation(Ui.dp(10));
+        return v;
+    }
+
+    // ---------- ছবি পাশে টেনে গান বদলানো ----------
+
+    /** d: -১ আগের গান, ১ পরের গান। না থাকলে null। */
+    private Track beside(int d) {
+        int i = index + d;
+        return index >= 0 && i >= 0 && i < queue.size() ? queue.get(i) : null;
+    }
+
+    private void sideTo(float x) {
+        side = x;
+        float step = art.getLayoutParams().width + Ui.dp(16);
+        art.setTranslationX(x);
+        before.setTranslationX(x - step);
+        after.setTranslationX(x + step);
+    }
+
+    /** পাশের দুই ছবি আগেই এনে রাখা, যাতে টানার সময় ফাঁকা না থাকে। */
+    private void peek() {
+        peek(before, beside(-1));
+        peek(after, beside(1));
+    }
+
+    private void peek(ImageView v, Track t) {
+        String k = t == null ? "" : t.key();
+        if (k.equals(v.getTag())) return;
+        v.setTag(k);
+        v.setImageBitmap(null);
+        v.setVisibility(t == null ? View.INVISIBLE : View.VISIBLE);
+        if (t != null) Art.load(a, t, 1080, b -> { if (k.equals(v.getTag())) v.setImageBitmap(b); });
+    }
+
+    /** যথেষ্ট টানলে বা ছুড়লে আগের/পরের গান; নইলে ছবি জায়গায় ফেরে। */
+    private void swiped(float d, float v) {
+        float w = view.getWidth(), step = art.getWidth() + Ui.dp(16);
+        boolean far = Math.abs(d) > w * .24f || Math.abs(v) > Ui.dp(700) && Math.signum(v) == Math.signum(d);
+        int dir = d < 0 ? 1 : -1;
+        Track to = far ? beside(dir) : null, was = current();
+        float end = to == null ? 0 : -dir * step;
+        sideAnim = slide(sideAnim, side, end, Math.abs(end - side), v, this::sideTo);
+        if (to == null) return;
+        sideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator x) {
+                // এর মধ্যে গান বা তালিকা বদলে গেলে আর কিছু নয়
+                boolean same = current() == was && beside(dir) == to;
+                if (same) art.setImageDrawable((dir > 0 ? after : before).getDrawable());   // পুরোনো ছবি যেন এক ঝলকও না ফেরে
+                sideTo(0);
+                if (same) go(index + dir);
+            }
+        });
+    }
+
+    /** নিচে টানলে ভিডিওসহ পাতা নামে, ওপরে টানলে তালিকা ওঠে, ছবি পাশে টানলে গান বদলায়। */
     private final class Hold extends Drag {
+        private final boolean picture;
         private float from;
         private boolean down;
+
+        Hold(boolean picture) { this.picture = picture; }
+
+        private boolean swipes() { return picture && big && audioOnly && listAt == 0; }
 
         @Override void start(boolean side) {
             if (listAnim != null) listAnim.cancel();
             if (moveAnim != null) moveAnim.cancel();
             view.animate().cancel();
+            if (sideAnim != null) sideAnim.end();   // আগের টানা শেষ করে তবে নতুনটা
             from = listAt;
             down = false;
         }
 
         @Override void to(float d, boolean side) {
-            if (side || !big) return;
+            if (side) {
+                // ওদিকে গান না থাকলে ছবি অল্পই সরে
+                if (swipes()) sideTo(beside(d < 0 ? 1 : -1) == null ? d * .25f : d);
+                return;
+            }
+            if (!big) return;
             down = d > 0 && from == 0;
             if (down) {
                 shift(d);
@@ -421,7 +498,11 @@ final class VideoPage {
         }
 
         @Override void end(float d, float v, boolean side) {
-            if (side || !big) return;
+            if (side) {
+                if (swipes()) swiped(d, v);
+                return;
+            }
+            if (!big) return;
             if (down) {
                 if (v > Ui.dp(700) || d > view.getHeight() * .28f && v > -Ui.dp(300)) minimize();
                 else moveAnim = slide(moveAnim, view.getTranslationY(), 0, view.getTranslationY(), v, VideoPage.this::shift);
@@ -929,6 +1010,7 @@ final class VideoPage {
         near.adapter.notifyDataSetChanged();
         showNext();
         list.changed();
+        peek();
         a.refreshPlayer();
     }
 
