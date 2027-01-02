@@ -163,6 +163,13 @@ final class Taste {
         return out;
     }
 
+    /** রাখা YouTube প্লেলিস্টের সংখ্যা (যেগুলো এখনো দেখানো যায়)। */
+    static int savedLists(Context c) {
+        int n = 0;
+        for (String j : Store.strings(c, "yt_lists")) if (YouTube.Playlist.from(j) != null) n++;
+        return n;
+    }
+
     // ---------- বাছাই পাতা ----------
 
     static View view(MainActivity a) {

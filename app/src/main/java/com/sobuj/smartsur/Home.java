@@ -89,7 +89,6 @@ final class Home {
             section(() -> Library.version + recent(12), this::again);
             for (String q : cats.subList(0, Math.min(4, cats.size()))) tracksOnline(Taste.catName(q), () -> Taste.songs(q));
             lists(L.s("Bangla hits", "বাংলা হিট"), () -> YouTube.playlists(app(), "bangla hit songs playlist"));
-            if (Account.on(a)) lists(L.s("My YouTube playlists", "আমার YouTube প্লেলিস্ট"), () -> YouTube.myPlaylists(app()));
             lists(L.s("90s Hindi", "নব্বইয়ের হিন্দি"), () -> YouTube.playlists(app(), "90s bollywood hits playlist"));
         }
 

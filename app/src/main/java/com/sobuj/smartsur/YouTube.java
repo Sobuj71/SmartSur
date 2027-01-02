@@ -77,8 +77,9 @@ final class YouTube {
         static Playlist from(String j) {
             try {
                 JSONObject o = new JSONObject(j);
+                if (o.optBoolean("m")) return null;   // আগে Google sign in দিয়ে রাখা তালিকা আর খোলা যায় না
                 return new Playlist(o.getString("id"), o.optString("t"), o.optString("c"),
-                        o.optString("i"), o.optInt("n"), o.optBoolean("m"));
+                        o.optString("i"), o.optInt("n"), false);
             } catch (org.json.JSONException e) {
                 return null;
             }
@@ -147,54 +148,7 @@ final class YouTube {
     static Page playlist(Context c, Playlist p, String token) throws Exception {
         String url = API + "playlistItems?part=contentDetails&maxResults=50&playlistId="
                 + URLEncoder.encode(p.id, "UTF-8") + page(token);
-        return videos(c, p.mine ? own(c, url) : cached(c, url, 12 * HOUR), "contentDetails");
-    }
-
-    // ---------- sign in করা account ----------
-
-    /** নিজের account-এর তথ্য; ফোনে জমা রাখা হয় না। */
-    private static JSONObject own(Context c, String url) throws Exception {
-        try {
-            return get(c, url, Account.token(c));
-        } catch (Unauthorized e) {
-            Account.expire(c);
-            return get(c, url, Account.token(c));
-        }
-    }
-
-    /** নাম ও ছবি। account-এ YouTube channel না থাকলে নাম খালি থাকে। */
-    static void loadProfile(Context c) throws Exception {
-        JSONArray it = own(c, API + "channels?part=snippet&mine=true").optJSONArray("items");
-        if (it != null && it.length() > 0) {
-            JSONObject sn = it.getJSONObject(0).getJSONObject("snippet");
-            Store.setStr(c, "yt_name", plain(sn.optString("title")));
-            Store.setStr(c, "yt_pic", thumb(sn));
-        }
-    }
-
-    static List<Playlist> myPlaylists(Context c) throws Exception {
-        List<Playlist> out = new ArrayList<>();
-        JSONArray it = own(c, API + "playlists?part=snippet,contentDetails&mine=true&maxResults=50").optJSONArray("items");
-        for (int i = 0; it != null && i < it.length(); i++) {
-            JSONObject o = it.getJSONObject(i), sn = o.getJSONObject("snippet");
-            out.add(new Playlist(o.getString("id"), plain(sn.optString("title")), L.s("My playlists", "আমার প্লেলিস্ট"), thumb(sn),
-                    o.getJSONObject("contentDetails").optInt("itemCount"), true));
-        }
-        return out;
-    }
-
-    /** subscribe করা channel; প্রতিটির সব ভিডিও "UU…" নামের প্লেলিস্টে থাকে। */
-    static List<Playlist> subscriptions(Context c) throws Exception {
-        List<Playlist> out = new ArrayList<>();
-        JSONArray it = own(c, API + "subscriptions?part=snippet&mine=true&order=relevance&maxResults=50").optJSONArray("items");
-        for (int i = 0; it != null && i < it.length(); i++) {
-            JSONObject sn = it.getJSONObject(i).getJSONObject("snippet");
-            String id = sn.getJSONObject("resourceId").optString("channelId");
-            if (id.startsWith("UC")) {
-                out.add(new Playlist("UU" + id.substring(2), plain(sn.optString("title")), L.s("New videos", "নতুন ভিডিও"), thumb(sn), 0));
-            }
-        }
-        return out;
+        return videos(c, cached(c, url, 12 * HOUR), "contentDetails");
     }
 
     /** search খরচে বেশি (১০০ unit), তাই ফল এক দিন ফোনে রাখা হয়। */

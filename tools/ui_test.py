@@ -92,14 +92,6 @@ def finish():
     open(f"{OUT}/results.txt", "w").write("\n".join(results))
     print("\n".join(results)); print(crash[:6000])
 
-def signin():
-    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
-    menu("সেটিংস"); sh("input", "swipe", "500", "1900", "500", "300"); time.sleep(1.5); shot("32b_settings")
-    menu("আমার YouTube"); shot("33_signin")
-    check("Sign in বোতাম", find("Google দিয়ে sign in") is not None)
-    tap("Google দিয়ে sign in", 10); shot("34_signin_pressed")
-    back(); time.sleep(2); shot("35_signin_back")
-
 CONTENT = ("নদীর ধারে", "বৃষ্টির শব্দ", "শেষ বিকেল", "পরীক্ষা শিল্পী", "গ্রামের পথ", "Language / ভাষা", "বাংলা")
 
 def english_only(page):
@@ -114,7 +106,7 @@ def language():
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
     check("প্রথমবার English", find("Explore") is not None)
     shot("L1_home_en")   # হোমে অনলাইন গানের বাংলা নাম থাকে
-    for item in ["Explore", "Phone songs", "Taste", "Account", "Favorites", "Playlists", "History", "My YouTube", "Settings"]:
+    for item in ["Explore", "Phone songs", "Taste", "Account", "Favorites", "Playlists", "History", "Settings"]:
         if item not in NAV: tap("Menu")
         tap(item, 7 if item == "Taste" else 2, True); shot("L2_" + item.replace(" ", "_") + "_en"); english_only(item) if item != "Explore" else None
     sh("input", "swipe", "500", "1900", "500", "300"); time.sleep(1.5); shot("L3_settings2_en"); english_only("Settings নিচে")
@@ -639,7 +631,6 @@ def premium():
     n = next((x for x in nodes() if x.get("text", "").startswith("প্লেলিস্ট •")), None)
     if n is not None: x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); shot("M08_yt_playlist")
     start(); menu("প্লেলিস্ট"); shot("M09_my_playlists")
-    start(); tap("মেনু"); tap("আমার YouTube", 3, True); shot("M10_signin")
     start(8); look(); start(8); smooth(); start(8); back_test()
 
 def cover():
@@ -772,9 +763,16 @@ def glass():
         frames(f"{tag} home scroll")
         menu("আবিষ্কার"); time.sleep(3); shot(f"{tag}2_explore")
         menu("বাছাই"); time.sleep(5); shot(f"{tag}3_taste")
-        menu("অ্যাকাউন্ট"); time.sleep(2); shot(f"{tag}4_account")
-        menu("সেটিংস"); shot(f"{tag}5_settings"); back()
-        tap("মেনু"); shot(f"{tag}6_sheet"); back()
+        def gone(where, swipes):
+            seen = False
+            for k in range(swipes):
+                seen |= find("YouTube account") is not None or find("আমার YouTube") is not None or find("Google দিয়ে") is not None
+                if k: shot(f"{tag}{where}_{k}")
+                sh("input", "swipe", "500", "1700", "500", "600", "400"); time.sleep(1)
+            check(f"{tag} {where}: Google অ্যাকাউন্টের অপশন নেই", not seen)
+        menu("অ্যাকাউন্ট"); time.sleep(2); shot(f"{tag}4_account"); gone("account", 4)
+        menu("সেটিংস"); shot(f"{tag}5_settings"); gone("settings", 7); back()
+        tap("মেনু"); shot(f"{tag}6_sheet"); check(f"{tag} মেনুতে আমার YouTube নেই", find("আমার YouTube") is None); back()
         menu("হোম"); tap("খুঁজুন"); sh("input", "text", "arijit%ssingh"); sh("input", "keyevent", "66"); time.sleep(9); shot(f"{tag}7_search")
         tap("Arijit", 12); shot(f"{tag}8_online_player")
         back(); time.sleep(2); shot(f"{tag}9_mini")
@@ -845,8 +843,6 @@ def main():
         notif(); finish(); return
     if os.environ.get("ONLY") == "home":
         home_used(); finish(); return
-    if os.environ.get("ONLY") == "signin":
-        signin(); finish(); return
     everything()
 
 def everything():
@@ -937,7 +933,6 @@ def everything():
     check("আবার শুনুন", seen)
     for i in range(5):
         sh("input", "swipe", "500", "1500", "500", "500"); time.sleep(1.2); shot(f"44_home_used_{i}")
-    signin()
     finish()
 
 if __name__ == "__main__":

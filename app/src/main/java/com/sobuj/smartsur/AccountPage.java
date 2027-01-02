@@ -72,11 +72,10 @@ final class AccountPage {
         t.setTypeface(Ui.BOLD);
         v.addView(t, Ui.lp(-1, -2, 16, 16, 16, 8));
         row(a, v, R.drawable.ic_heart, L.s("Liked songs", "like করা গান"), L.n(Store.favs(a).size(), "song", "টি গান"), MainActivity.FAV);
-        int lists = Store.playlistNames(a).size() + Store.strings(a, "yt_lists").size();
+        int lists = Store.playlistNames(a).size() + Taste.savedLists(a);
         row(a, v, R.drawable.ic_playlist, L.s("Playlists", "প্লেলিস্ট"), L.n(lists, "playlist", "টি তালিকা"), MainActivity.LISTS);
         row(a, v, R.drawable.ic_history, L.s("Recently played", "সম্প্রতি শোনা"), L.n(Store.recent(a).size(), "song", "টি গান"), MainActivity.HISTORY);
         row(a, v, R.drawable.ic_library, L.s("Phone songs", "ফোনের গান"), L.s("Songs, albums, folders on this phone", "এই ফোনের গান, অ্যালবাম ও ফোল্ডার"), MainActivity.LIBRARY);
-        row(a, v, R.drawable.ic_person, L.s("My YouTube", "আমার YouTube"), L.s("Your YouTube playlists (view only)", "YouTube-এর প্লেলিস্ট (শুধু দেখা)"), MainActivity.MINE);
         row(a, v, R.drawable.ic_tune, L.s("Settings", "সেটিংস"), L.s("Theme, sound, updates", "থিম, শব্দ, আপডেট"), MainActivity.SETTINGS);
         return sc;
     }
