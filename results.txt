@@ -1,0 +1,3 @@
+info  C home scroll: Total frames rendered: 141; Janky frames: 122 (86.52%); 50th percentile: 73ms; 90th percentile: 105ms; 95th percentile: 117ms
+info  G home scroll: Total frames rendered: 71; Janky frames: 61 (85.92%); 50th percentile: 81ms; 90th percentile: 109ms; 95th percentile: 133ms
+ok    কোনো crash নেই 
