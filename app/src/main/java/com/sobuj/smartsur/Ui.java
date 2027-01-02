@@ -352,7 +352,13 @@ final class Ui {
         int at(float k) { return mix(top, BG, Math.min(1, k / .92f)); }
 
         @Override public void draw(Canvas c) {
-            if (sky != null) { sky.draw(c, getBounds()); return; }
+            if (sky != null) {
+                sky.draw(c, getBounds());
+                // status bar-এর রঙ থেকে ধীরে ছবিতে মেলা, যাতে জোড়া দাগ না থাকে
+                p.setShader(new android.graphics.LinearGradient(0, 0, 0, dp(72), top, top & 0xFFFFFF, Shader.TileMode.CLAMP));
+                c.drawRect(0, 0, getBounds().width(), dp(72), p);
+                return;
+            }
             float h = getBounds().height();
             p.setShader(new android.graphics.LinearGradient(0, 0, 0, h * .92f, top, BG, Shader.TileMode.CLAMP));
             c.drawRect(getBounds(), p);

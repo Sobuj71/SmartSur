@@ -344,7 +344,7 @@ public class MainActivity extends Activity {
         dock.addView(nav, Ui.lp(-1, -2));
         content.setFadingEdgeLength(0);
         main.addView(dock);
-        getWindow().setNavigationBarColor(Ui.BG);
+        getWindow().setNavigationBarColor(Ui.glassy ? 0 : Ui.BG);
         root.addView(main, Ui.fill());
     }
 
@@ -411,7 +411,7 @@ public class MainActivity extends Activity {
     void bars(float k, int color) {
         int a = (int) (255 * Math.max(0, Math.min(1, k)));
         getWindow().setStatusBarColor(Ui.alpha(color, a));
-        getWindow().setNavigationBarColor(Ui.BG);
+        getWindow().setNavigationBarColor(Ui.glassy ? 0 : Ui.BG);
     }
 
     void go(int id) {

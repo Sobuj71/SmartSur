@@ -47,7 +47,7 @@ final class Glass {
         for (int i = 0; i < px.length; i++) {
             Color.colorToHSV(px[i], hsv);
             hsv[1] = Math.min(.85f, hsv[1] * 1.25f);
-            hsv[2] = Math.min(.58f, hsv[2] * .85f + .04f);
+            hsv[2] = Math.min(.58f, hsv[2] * .85f + .04f) * .75f;
             px[i] = Color.HSVToColor(hsv);
         }
         current = Bitmap.createBitmap(px, W, H, Bitmap.Config.ARGB_8888);
@@ -78,6 +78,7 @@ final class Glass {
         blob(c, 48, 14, 36, 0xFF6B4630);
         blob(c, 42, 82, 46, 0xFF6E1E3A);
         blob(c, 0, 72, 32, 0xFF123F66);
+        c.drawColor(0x40000000);
         return b;
     }
 
@@ -109,14 +110,13 @@ final class Glass {
         }
 
         /** status bar-এর সাথে মেলাতে ওপরের রঙ। */
-        int top() { return Ui.mix(now.getPixel(W / 2, 1), Color.BLACK, .25f); }
+        int top() { return now.getPixel(W / 2, 1); }
 
         void draw(Canvas c, Rect to) {
             paint.setAlpha(255);
             if (mix < 1 && old != null) c.drawBitmap(old, null, to, paint);
             paint.setAlpha(mix < 1 && old != null ? (int) (255 * mix) : 255);
             c.drawBitmap(now, null, to, paint);
-            c.drawColor(0x40000000);
         }
     }
 
@@ -127,6 +127,7 @@ final class Glass {
         private final Path path = new Path();
         private final RectF box = new RectF();
         private final float[] radii;
+        private final boolean even;   // চার কোনা সমান হলে GPU সরাসরি আঁকতে পারে, scroll হালকা থাকে
         private final int color;
         private int alpha = 255;
 
@@ -134,6 +135,9 @@ final class Glass {
         Plate(int color, float[] radii) {
             this.color = color;
             this.radii = radii;
+            boolean same = true;
+            for (float r : radii) same &= r == radii[0];
+            even = same;
             fill.setColor(color);
             rim.setStyle(Paint.Style.STROKE);
             rim.setStrokeWidth(Ui.dp(1.2f));
@@ -151,8 +155,13 @@ final class Glass {
         @Override public void draw(Canvas c) {
             fill.setAlpha(Color.alpha(color) * alpha / 255);
             rim.setAlpha(alpha);
-            c.drawPath(path, fill);
-            c.drawPath(path, rim);
+            if (even) {
+                c.drawRoundRect(box, radii[0], radii[0], fill);
+                c.drawRoundRect(box, radii[0], radii[0], rim);
+            } else {
+                c.drawPath(path, fill);
+                c.drawPath(path, rim);
+            }
         }
 
         @Override public void getOutline(Outline o) { o.setRoundRect(getBounds(), radii[0]); }
