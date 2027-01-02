@@ -44,16 +44,17 @@ import java.util.Random;
 public class MainActivity extends Activity {
 
     private static final int REQ = 7;
-    static final int HOME = 0, DISCOVER = 1, LIBRARY = 2, RADIO = 3, FAV = 4, LISTS = 5, HISTORY = 6, MINE = 7,
-            SETTINGS = 8;
-    private static final int[] NAV = {HOME, DISCOVER, RADIO, LIBRARY};
+    static final int HOME = 0, DISCOVER = 1, LIBRARY = 2, TASTE = 3, FAV = 4, LISTS = 5, HISTORY = 6, MINE = 7,
+            SETTINGS = 8, ACCOUNT = 9;
+    private static final int[] NAV = {HOME, DISCOVER, TASTE, ACCOUNT};
     private static String[] menu() {
-        return new String[]{L.s("Home", "হোম"), L.s("Explore", "আবিষ্কার"), L.s("Library", "লাইব্রেরি"), L.s("Radio", "রেডিও"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
-            L.s("Settings", "সেটিংস")};
+        return new String[]{L.s("Home", "হোম"), L.s("Explore", "আবিষ্কার"), L.s("Phone songs", "ফোনের গান"), L.s("Taste", "বাছাই"), L.s("Favorites", "পছন্দ"), L.s("Playlists", "প্লেলিস্ট"), L.s("History", "আবার শুনুন"), L.s("My YouTube", "আমার YouTube"),
+            L.s("Settings", "সেটিংস"), L.s("Account", "অ্যাকাউন্ট")};
     }
-    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_explore, R.drawable.ic_library, R.drawable.ic_radio, R.drawable.ic_heart,
-            R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune};
-    private static final int[] QUIET = {R.drawable.ic_home_off, R.drawable.ic_explore_off, R.drawable.ic_library_off, R.drawable.ic_radio};   // নিচের বারে বন্ধ অবস্থা
+    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_explore, R.drawable.ic_library, R.drawable.ic_playlist_add, R.drawable.ic_heart,
+            R.drawable.ic_playlist, R.drawable.ic_history, R.drawable.ic_person, R.drawable.ic_tune, R.drawable.ic_person};
+    private static final int[] QUIET = {R.drawable.ic_home_off, R.drawable.ic_explore_off, R.drawable.ic_library_off, R.drawable.ic_playlist_add,
+            0, 0, 0, 0, 0, R.drawable.ic_person};   // নিচের বারে বন্ধ অবস্থা
     private static final List<Integer> past = new ArrayList<>();   // Back চাপলে যে পাতাগুলোয় ফেরা
     private long backAt = 0;
     private static int reopen = -1;   // থিম বদলালে একই পাতায় ফেরা
@@ -127,6 +128,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         t0 = android.os.SystemClock.elapsedRealtime();
         Ui.init(this);
+        Backup.watch(this);
         backdrop = new Ui.Backdrop();
         getWindow().setBackgroundDrawable(backdrop);
         getWindow().setStatusBarColor(0);
@@ -391,8 +393,8 @@ public class MainActivity extends Activity {
 
     private void openMenu() {
         Ui.Sheet s = new Ui.Sheet(this, "SmartSur", L.s("Version ", "সংস্করণ ") + BuildConfig.VERSION_NAME);
-        for (int id : new int[]{MINE, FAV, LISTS, HISTORY, SETTINGS}) {
-            s.item(ICONS[id], menu()[id], null, false, () -> openRoot(id));
+        for (int id : new int[]{LIBRARY, MINE, FAV, LISTS, HISTORY, SETTINGS}) {
+            s.item(ICONS[id], menu()[id], null, false, () -> go(id));
         }
         s.show();
     }
@@ -406,7 +408,44 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Ui.BG);
     }
 
-    void go(int id) { openRoot(id); }
+    void go(int id) {
+        if (id == LIBRARY) openSub(id);
+        else openRoot(id);
+    }
+
+    /** নিচের বারে নেই এমন পাতা: এখনকার পাতার ওপরে খোলে, Back-এ ফেরে। */
+    private void openSub(int id) {
+        Page p = kept.get(id);
+        if (p == null) {
+            p = makeRoot(id);
+            kept.put(id, p);
+        }
+        if (stack.contains(p)) return;
+        p.root = id;
+        p.title = menu()[id];
+        push(p);
+    }
+
+    /** বাছাই বা প্লেলিস্ট বদলালে হোম নতুন করে সাজবে। */
+    void tasteChanged() { kept.remove(HOME); }
+
+    private Runnable afterSignIn;   // sign in হয়ে ফিরলে যে কাজটা করা হবে
+
+    /** like আর প্লেলিস্ট অ্যাকাউন্টে জমা থাকে, তাই আগে sign in। */
+    void needAccount(Runnable then) {
+        if (Backup.account(this)) {
+            then.run();
+            return;
+        }
+        new Ui.Sheet(this, L.s("Sign in to your account", "অ্যাকাউন্টে sign in করুন"),
+                L.s("Likes and playlists are saved to your SmartSur account.", "like ও প্লেলিস্ট আপনার SmartSur অ্যাকাউন্টে জমা থাকে।"))
+                .buttons(L.s("Later", "পরে"), null, L.s("Sign in", "Sign in"), () -> {
+                    afterSignIn = then;
+                    openAccount();
+                }).show();
+    }
+
+    void openAccount() { startActivity(new Intent(this, CloudBackupActivity.class)); }
 
     private Page home() {
         Page p = new Page();
@@ -508,7 +547,7 @@ public class MainActivity extends Activity {
 
     private Page newRoot(int id) {
         return id == HOME ? home() : id == DISCOVER ? discover() : id == LIBRARY ? library() : id == LISTS ? playlists()
-                : id == SETTINGS ? settings() : id == MINE ? mine() : id == RADIO ? radio()
+                : id == SETTINGS ? settings() : id == MINE ? mine() : id == TASTE ? taste() : id == ACCOUNT ? account()
                 : id == FAV ? tracksPage(null, () -> Library.resolve(this, sortedFavs()),
                         R.drawable.ic_heart_off, L.s("No favorites yet", "এখনো কোনো পছন্দ নেই"), L.s("Tap the thumbs up on a song to add it here.", "গানের 'পছন্দ' বোতামে চাপলে এখানে জমা হবে।"))
                 : tracksPage(null, () -> Library.resolve(this, Store.recent(this)),
@@ -561,12 +600,12 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (video.back()) return;
         if (nowPlaying.isOpen()) nowPlaying.back();
-        else if (stack.size() > 1) {
+        else if (top().back.getAsBoolean()) {
+            hideKeyboard();
+        } else if (stack.size() > 1) {
             hideKeyboard();
             stack.remove(stack.size() - 1);
             show();
-        } else if (top().back.getAsBoolean()) {
-            hideKeyboard();
         } else if (!past.isEmpty()) {
             showRoot(past.remove(past.size() - 1));
         } else if (stack.get(0).root != HOME) {
@@ -670,28 +709,22 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    // ---------- রেডিও ----------
+    // ---------- বাছাই ও অ্যাকাউন্ট ----------
 
-    private Page radio() {
+    private Page taste() {
         Page p = new Page();
-        LinearLayout v = Ui.col(this);
-        Lists.Online on = new Lists.Online(this);
-        String[] f = {"countrycode=BD", "language=bengali", "language=hindi", "countrycode=IN&tag=bollywood",
-                "language=english&tag=pop"};
-        int[] tab = {0};
-        Ui.Pick load = i -> {
-            tab[0] = i;
-            on.load(tok -> Radio.stations(f[i]));
+        p.view = Taste.view(this);
+        return p;
+    }
+
+    private Page account() {
+        Page p = new Page();
+        FrameLayout box = new FrameLayout(this);
+        p.view = box;
+        p.refresh = () -> {
+            box.removeAllViews();
+            box.addView(AccountPage.view(this));
         };
-        v.addView(Ui.tabs(this, new String[]{L.s("Bangladesh", "বাংলাদেশ"), L.s("Bangla", "বাংলা"), L.s("Hindi", "হিন্দি"), L.s("Bollywood", "বলিউড"), L.s("English", "ইংরেজি")}, 0, load));
-        v.addView(on.view, new LinearLayout.LayoutParams(-1, 0, 1f));
-        p.view = v;
-        p.player = on.adapter::notifyDataSetChanged;
-        p.reload = () -> {
-            Radio.forget(f[tab[0]]);
-            load.at(tab[0]);
-        };
-        load.at(0);
         return p;
     }
 
@@ -867,10 +900,22 @@ public class MainActivity extends Activity {
         save.setOnClickListener(x -> {
             List<String> l = Store.strings(this, "yt_lists");
             int i = savedAt(y.id);
-            if (i >= 0) l.remove(i); else l.add(0, y.json());
-            Store.setStrings(this, "yt_lists", l);
-            mark.run();
-            toast(i >= 0 ? L.s("Removed from saved", "জমা থেকে সরানো হয়েছে") : L.s("Saved to Playlists", "'প্লেলিস্ট' পাতায় জমা হয়েছে"));
+            if (i >= 0) {
+                l.remove(i);
+                Store.setStrings(this, "yt_lists", l);
+                mark.run();
+                tasteChanged();
+                toast(L.s("Removed from saved", "জমা থেকে সরানো হয়েছে"));
+                return;
+            }
+            needAccount(() -> {
+                List<String> now = Store.strings(this, "yt_lists");
+                if (savedAt(y.id) < 0) now.add(0, y.json());
+                Store.setStrings(this, "yt_lists", now);
+                mark.run();
+                tasteChanged();
+                toast(L.s("Saved to Playlists", "'প্লেলিস্ট' পাতায় জমা হয়েছে"));
+            });
         });
         mark.run();
         r.addView(save, Ui.lp(Ui.dp(48), Ui.dp(48), 6, 0, 6, 0));
@@ -1063,7 +1108,7 @@ public class MainActivity extends Activity {
         return c;
     }
 
-    private LinearLayout groupRow(int icon, String name, String sub, Runnable more) {
+    LinearLayout groupRow(int icon, String name, String sub, Runnable more) {
         LinearLayout r = Ui.row(this);
         r.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(8), Ui.dp(8));
         Ui.card(r, false);
@@ -1534,7 +1579,7 @@ public class MainActivity extends Activity {
         return sc;
     }
 
-    private void hideKeyboard() {
+    void hideKeyboard() {
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
     }
 
@@ -1635,11 +1680,11 @@ public class MainActivity extends Activity {
             c = section(v, L.s("App", "অ্যাপ"));
             String cloudEmail = BackupClient.getEmail(this);
             mark = R.drawable.ic_cloud;
-            setting(c, L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"),
+            setting(c, L.s("SmartSur account", "SmartSur অ্যাকাউন্ট"),
                     cloudEmail != null ? cloudEmail + (BackupClient.getToken(this) == null ? L.s(" · sign in again", " · আবার লগইন করুন") : "") : L.s("Sync, profile picture & auto-backup", "সিঙ্ক, প্রোফাইল ছবি ও অটো-ব্যাকআপ"),
-                    null, () -> startActivity(new Intent(this, CloudBackupActivity.class)));
+                    null, this::openAccount);
             mark = R.drawable.ic_lock;
-            setting(c, L.s("Privacy", "গোপনীয়তা"), L.s("Favorites, playlists and history stay on this phone, unless you sign in to Cloud Backup. Videos and search run through YouTube.", "পছন্দ, প্লেলিস্ট ও হিস্টরি এই ফোনেই থাকে; ক্লাউড ব্যাকআপে লগইন করলে সেখানেও জমা হয়। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।"), null, null);
+            setting(c, L.s("Privacy", "গোপনীয়তা"), L.s("Favorites, playlists and history stay on this phone, unless you sign in to your SmartSur account. Videos and search run through YouTube.", "পছন্দ, প্লেলিস্ট ও হিস্টরি এই ফোনেই থাকে; অ্যাকাউন্টে sign in করলে সেখানেও জমা হয়। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।"), null, null);
         };
         return p;
     }
@@ -1834,6 +1879,10 @@ public class MainActivity extends Activity {
     void trackMenu(Track t, String playlist) { Dialogs.track(this, t, playlist); }
 
     void toggleFav(Track t) {
+        if (!Store.isFav(this, t.key()) && !Backup.account(this)) {
+            needAccount(() -> toggleFav(t));
+            return;
+        }
         Store.remember(this, t);
         Store.toggleFav(this, t.key()); if (service != null) service.refresh();
         refreshPlayer();
@@ -2011,6 +2060,12 @@ public class MainActivity extends Activity {
             return;
         }
         video.resume();
+        if (afterSignIn != null) {
+            Runnable r = afterSignIn;
+            afterSignIn = null;
+            if (Backup.account(this)) r.run();
+        }
+        if (!stack.isEmpty() && top().root == ACCOUNT) refreshPage();
         if (installOnReturn) {
             installOnReturn = false;
             if (Updater.allowed(this)) Updater.install(this);

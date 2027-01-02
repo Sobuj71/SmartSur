@@ -298,6 +298,10 @@ final class Dialogs {
     }
 
     static void addTo(MainActivity a, Track t) {
+        if (!Backup.account(a)) {
+            a.needAccount(() -> addTo(a, t));
+            return;
+        }
         Ui.Sheet s = new Ui.Sheet(a, L.s("Add to playlist", "প্লেলিস্টে যোগ"), t.title);
         s.item(R.drawable.ic_add, L.s("New playlist", "নতুন প্লেলিস্ট"), null, true, () -> newPlaylist(a, name -> put(a, name, t)));
         for (String name : Store.playlistNames(a)) {
@@ -327,6 +331,10 @@ final class Dialogs {
     interface Named { void got(String name); }
 
     static void newPlaylist(MainActivity a, Named then) {
+        if (!Backup.account(a)) {
+            a.needAccount(() -> newPlaylist(a, then));
+            return;
+        }
         ask(a, L.s("New playlist", "নতুন প্লেলিস্ট"), "", L.s("Create", "বানান"), name -> {
             if (Store.createPlaylist(a, name)) {
                 then.got(name);

@@ -78,7 +78,7 @@ def playing():
     m = re.search(r"SmartSur.*?state=PlaybackState \{state=(?:PLAYING\()?(\d)", sh("dumpsys", "media_session"), re.S)
     return bool(m) and m.group(1) == "3"
 
-NAV = ("হোম", "আবিষ্কার", "রেডিও", "লাইব্রেরি", "Home", "Explore", "Radio", "Library")
+NAV = ("হোম", "আবিষ্কার", "বাছাই", "অ্যাকাউন্ট", "Home", "Explore", "Taste", "Account")
 
 def menu(item):
     if item not in NAV:
@@ -100,40 +100,6 @@ def signin():
     tap("Google দিয়ে sign in", 10); shot("34_signin_pressed")
     back(); time.sleep(2); shot("35_signin_back")
 
-def radio():
-    sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(5)
-    menu("রেডিও"); time.sleep(8); shot("40_radio")
-    for tab in ["বাংলাদেশ", "বাংলা", "হিন্দি", "বলিউড", "ইংরেজি"]:
-        tap(tab, 7)
-        rows = [x for x in nodes() if x.get("text", "").startswith("লাইভ ·")]
-        results.append(f"info  {tab}: পর্দায় {len(rows)}টি স্টেশন")
-        good = 0
-        for i in range(min(5, len(rows))):
-            x, y = center(rows[i]); sh("input", "tap", str(x), str(y)); time.sleep(9)
-            state = sh("dumpsys", "audio")
-            # আসল শব্দ বের হচ্ছে কি না: Android-এর নিজের audio player তালিকা
-            uid = re.search(r"appId=(\d+)|userId=(\d+)", sh("dumpsys", "package", PKG))
-            u = next((g for g in uid.groups() if g), "0") if uid else "0"
-            open(f"{OUT}/audio.txt", "a").write("\n".join(z for z in state.splitlines() if "u/pid" in z)[-1500:] + "\n--\n")
-            good += bool(re.search(rf"u/pid:{u}/\d+ .*?state:started", state))
-        results.append(f"{'ok  ' if good else 'FAIL'}  {tab}: {min(5, len(rows))}টির মধ্যে {good}টি বেজেছে")
-        shot("41_radio_" + str(["বাংলাদেশ", "বাংলা", "হিন্দি", "বলিউড", "ইংরেজি"].index(tab)))
-    rows = [x for x in nodes() if x.get("text", "").startswith("লাইভ ·")]
-    if rows:
-        x, y = center(rows[0]); sh("input", "tap", str(x), str(y)); time.sleep(8)
-    tap("player খুলুন", 2, True); shot("42_radio_player")
-    sh("input", "keyevent", "223"); time.sleep(45)
-    # নেট দুর্বল হলে একটু থেমে আবার জোড়ে, তাই কয়েকবার দেখা
-    on = 0
-    for _ in range(5):
-        on += playing() and "state:started" in sh("dumpsys", "audio"); time.sleep(4)
-    st = re.search(r"SmartSur.*?state=PlaybackState \{state=([^,]*), position=([^,]*)", sh("dumpsys", "media_session"), re.S)
-    check("পর্দা বন্ধ রেখেও রেডিও চলে", on >= 3, f"৫ বারে {on} | {st.groups() if st else ''} | " + " ".join(re.findall(r"(?:ExoPlayerImplInternal|SmartSurErr)[^\n]*", sh("logcat", "-d"))[-3:])[:300])
-    sh("input", "keyevent", "224"); sh("wm", "dismiss-keyguard"); time.sleep(2)
-    sh("cmd", "media_session", "dispatch", "pause"); time.sleep(1); check("থামে", not playing())
-    sh("cmd", "media_session", "dispatch", "play"); time.sleep(8); check("আবার চলে", playing())
-    sh("cmd", "media_session", "dispatch", "next"); time.sleep(8); check("পরের স্টেশন", playing()); shot("43_radio_next")
-
 CONTENT = ("নদীর ধারে", "বৃষ্টির শব্দ", "শেষ বিকেল", "পরীক্ষা শিল্পী", "গ্রামের পথ", "Language / ভাষা", "বাংলা")
 
 def english_only(page):
@@ -148,11 +114,11 @@ def language():
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(12)
     check("প্রথমবার English", find("Explore") is not None)
     shot("L1_home_en")   # হোমে অনলাইন গানের বাংলা নাম থাকে
-    for item in ["Explore", "Library", "Radio", "Favorites", "Playlists", "History", "My YouTube", "Settings"]:
+    for item in ["Explore", "Phone songs", "Taste", "Account", "Favorites", "Playlists", "History", "My YouTube", "Settings"]:
         if item not in NAV: tap("Menu")
-        tap(item, 7 if item == "Radio" else 2, True); shot("L2_" + item.replace(" ", "_") + "_en"); english_only(item) if item != "Explore" else None
+        tap(item, 7 if item == "Taste" else 2, True); shot("L2_" + item.replace(" ", "_") + "_en"); english_only(item) if item != "Explore" else None
     sh("input", "swipe", "500", "1900", "500", "300"); time.sleep(1.5); shot("L3_settings2_en"); english_only("Settings নিচে")
-    tap("Menu"); shot("L3b_menu_en"); english_only("মেনু"); back(); tap("Library", 2, True)
+    tap("Menu"); shot("L3b_menu_en"); english_only("মেনু"); back(); tap("Menu"); tap("Phone songs", 2, True)
     for t in ["Playlists", "Albums", "Artists", "Folders", "For you"]:
         tap(t); shot("L3_lib_" + t.replace(" ", "_")); english_only(t)
     tabs_start(); time.sleep(1); tap("Songs")
@@ -167,7 +133,7 @@ def language():
 
 def library_search():
     """ফোনের গান খোঁজা লাইব্রেরির ভেতরে: লিখলেই ফল, Back-এ মোছে।"""
-    menu("লাইব্রেরি"); tap("লাইব্রেরিতে খুঁজুন"); sh("input", "text", "blue"); time.sleep(1.5); shot("22_search_phone")
+    menu("ফোনের গান"); tap("লাইব্রেরিতে খুঁজুন"); sh("input", "text", "blue"); time.sleep(1.5); shot("22_search_phone")
     check("লাইব্রেরিতে খোঁজা", find("Blue Morning") is not None and find("Night Drive") is None)
     sh("input", "keyevent", "111"); time.sleep(1); tap("খোঁজা মুছুন"); check("খোঁজা মুছলে সব গান", find("Night Drive") is not None)
 
@@ -175,7 +141,7 @@ def look():
     """নতুন চেহারার প্রতিটা পাতা, লাইন ধরে চলা গানের কথা, আর লাইব্রেরির খোঁজা।"""
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(10); shot("A0_home")
     sh("input", "swipe", "500", "1700", "500", "600"); time.sleep(1.5); shot("A1_home2")
-    menu("আবিষ্কার"); time.sleep(3); shot("A2_explore"); menu("রেডিও"); time.sleep(4); shot("A3_radio")
+    menu("আবিষ্কার"); time.sleep(3); shot("A2_explore"); menu("বাছাই"); time.sleep(4); shot("A3_taste")
     library_search(); shot("A4_library"); tap("Evening Loop", 3); shot("A5_mini")
     tap("player খুলুন", 2, True); shot("A6_player"); tap("কথা দেখুন", 2); shot("A7_lyrics")
     def lit():
@@ -205,12 +171,12 @@ def look():
 def home_used():
     """কয়েকটা গান বারবার চালিয়ে "বেশি শোনা" ও সপ্তাহের অংশ দেখা।"""
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
-    menu("লাইব্রেরি"); tap("Blue Morning", 3)
+    menu("ফোনের গান"); tap("Blue Morning", 3)
     for k in ["next", "next", "previous", "previous", "next", "next"]:
         sh("cmd", "media_session", "dispatch", k); time.sleep(1.5)
     menu("হোম"); time.sleep(5); shot("60_dial"); check("স্পিড ডায়ালে শোনা গান", find("Blue Morning") is not None)
     tap("Blue Morning", 2); check("স্পিড ডায়াল থেকে চলে", playing())
-    menu("লাইব্রেরি"); tabs_start(True); time.sleep(1); tap("আপনার জন্য", 2); seen = set()
+    menu("ফোনের গান"); tabs_start(True); time.sleep(1); tap("আপনার জন্য", 2); seen = set()
     for i in range(5):
         for s in ["আপনার বেশি শোনা গান", "আপনার এই সপ্তাহ"]:
             if s not in seen and find(s) is not None:
@@ -229,7 +195,7 @@ def back_test():
         sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(5)
     begin(); menu("সেটিংস"); back(); check("সেটিংস → Back: অ্যাপ খোলা", front()); shot("70_back")
     begin(); menu("সেটিংস"); swipe(); check("সেটিংস → পাশ থেকে টান: অ্যাপ খোলা", front()); shot("71_swipe")
-    begin(); menu("লাইব্রেরি"); menu("সেটিংস"); back()
+    begin(); menu("ফোনের গান"); menu("সেটিংস"); back()
     check("লাইব্রেরি → সেটিংস → Back: অ্যাপ খোলা", front()); check("আগের পাতায় (লাইব্রেরি) ফেরে", find("অ্যালবাম") is not None); shot("72_library")
     begin(); menu("সেটিংস"); tap("থিম"); tap("হালকা", 3); back(); check("থিম বদলে Back: অ্যাপ খোলা", front()); shot("73_theme")
     begin(); menu("সেটিংস"); sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1.2); tap("ইকুয়ালাইজার"); back(); check("ডায়ালগ বন্ধ, অ্যাপ খোলা", front()); back(); check("তারপর Back: অ্যাপ খোলা", front())
@@ -244,7 +210,7 @@ def smooth():
     def title():
         m = re.search(r"description=([^,\n]*)", sh("dumpsys", "media_session")); return m and m.group(1)
     sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(6)
-    menu("লাইব্রেরি"); tap("Blue Morning", 3)
+    menu("ফোনের গান"); tap("Blue Morning", 3)
     n = find("player খুলুন"); x, y = center(n)
     move(x, y, x, h * .2, 350); check("mini টেনে player খোলে", find("তালিকা খুলুন") is not None); shot("80_player")
     p = subprocess.Popen(["adb", "shell", "input", "swipe", str(w // 2), str(int(h * .95)), str(w // 2), str(int(h * .45)), "2500"]); time.sleep(1.9); shot("81_half"); p.wait(); time.sleep(1)
@@ -421,7 +387,7 @@ def notif():
         if not awake: sh("input", "keyevent", "224"); time.sleep(1.5)
         sh("input", "tap", str(p[0]), str(p[1])); time.sleep(2); results.append(f"info  চাপ {names[0]}: {p} চলছে={playing()} {title()} | " + " ".join(re.findall(r"SmartSurCb: (\S+)", sh("logcat", "-d", "-s", "SmartSurCb"))[-4:]))
     PLAY, NEXT, LIKE, SHUT = ("চালান", "Play"), ("পরের", "Next track", "Next"), ("পছন্দ",), ("বন্ধ করুন",)
-    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8); menu("লাইব্রেরি"); tap("Blue Morning", 4)
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8); menu("ফোনের গান"); tap("Blue Morning", 4)
     r = note(); check("নোটিফিকেশন আছে", "MediaStyle" in r)
     imp = re.search(r"importance=(\d)", r); check("নীরব দলে পড়ে না", bool(imp) and imp.group(1) == "3", imp.group(1) if imp else ""); check("লক স্ক্রিনে পুরোটা দেখাতে বলা", "vis=PUBLIC" in r)
     sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); o = spots(); shot("N1_panel"); check("প্যানেলে গানের নাম", "Blue Morning" in o)
@@ -440,7 +406,7 @@ def notif():
     sh("locksettings", "clear", "--old", "1234"); time.sleep(1); sh("wm", "dismiss-keyguard"); time.sleep(2); sh("input", "keyevent", "3"); time.sleep(1)
     sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); o = spots(); shot("N5_paused"); at(o, *SHUT); check("বন্ধ করলে সরে যায়", "MediaStyle" not in note()); sh("cmd", "statusbar", "collapse")
     # থামা অবস্থায় সোয়াইপ করে সরালে গান যেন আবার না বাজে
-    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(3); menu("লাইব্রেরি"); tap("Blue Morning", 4); key("pause"); check("সোয়াইপের আগে থামা", not playing())
+    sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(3); menu("ফোনের গান"); tap("Blue Morning", 4); key("pause"); check("সোয়াইপের আগে থামা", not playing())
     sh("cmd", "statusbar", "expand-notifications"); time.sleep(2.5); o = spots()
     p = o.get(title()); w = int(re.findall(r"\d+", sh("wm", "size"))[0])
     if p is None: results.append("FAIL  সোয়াইপ: নোটিফিকেশনে গানের নাম পাওয়া যায়নি")
@@ -463,7 +429,7 @@ def switch():
         return bool(re.search(rf"u/pid:{u}/\d+ .*?state:started", sh("dumpsys", "audio")))
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(15)
     tap("সব চালান", 12); shot("S1_video")
-    back(); time.sleep(1); menu("লাইব্রেরি"); tap("গান", 2)
+    back(); time.sleep(1); menu("ফোনের গান"); tap("গান", 2)
     n = find("Blue Morning"); x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(5)
     check("ফোনের গান বাজছে", sounding())
     state("Blue Morning", "থামান", "চলার সময় থামান বোতাম"); sh("cmd", "statusbar", "expand-notifications"); time.sleep(2); shot("S2_panel"); sh("cmd", "statusbar", "collapse")
@@ -489,14 +455,14 @@ def suggest():
     n = playlist_node(); check("প্লেলিস্টের সাজেশন", n is not None)
     if n is not None:
         x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); shot("G5_open"); check("প্লেলিস্ট খোলে", find("প্লেলিস্ট জমা রাখুন") is not None); back()
-    menu("লাইব্রেরি"); tabs_start(); time.sleep(1); tap("গান", 2); tap("Blue Morning", 4); tap("player খুলুন", 2, True); tap("সাজেশন", 2, True); shot("G6_phone"); check("ফোনের গানের সাজেশন", find("এর কাছাকাছি গান") is not None)
+    menu("ফোনের গান"); tabs_start(); time.sleep(1); tap("গান", 2); tap("Blue Morning", 4); tap("player খুলুন", 2, True); tap("সাজেশন", 2, True); shot("G6_phone"); check("ফোনের গানের সাজেশন", find("এর কাছাকাছি গান") is not None)
 
 def autoplay():
     """তালিকা শেষ হলে সাজেশন থেকে চলা; সুইচ বন্ধ থাকলে থামা।"""
     def title():
         m = re.search(r"SmartSur.*?description=([^,\n]*)", sh("dumpsys", "media_session"), re.S); return m.group(1) if m else ""
     def last_song():
-        menu("লাইব্রেরি"); tabs_start(); time.sleep(1); tap("শিল্পী", 2); tap("Test Tone", 2); rows = [n for n in nodes() if n.get("text") in ("Blue Morning", "Night Drive")]
+        menu("ফোনের গান"); tabs_start(); time.sleep(1); tap("শিল্পী", 2); tap("Test Tone", 2); rows = [n for n in nodes() if n.get("text") in ("Blue Morning", "Night Drive")]
         x, y = center(max(rows, key=lambda n: center(n)[1])); sh("input", "tap", str(x), str(y)); time.sleep(3)
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(10)
     last_song(); was = title(); dur = 200
@@ -548,12 +514,12 @@ def sources():
     shot("P0_discover"); check("জমা রাখার প্লেলিস্ট পাওয়া", n is not None)
     if n is not None:
         x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); tap("প্লেলিস্ট জমা রাখুন", 2); shot("P0_saved"); back()
-    menu("লাইব্রেরি"); tap("গান", 2); n = find("Blue Morning"); x, y = center(n)
+    menu("ফোনের গান"); tap("গান", 2); n = find("Blue Morning"); x, y = center(n)
     m = min((q for q in nodes() if q.get("content-desc", "").startswith("আরও অপশন")), key=lambda q: abs(center(q)[1] - y), default=None)
     if m is None: check("গানের মেনু বোতাম", False); return
     x2, y2 = center(m); sh("input", "tap", str(x2), str(y2)); time.sleep(1.5); tap("প্লেলিস্টে যোগ"); tap("নতুন প্লেলিস্ট"); sh("input", "text", "PhoneMix"); time.sleep(1); tap("বানান", 2)
     lists("P1_nothing", True, True)
-    menu("লাইব্রেরি"); tap("গান", 2); tap("Blue Morning", 4); lists("P2_phone", True, False)
+    menu("ফোনের গান"); tap("গান", 2); tap("Blue Morning", 4); lists("P2_phone", True, False)
     menu("হোম"); time.sleep(3)
     if find("সব চালান") is None: sh("input", "swipe", "500", "600", "500", "1800"); time.sleep(1)
     if find("সব চালান") is None: sh("input", "swipe", "500", "1500", "500", "900"); time.sleep(1)
@@ -589,7 +555,7 @@ def perf():
     results.append(f"info  PERF খোলার সময়: মাঝারি {sorted(ts)[len(ts)//2]} ms, সব {ts}"); time.sleep(6)
     fling = lambda a, b: (sh("input", "swipe", "540", str(a), "540", str(b), "120"), time.sleep(1.1))
     frames("হোম সরানো", lambda: (fling(1700, 500), fling(1700, 500), fling(500, 1700), fling(500, 1700)), 3)
-    menu("লাইব্রেরি"); time.sleep(2)
+    menu("ফোনের গান"); time.sleep(2)
     frames("গানের তালিকা", lambda: (fling(1800, 400), fling(1800, 400), fling(400, 1800), fling(400, 1800)), 3)
     spots = {t: center(find(t, True)) for t in ("হোম", "রেডিও", "আবিষ্কার", "লাইব্রেরি")}
     def go(t):
@@ -636,7 +602,7 @@ def premium():
     """নতুন চেহারার ছবি, তারপর মূল কাজগুলো যাচাই।"""
     def start(wait=12):
         sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(wait)
-    start(); menu("লাইব্রেরি"); time.sleep(2); shot("P03_library")
+    start(); menu("ফোনের গান"); time.sleep(2); shot("P03_library")
     for t in ["Blue Morning", "Night Drive", "Slow River"]:
         tap(t, 2)
     shot("P04_library_playing")
@@ -689,9 +655,65 @@ def cover():
         check("অনলাইন গানের player", find("পরের ভিডিও") is not None)
         tap("ভিডিওর তালিকা", 2); check("অনলাইন তালিকা ওঠে", find("queue থেকে সরান") is not None); back()
         tap("ছোট করুন", 2); tap("ভিডিও বন্ধ করুন", 2)
-    start(8); menu("লাইব্রেরি"); tap("Blue Morning", 3); tap("player খুলুন", 2, True); shot("C2_phone")
+    start(8); menu("ফোনের গান"); tap("Blue Morning", 3); tap("player খুলুন", 2, True); shot("C2_phone")
+
+def taste():
+    """বাছাই পাতা, অ্যাকাউন্ট পাতা, sign in ছাড়া like আটকানো আর অ্যাকাউন্টে জমা (পরীক্ষার server)।"""
+    import json, sqlite3
+    def row():
+        r = sqlite3.connect("/tmp/backup.db").execute("SELECT data_json FROM backups").fetchone()
+        return json.loads(r[0]) if r else {}
+    def start(wait=10):
+        sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(wait)
+    def down(): sh("input", "swipe", "500", "1700", "500", "700", "500"); time.sleep(1.5)
+    def fill(*vals):
+        for i, v in enumerate(vals):
+            f = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
+            x, y = center(f[i]); sh("input", "tap", str(x), str(y)); time.sleep(1); sh("input", "text", v); time.sleep(.5)
+            if "mInputShown=true" in sh("dumpsys", "input_method"): back()
+    start(14); shot("T1_home_before")
+    check("নিচের বারে Radio নেই", find("রেডিও") is None and find("বাছাই") is not None and find("অ্যাকাউন্ট") is not None)
+    tap("বাছাই", 12, True); shot("T2_picker_singers")
+    tap("Arijit Singh"); tap("Habib Wahid"); shot("T3_picker_picked")
+    for _ in range(8):
+        if find("রোমান্টিক") is not None: break
+        down()
+    down(); shot("T4_picker_categories"); tap("রোমান্টিক")
+    for _ in range(3): down()
+    time.sleep(6); shot("T5_picker_playlists")
+    n = find("প্লেলিস্ট রাখুন"); check("প্লেলিস্টের তালিকা আসে", n is not None)
+    if n is not None:
+        tap("প্লেলিস্ট রাখুন"); check("sign in ছাড়া প্লেলিস্ট রাখা যায় না", find("অ্যাকাউন্টে sign in করুন") is not None); tap("পরে")
+    tap("হোম", 18, True); shot("T6_home_after"); check("বাছাই অনুযায়ী সাজেশন", find("আপনার পছন্দে") is not None)
+    for i in range(3): down(); time.sleep(2); shot(f"T7_home_after_{i}")
+    start(); tap("অ্যাকাউন্ট", 3, True); shot("T8_account_signed_out"); check("অ্যাকাউন্ট পাতা", find("Sign in বা নতুন অ্যাকাউন্ট") is not None)
+    tap("ফোনের গান", 3); shot("T9_phone_songs"); tap("Night Drive", 3); tap("player খুলুন", 2, True); tap("পছন্দ", 2)
+    check("sign in ছাড়া like দেওয়া যায় না", find("অ্যাকাউন্টে sign in করুন") is not None); shot("T10_like_needs_signin")
+    tap("Sign in", 4, True); tap("New here? Create an account") if find("New here? Create an account") is not None else tap("নতুন? অ্যাকাউন্ট খুলুন")
+    fill("me@test.com", "first-pass-1")
+    tap("Create my account", 5) if find("Create my account") is not None else tap("অ্যাকাউন্ট খুলুন", 5)
+    tap("I saved it", 5) if find("I saved it") is not None else tap("লিখে রেখেছি", 5)
+    shot("T11_signed_up"); back(); time.sleep(10); shot("T12_after_signin")
+    o = row(); check("আটকানো like পরে বসে ও server-এ যায়", len(o.get("fav", [])) == 1, str(o.get("fav")))
+    check("বাছাই অ্যাকাউন্টে জমা", "Arijit Singh" in o.get("taste_artists", []) and len(o.get("taste_cats", [])) == 1, str(o.get("taste_artists")) + str(o.get("taste_cats")))
+    start(); tap("অ্যাকাউন্ট", 3, True); shot("T13_account_signed_in"); check("ইমেইল দেখায়", find("me@test.com") is not None)
+    tap("ফোনের গান", 3); tap("Blue Morning", 3); tap("player খুলুন", 2, True); tap("পছন্দ", 8)
+    check("নতুন like সঙ্গে সঙ্গে server-এ", len(row().get("fav", [])) == 2, str(row().get("fav")))
+    sh("pm", "clear", PKG); sh("pm", "grant", PKG, "android.permission.READ_MEDIA_AUDIO"); sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+    start(); lang("Menu", "Settings", "বাংলা"); start(); tap("অ্যাকাউন্ট", 3, True); tap("Sign in বা নতুন অ্যাকাউন্ট", 4)
+    fill("me@test.com", "first-pass-1"); tap("লগইন করুন", 10, True); back(); time.sleep(6); start(); tap("অ্যাকাউন্ট", 3, True); shot("T14_new_phone")
+    check("নতুন ফোনে like ফেরে", find("২টি গান") is not None)
+    tap("বাছাই", 10, True); shot("T15_picker_restored"); check("নতুন ফোনে বাছাই ফেরে", any(n.get("content-desc") == "Arijit Singh" and n.get("selected") == "true" for n in nodes()))
 
 def main():
+    if os.environ.get("ONLY") == "taste":
+        sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
+        lang("Menu", "Settings", "বাংলা")
+        try:
+            taste()
+        finally:
+            print(open("/tmp/server.log").read())
+        finish(); return
     if os.environ.get("ONLY") == "language":
         language(); finish(); return
     if os.environ.get("ONLY") == "backup":
@@ -714,8 +736,6 @@ def main():
         switch(); finish(); return
     if os.environ.get("ONLY") == "extras":
         extras(); finish(); return
-    if os.environ.get("ONLY") == "radio":
-        radio(); finish(); return
     if os.environ.get("ONLY") == "perf":
         perf(); finish(); return
     if os.environ.get("ONLY") == "smooth":
@@ -740,7 +760,7 @@ def everything():
     for i in range(4):
         sh("input", "swipe", "500", "1700", "500", "500"); time.sleep(1.2); shot(f"00_home_{i}")
     tap("রেডিও", 4, True); back(); check("Back-এ হোমে ফেরে, আগের জায়গায়", find("হোম") is not None and find("স্পিড ডায়াল") is None); tap("হোম", 2, True); check("হোম আবার চাপলে ওপরে", find("স্পিড ডায়াল") is not None)
-    menu("লাইব্রেরি"); tabs_start(True); time.sleep(1); tap("আপনার জন্য", 2); shot("00_for_you"); tap("আজকের মিক্স", 2); shot("00_mix"); check("মিক্সের গান", find("Night Drive") is not None); back()
+    menu("ফোনের গান"); tabs_start(True); time.sleep(1); tap("আপনার জন্য", 2); shot("00_for_you"); tap("আজকের মিক্স", 2); shot("00_mix"); check("মিক্সের গান", find("Night Drive") is not None); back()
     menu("আবিষ্কার"); time.sleep(6); shot("01_discover")
     sh("input", "swipe", "500", "1700", "500", "900"); time.sleep(1)
     check("হোমে YouTube প্লেলিস্ট", playlist_node() is not None)
@@ -780,7 +800,7 @@ def everything():
     menu("আবার শুনুন"); shot("18_history")
     menu("সেটিংস"); shot("19_settings")
     tap("থিম"); tap("হালকা", 3); shot("20_light")
-    menu("লাইব্রেরি"); shot("21_light_songs")
+    menu("ফোনের গান"); shot("21_light_songs")
     menu("সেটিংস"); tap("থিম"); tap("গাঢ়", 3)
     library_search()
     tap("খুঁজুন"); sh("input", "text", "blue"); sh("input", "keyevent", "66"); time.sleep(6); shot("23_search_youtube")
@@ -811,8 +831,7 @@ def everything():
     menu("প্লেলিস্ট"); shot("31_playlists_saved")
     tap("খুঁজুন"); sh("input", "text", "lofi"); time.sleep(1); tap("প্লেলিস্ট", 7, True); shot("32_search_playlists")
     check("প্লেলিস্ট খোঁজা", playlist_node() is not None)
-    sh("cmd", "media_session", "dispatch", "pause"); radio()
-    # রেডিওর পরে player খোলা থাকে, তাই অ্যাপ নতুন করে খোলা
+    sh("cmd", "media_session", "dispatch", "pause")
     sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(10); shot("44_home_used")
     seen = False
     for i in range(6):

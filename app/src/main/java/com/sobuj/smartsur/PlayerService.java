@@ -137,6 +137,7 @@ public class PlayerService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        Backup.watch(this);
         L.init(this);
         audio = getSystemService(AudioManager.class);
         sessionId = audio.generateAudioSessionId();
@@ -226,6 +227,10 @@ public class PlayerService extends Service {
                             androidx.media3.session.MediaSession.ControllerInfo who, SessionCommand c, android.os.Bundle x) {
                         if (CLOSE.equals(c.customAction)) {
                             close();
+                        } else if (LIKE.equals(c.customAction) && current() != null && !Store.isFav(PlayerService.this, current().key())
+                                && !Backup.account(PlayerService.this)) {
+                            android.widget.Toast.makeText(PlayerService.this, L.s("Open SmartSur and sign in to like songs",
+                                    "like দিতে SmartSur খুলে অ্যাকাউন্টে sign in করুন"), android.widget.Toast.LENGTH_LONG).show();
                         } else if (LIKE.equals(c.customAction) && current() != null) {
                             Store.remember(PlayerService.this, current());
                             Store.toggleFav(PlayerService.this, current().key());

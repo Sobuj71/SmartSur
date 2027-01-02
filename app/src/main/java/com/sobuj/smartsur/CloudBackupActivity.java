@@ -64,12 +64,12 @@ public class CloudBackupActivity extends Activity {
         ImageView back = Ui.flat(this, R.drawable.ic_back, L.s("Back", "ফিরে যান"), v -> finish());
         back.setBackground(Ui.ripple(Ui.round(Ui.alpha(Ui.TEXT, 22), 22), 22));
         root.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        TextView title = text(L.s("Cloud Backup & Account", "ক্লাউড ব্যাকআপ ও অ্যাকাউন্ট"), 30, Ui.TEXT, true);
+        TextView title = text(L.s("Account", "অ্যাকাউন্ট"), 30, Ui.TEXT, true);
         title.setTypeface(Ui.BOLD);
         title.setPadding(0, dp(16), 0, dp(4));
         root.addView(title);
 
-        statusText = text(L.s("Favorites, playlists, history, lyrics and settings", "পছন্দ, প্লেলিস্ট, হিস্টরি, গানের কথা ও সেটিংস"), 13, Ui.SUB, false);
+        statusText = text(L.s("Likes, playlists, your taste, history, lyrics and settings", "like, প্লেলিস্ট, বাছাই, হিস্টরি, গানের কথা ও সেটিংস"), 13, Ui.SUB, false);
         statusText.setPadding(0, dp(4), 0, dp(16));
         root.addView(statusText);
 
@@ -240,7 +240,7 @@ public class CloudBackupActivity extends Activity {
                 InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
                 im.hideSoftInputFromWindow(loginCard.getWindowToken(), 0);
                 refreshUi();
-                sync(false);   // লগইনের পরই ক্লাউডের সাথে মেলানো
+                sync(true);   // লগইনের পরই অ্যাকাউন্টের সাথে মেলানো, তারপর ফোনেরগুলো জমা
                 Runnable then = res.optBoolean("weak") ? () -> changePassword(true) : null;
                 if (res.has("recovery")) showCode(res.optString("recovery"), then);
                 else if (!res.optBoolean("has_recovery")) freshCode(then);

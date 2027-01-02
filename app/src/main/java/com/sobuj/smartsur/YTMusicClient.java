@@ -268,6 +268,37 @@ public class YTMusicClient {
         return combined;
     }
 
+    /** শিল্পীর ছবির ঠিকানা; না পেলে খালি। */
+    static String artistPhoto(String name) throws Exception {
+        JSONObject client = new JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", "1.20241127.01.00").put("hl", "en").put("gl", "BD");
+        JSONObject payload = new JSONObject().put("context", new JSONObject().put("client", client))
+                .put("query", name).put("params", "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D");
+        HttpURLConnection conn = (HttpURLConnection) new URL(SEARCH_URL).openConnection();
+        conn.setRequestMethod("POST");
+        conn.setRequestProperty("Content-Type", "application/json");
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+        conn.setRequestProperty("Origin", "https://music.youtube.com");
+        conn.setDoOutput(true);
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        try (OutputStream os = conn.getOutputStream()) {
+            os.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return "";
+        StringBuilder b = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) b.append(line);
+        } finally {
+            conn.disconnect();
+        }
+        String all = b.toString();
+        int from = all.indexOf("musicResponsiveListItemRenderer");
+        if (from < 0) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"(https:[^\"]*googleusercontent[^\"]*)\"").matcher(all);
+        return m.find(from) ? m.group(1).replace("\\/", "/") : "";
+    }
+
     public static List<String> getSearchSuggestions(String query) {
         List<String> suggestions = new java.util.ArrayList<>();
         if (query == null || query.trim().isEmpty()) return suggestions;

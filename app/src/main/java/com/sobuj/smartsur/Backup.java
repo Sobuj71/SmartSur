@@ -2,6 +2,8 @@ package com.sobuj.smartsur;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -93,6 +95,8 @@ final class Backup {
         o.put("playlists", obj(p, "playlists"));
         o.put("pins", new JSONArray(list(p, "l_pins")));
         o.put("yt_lists", new JSONArray(list(p, "l_yt_lists")));
+        o.put("taste_artists", new JSONArray(list(p, "l_" + Taste.ARTISTS)));
+        o.put("taste_cats", new JSONArray(list(p, "l_" + Taste.CATS)));
         o.put("plays", obj(p, "plays"));
         o.put("days", obj(p, "days"));
 
@@ -167,6 +171,9 @@ final class Backup {
         ed.putString("recent", new JSONArray(join(list(p, "recent"), moved(list(o.optJSONArray("recent")), map), 100)).toString());
         ed.putString("l_pins", new JSONArray(join(list(p, "l_pins"), moved(list(o.optJSONArray("pins")), map), 50)).toString());
         ed.putString("l_yt_lists", new JSONArray(join(list(p, "l_yt_lists"), list(o.optJSONArray("yt_lists")), 500)).toString());
+
+        for (String k : new String[]{Taste.ARTISTS, Taste.CATS})
+            ed.putString("l_" + k, new JSONArray(join(list(p, "l_" + k), list(o.optJSONArray(k)), 100)).toString());
 
         JSONObject mine = obj(p, "playlists"), theirs = o.optJSONObject("playlists");
         if (theirs != null) for (Iterator<String> i = theirs.keys(); i.hasNext(); ) {
@@ -275,10 +282,66 @@ final class Backup {
 
     // ---------- নিজে থেকে ----------
 
-    /** অ্যাপ খুললে, সময় হয়ে থাকলে চুপচাপ একবার। না পারলে পরের বার খুললে আবার। */
+    static boolean account(Context c) { return BackupClient.getToken(c) != null; }
+
+    private static final Set<String> SAVED = new HashSet<>(Arrays.asList("fav", "playlists", "l_pins", "l_yt_lists",
+            "l_" + Taste.ARTISTS, "l_" + Taste.CATS));
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static SharedPreferences.OnSharedPreferenceChangeListener watcher;
+    private static Runnable later;
+    private static int edits = 0;
+
+    /** like, প্লেলিস্ট বা বাছাই বদলালে একটু পরেই অ্যাকাউন্টে জমা। */
+    static void watch(Context c) {
+        if (watcher != null) return;
+        Context app = c.getApplicationContext();
+        later = () -> send(app);
+        watcher = (p, k) -> {
+            if (k == null || !SAVED.contains(k)) return;
+            edits++;
+            Store.setFlag(app, "unsaved", true);
+            main.removeCallbacks(later);
+            main.postDelayed(later, 4000);
+        };
+        prefs(app).registerOnSharedPreferenceChangeListener(watcher);
+    }
+
+    /** অ্যাপ খুললে: না পাঠানো বদল থাকলে বা নির্ধারিত সময় হলে। আগে না মিললে আগে অ্যাকাউন্টের তথ্য মিলিয়ে নেওয়া। */
     static void auto(Context c) {
         Context app = c.getApplicationContext();
-        if (running || !BackupClient.isBackupDue(app) || notReady(app)) return;
+        if (!account(app)) return;
+        if (!BackupClient.synced(app)) {
+            new Thread(() -> {
+                try {
+                    org.json.JSONObject res = BackupClient.restoreBackup(app);
+                    if (!res.optBoolean("ok")) return;
+                    main.post(() -> {
+                        try {
+                            org.json.JSONObject data = res.optJSONObject("data");
+                            if (data != null) restore(app, data);
+                            BackupClient.setSynced(app);
+                            send(app);
+                        } catch (JSONException e) {
+                            // পরের বার আবার
+                        }
+                    });
+                } catch (Exception e) {
+                    // ইন্টারনেট না থাকলে পরের বার
+                }
+            }).start();
+            return;
+        }
+        if (Store.flag(app, "unsaved", false) || BackupClient.isBackupDue(app)) send(app);
+    }
+
+    /** মূল থ্রেডে ডাকতে হয়। না পারলে "unsaved" থেকে যায়, পরের বার আবার। */
+    private static void send(Context app) {
+        if (!account(app) || !BackupClient.synced(app) || notReady(app)) return;
+        if (running) {
+            main.removeCallbacks(later);
+            main.postDelayed(later, 4000);
+            return;
+        }
         String s;
         try {
             s = export(app);
@@ -286,9 +349,10 @@ final class Backup {
             return;
         }
         running = true;
+        int seen = edits;
         new Thread(() -> {
             try {
-                BackupClient.uploadBackup(app, s);
+                if (BackupClient.uploadBackup(app, s).optBoolean("ok") && seen == edits) Store.setFlag(app, "unsaved", false);
             } catch (Exception e) {
                 // ইন্টারনেট না থাকলে পরের বার
             } finally {

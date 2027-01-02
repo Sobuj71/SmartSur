@@ -70,13 +70,24 @@ final class Home {
             section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + "|" + Calendar.getInstance().get(Calendar.HOUR_OF_DAY), this::hero);
             section(() -> "chips", this::chips);
             section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + Store.num(a, "queue_p", 0) / 1000, this::dial);
-            fetch(L.s("Quick picks", "ঝটপট বাছাই"), () -> YouTube.popular(app(), "BD", "").tracks, this::picks);
+            List<String> artists = Taste.artists(a), cats = Taste.cats(a);
+            if (artists.isEmpty() && cats.isEmpty()) {
+                section(() -> "taste", this::ask);
+                String quick = L.s("Quick picks", "ঝটপট বাছাই");
+                fetch(quick, () -> YouTube.popular(app(), "BD", "").tracks, (s, l) -> picks(s, quick, l));
+            } else {
+                String mine = L.s("Made for you", "আপনার পছন্দে");
+                fetch(mine, () -> Taste.mix(app()), (s, l) -> picks(s, mine, l));
+            }
+            section(() -> "" + Store.strings(a, "yt_lists").size(), this::savedLists);
+            String liked = Taste.likedSong(a);
+            if (!liked.isEmpty()) tracksOnline(L.s("More like your likes", "আপনার like-এর মতো"), () -> Taste.related(liked));
             section(() -> Library.version + recent(12), this::again);
+            for (String n : artists.subList(0, Math.min(5, artists.size()))) tracksOnline(n, () -> Taste.songs(n));
+            for (String q : cats.subList(0, Math.min(4, cats.size()))) tracksOnline(Taste.catName(q), () -> Taste.songs(q));
             lists(L.s("Bangla hits", "বাংলা হিট"), () -> YouTube.playlists(app(), "bangla hit songs playlist"));
-            tracksOnline(L.s("Live radio", "লাইভ রেডিও"), () -> Radio.stations("countrycode=BD").tracks);
             if (Account.on(a)) lists(L.s("My YouTube playlists", "আমার YouTube প্লেলিস্ট"), () -> YouTube.myPlaylists(app()));
             lists(L.s("90s Hindi", "নব্বইয়ের হিন্দি"), () -> YouTube.playlists(app(), "90s bollywood hits playlist"));
-            tracksOnline(L.s("Bollywood radio", "বলিউড রেডিও"), () -> Radio.stations("countrycode=IN&tag=bollywood").tracks);
         }
 
         none = Ui.text(a, "", 15, Ui.SUB, false);
@@ -179,6 +190,7 @@ final class Home {
     void reload() {
         again = true;
         tried = 0;
+        Taste.forget();
         refresh();
     }
 
@@ -286,7 +298,7 @@ final class Home {
         r.addView(Ui.chip(a, R.drawable.ic_heart, L.s("Liked", "পছন্দ"), L.s("Liked", "পছন্দ"), v -> a.go(MainActivity.FAV)));
         r.addView(Ui.chip(a, R.drawable.ic_history, L.s("Recent", "সাম্প্রতিক"), L.s("Recent", "সাম্প্রতিক"), v -> a.go(MainActivity.HISTORY)));
         r.addView(Ui.chip(a, R.drawable.ic_playlist, L.s("My lists", "আমার তালিকা"), L.s("My lists", "আমার তালিকা"), v -> a.go(MainActivity.LISTS)));
-        r.addView(Ui.chip(a, R.drawable.ic_radio, L.s("Live FM", "লাইভ FM"), L.s("Live FM", "লাইভ FM"), v -> a.go(MainActivity.RADIO)));
+        r.addView(Ui.chip(a, R.drawable.ic_playlist_add, L.s("My taste", "আমার বাছাই"), L.s("My taste", "আমার বাছাই"), v -> a.go(MainActivity.TASTE)));
         h.addView(r);
         now.box.addView(h);
     }
@@ -316,9 +328,9 @@ final class Home {
             c.setOnLongClickListener(x -> { a.trackMenu(t, null); return true; });
             v.add(c);
         }
-        if (v.isEmpty()) v.add(tile(L.s("Library", "লাইব্রেরি"), L.s("Songs on this phone", "এই ফোনের গান"), R.drawable.ic_library, null, true, () -> a.go(MainActivity.LIBRARY)));
+        if (v.isEmpty()) v.add(tile(L.s("Phone songs", "ফোনের গান"), L.s("Songs on this phone", "এই ফোনের গান"), R.drawable.ic_library, null, true, () -> a.go(MainActivity.LIBRARY)));
         if (v.size() < 6) v.add(tile(L.s("Favorites", "পছন্দ"), null, R.drawable.ic_heart, null, false, () -> a.go(MainActivity.FAV)));
-        if (v.size() < 6) v.add(tile(L.s("Live stations", "লাইভ স্টেশন"), null, R.drawable.ic_radio, null, false, () -> a.go(MainActivity.RADIO)));
+        if (v.size() < 6) v.add(tile(L.s("My taste", "আমার বাছাই"), null, R.drawable.ic_playlist_add, null, false, () -> a.go(MainActivity.TASTE)));
         // এক সারিতে বড় ১ + ছোট ২, পরের সারিতে ছোট ৩
         int gap = Ui.dp(8), unit = (a.getResources().getDisplayMetrics().widthPixels - Ui.dp(32) - 2 * gap) / 3;
         LinearLayout box = Ui.col(a);
@@ -398,10 +410,10 @@ final class Home {
     }
 
     /** চারটা করে সারির পাতা, পাশে টানলে পরের চারটা। */
-    private void picks(Section s, List<Track> l) {
+    private void picks(Section s, String name, List<Track> l) {
         LinearLayout h = Ui.row(a);
         h.setPadding(Ui.dp(16), Ui.dp(28), Ui.dp(8), Ui.dp(4));
-        h.addView(title(L.s("Quick picks", "ঝটপট বাছাই")), Ui.grow());
+        h.addView(title(name), Ui.grow());
         TextView all = Ui.text(a, L.s("Play all", "সব চালান"), 13, Ui.TEXT, true);
         all.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(8));
         all.setTextColor(Ui.SUB);
@@ -449,6 +461,31 @@ final class Home {
         }
         sc.addView(cols);
         s.box.addView(sc);
+    }
+
+    /** কিছু বাছা না থাকলে বাছাই পাতায় ডাক। */
+    private void ask() {
+        LinearLayout r = Ui.row(a);
+        r.setBackground(Ui.ripple(Ui.round(Ui.mix(Ui.BAR, Ui.ACCENT, .18f), 24), 24));
+        r.setPadding(Ui.dp(18), Ui.dp(16), Ui.dp(12), Ui.dp(16));
+        LinearLayout c = Ui.col(a);
+        c.addView(Ui.text(a, L.s("Pick what you love", "আপনার পছন্দ বাছুন"), 18, Ui.TEXT, true));
+        c.addView(Ui.text(a, L.s("Choose singers and moods, get songs to match", "শিল্পী ও গানের ধরন বাছলে সেই মতো গান আসবে"), 13, Ui.SUB, false), Ui.lp(-1, -2, 0, 4, 0, 0));
+        r.addView(c, Ui.grow());
+        r.addView(Ui.text(a, "›", 24, Ui.TEXT, true), Ui.lp(-2, -2, 8, 0, 8, 0));
+        r.setOnClickListener(v -> a.go(MainActivity.TASTE));
+        now.box.addView(r, Ui.lp(-1, -2, 16, 20, 16, 0));
+    }
+
+    private void savedLists() {
+        List<YouTube.Playlist> l = new ArrayList<>();
+        for (String j : Store.strings(a, "yt_lists")) {
+            YouTube.Playlist p = YouTube.Playlist.from(j);
+            if (p != null) l.add(p);
+        }
+        if (l.isEmpty()) return;
+        head(now, L.s("Your playlists", "আপনার বাছাই করা প্লেলিস্ট"), () -> a.go(MainActivity.LISTS));
+        row(now, l, 12, this::listCard);
     }
 
     private void again() {
