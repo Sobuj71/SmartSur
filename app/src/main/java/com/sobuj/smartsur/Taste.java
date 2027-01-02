@@ -355,7 +355,7 @@ final class Taste {
         c.addView(Ui.oneLine(Ui.text(a, p.title, 15, Ui.TEXT, true)));
         c.addView(Ui.oneLine(Ui.text(a, p.count > 0 ? L.n(p.count, "song", "টি গান") : p.channel, 13, Ui.SUB, false)));
         r.addView(c, Ui.grow());
-        ImageView keep = Ui.icon(a, R.drawable.ic_add, Ui.TEXT, L.s("Keep playlist", "প্লেলিস্ট রাখুন"), null);
+        ImageView keep = Ui.icon(a, R.drawable.ic_add, Ui.TEXT, L.s("Keep playlist", "প্লেলিস্ট রাখুন"), x -> { });
         Runnable paint = () -> {
             boolean on = savedAt(a, p.id) >= 0;
             Ui.tint(keep, on ? R.drawable.ic_check : R.drawable.ic_add, on ? Ui.ACCENT : Ui.TEXT);
