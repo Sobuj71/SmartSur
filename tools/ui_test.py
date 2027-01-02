@@ -753,7 +753,51 @@ def taste():
     check("অন্য ফোনের বদল এখানে আসে", liked and find("১টি তালিকা") is not None)
     o = row(); check("পুরোনোটা দিয়ে server চাপা পড়ে না", len(o.get("fav", [])) == 1 and "Other Phone" in o.get("playlists", {}), str(o.get("fav")) + str(o.get("playlists")))
 
+def glass():
+    """কাঁচ চেহারা: সেটিংসে বাছাই, প্রতিটা প্রধান পর্দার ছবি, আর সাধারণের পাশে scroll-এর মাপ।"""
+    def start(wait=10):
+        sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(wait)
+    def frames(name):
+        sh("dumpsys", "gfxinfo", PKG, "reset")
+        for _ in range(4):
+            sh("input", "swipe", "500", "1600", "500", "600", "300"); time.sleep(.8)
+            sh("input", "swipe", "500", "600", "500", "1600", "300"); time.sleep(.8)
+        g = sh("dumpsys", "gfxinfo", PKG)
+        results.append(f"info  {name}: " + "; ".join(l.strip() for l in g.splitlines()
+                       if re.match(r"(Total frames|Janky frames:|50th percentile|90th percentile|95th percentile)", l.strip())))
+    def style(choice):
+        menu("সেটিংস"); tap("ধরন", 1.5); tap(choice, 5)
+    def tour(tag):
+        start(14); shot(f"{tag}1_home")
+        frames(f"{tag} home scroll")
+        menu("আবিষ্কার"); time.sleep(3); shot(f"{tag}2_explore")
+        menu("বাছাই"); time.sleep(5); shot(f"{tag}3_taste")
+        menu("অ্যাকাউন্ট"); time.sleep(2); shot(f"{tag}4_account")
+        menu("সেটিংস"); shot(f"{tag}5_settings"); back()
+        tap("মেনু"); shot(f"{tag}6_sheet"); back()
+        menu("হোম"); tap("খুঁজুন"); sh("input", "text", "arijit%ssingh"); sh("input", "keyevent", "66"); time.sleep(9); shot(f"{tag}7_search")
+        tap("Arijit", 12); shot(f"{tag}8_online_player")
+        back(); time.sleep(2); shot(f"{tag}9_mini")
+        start(); menu("অ্যাকাউন্ট")
+        for _ in range(5):
+            if find("ফোনের গান") is not None: break
+            sh("input", "swipe", "500", "1600", "500", "700", "400"); time.sleep(1)
+        tap("ফোনের গান", 3); shot(f"{tag}10_phone_songs"); tap("Night Drive", 3); shot(f"{tag}11_list_playing")
+        tap("player খুলুন", 2, True); shot(f"{tag}12_player")
+        tap("এরপর", 2); shot(f"{tag}13_queue")
+    tour("C")
+    start(); style("কাঁচ (Glass)"); shot("G0_chosen")
+    tour("G")
+    start(); style("সাধারণ"); shot("Z_classic_again")
+
 def main():
+    if os.environ.get("ONLY") == "glass":
+        sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
+        try:
+            glass()
+        except Exception as e:
+            results.append(f"FAIL  পরীক্ষা মাঝপথে থেমেছে: {e!r}")
+        finish(); return
     if os.environ.get("ONLY") == "taste":
         sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(8)
         lang("Menu", "Settings", "বাংলা")
