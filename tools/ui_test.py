@@ -716,7 +716,10 @@ def swipe_cover():
         sh("input", "swipe", "500", "1900", "500", "500"); time.sleep(2); n = find("ঝটপট বাছাই")
     if n is None:
         check("হোমে YouTube সারি", False); shot("S0_none"); return
-    sh("input", "tap", "270", str(center(n)[1] + 130)); time.sleep(14)
+    if center(n)[1] > 1200:
+        sh("input", "swipe", "500", "1800", "500", str(1800 - (center(n)[1] - 700)), "900"); time.sleep(2); n = find("ঝটপট বাছাই")
+    sh("input", "tap", "270", str(center(n)[1] + 150)); time.sleep(14)
+    check("প্লেয়ার খোলে", find("পরের ভিডিও") is not None)
     def info():
         all_ = nodes(); before = []
         for x in all_:
