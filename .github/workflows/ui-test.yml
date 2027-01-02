@@ -1,8 +1,6 @@
 name: UI test (emulator)
 
 on:
-  push:
-    branches: [taste-account-test]
   workflow_dispatch:
     inputs:
       only:

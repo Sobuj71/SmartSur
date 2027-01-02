@@ -1,0 +1,27 @@
+name: probe
+on:
+  push:
+    branches: [taste-account-test]
+permissions:
+  contents: read
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -m 20 -X POST https://music.youtube.com/youtubei/v1/search -H 'Content-Type: application/json' -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' -H 'Origin: https://music.youtube.com' -d '{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20241127.01.00","hl":"en","gl":"BD"}},"query":"Arijit Singh","params":"EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"}' -o s.json -w '%{http_code}\n'
+          python3 - <<'P'
+          import json
+          s=open('s.json').read(); print(len(s))
+          print({k:s.count(k) for k in ['tabbedSearchResultsRenderer','musicShelfRenderer','musicResponsiveListItemRenderer','playlistItemData','watchEndpoint','"videoId"','musicCardShelfRenderer','itemSectionRenderer','messageRenderer']})
+          j=json.loads(s)
+          def walk(o,d=0):
+              if d>9: return
+              if isinstance(o,dict):
+                  for k,v in o.items():
+                      if k in ('trackingParams','clickTrackingParams','responseContext','header','menu','overlay','thumbnail'): continue
+                      print(' '*d+k+('' if isinstance(v,(dict,list)) else ': '+str(v)[:60])); walk(v,d+1)
+              elif isinstance(o,list):
+                  for v in o[:2]: walk(v,d)
+          walk(j)
+          P
