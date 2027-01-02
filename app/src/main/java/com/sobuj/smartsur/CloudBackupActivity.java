@@ -534,18 +534,6 @@ public class CloudBackupActivity extends Activity {
         return b;
     }
 
-    private Button chip(String label, String key) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextSize(12);
-        b.setOnClickListener(v -> setSchedule(key));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1f);
-        lp.rightMargin = dp(6);
-        b.setLayoutParams(lp);
-        return b;
-    }
-
     private TextView text(String s, int sp, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
