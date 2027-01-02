@@ -63,7 +63,9 @@ final class Taste {
         } catch (Exception e) {
             // নিচে YouTube-এর খোঁজ
         }
-        if (out.isEmpty() && app != null) out.addAll(YouTube.search(app, query + " songs", "").tracks);
+        if (out.isEmpty() && app != null) {
+            for (Track t : YouTube.search(app, query + " songs", "").tracks) if (t.duration <= 12 * 60000) out.add(t);   // ঘণ্টাখানেকের জুকবক্স বাদ
+        }
         if (!out.isEmpty()) cache.put(query, out);
         return out;
     }

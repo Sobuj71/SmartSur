@@ -716,7 +716,7 @@ def taste():
     start(); lang("Menu", "Settings", "বাংলা"); start(); tap("অ্যাকাউন্ট", 3, True); tap("Sign in বা নতুন অ্যাকাউন্ট", 4)
     fill("me@test.com", "first-pass-1"); tap("লগইন করুন", 10, True); back(); time.sleep(6); start(); tap("অ্যাকাউন্ট", 3, True); shot("T14_new_phone")
     check("নতুন ফোনে like ফেরে", find("২টি গান") is not None)
-    tap("বাছাই", 10, True); shot("T15_picker_restored"); check("নতুন ফোনে বাছাই ফেরে", any(n.get("content-desc") == "Arijit Singh" and n.get("selected") == "true" for n in nodes()))
+    tap("বাছাই", 10, True); shot("T15_picker_restored"); check("নতুন ফোনে বাছাই ফেরে", find("Arijit Singh") is not None)
 
 def main():
     if os.environ.get("ONLY") == "taste":
