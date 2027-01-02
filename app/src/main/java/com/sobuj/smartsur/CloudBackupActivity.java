@@ -83,6 +83,10 @@ public class CloudBackupActivity extends Activity {
         emailInput = input(L.s("Email address", "ইমেইল"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         codeInput = input(L.s("Recovery code", "উদ্ধার কোড"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         passInput = password("");
+        if (android.os.Build.VERSION.SDK_INT >= 26) {   // ফোনের password manager যেন মনে রাখতে ও বসাতে পারে
+            emailInput.setAutofillHints(android.view.View.AUTOFILL_HINT_EMAIL_ADDRESS);
+            passInput.setAutofillHints(android.view.View.AUTOFILL_HINT_PASSWORD);
+        }
         loginCard.addView(emailInput);
         loginCard.addView(codeInput);
         loginCard.addView(passInput);
@@ -233,6 +237,10 @@ public class CloudBackupActivity extends Activity {
                     toast(problem(res));
                     setStatus(problem(res));
                     return;
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 26) {   // "পাসওয়ার্ড মনে রাখবেন?" যেন আসে
+                    android.view.autofill.AutofillManager af = getSystemService(android.view.autofill.AutofillManager.class);
+                    if (af != null) af.commit();
                 }
                 passInput.setText("");
                 codeInput.setText("");

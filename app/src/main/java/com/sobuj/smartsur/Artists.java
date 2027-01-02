@@ -32,6 +32,8 @@ final class Artists {
             "Runa Laila", "Sabina Yasmin", "KK", "Armaan Malik", "Mohit Chauhan", "Javed Ali", "Monali Thakur", "Pritam",
             "Jubin Nautiyal", "Neha Kakkar", "Kishore Kumar", "Lata Mangeshkar", "Taylor Swift", "The Weeknd", "Ed Sheeran"};
 
+    private static final int MORE = 6;   // প্রতিবার বাছলে সর্বোচ্চ কজন নতুন আসবেন
+
     private static final ExecutorService work = Executors.newFixedThreadPool(3);
     private static final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -178,7 +180,7 @@ final class Artists {
 
     // ---------- বাছার পাতা ----------
 
-    /** শিল্পী বাছার পুরো পাতা: খোঁজা, গোল ছবির ঘর, "এর মতো আরও" আর নিচে ভাসমান "হয়ে গেছে"। */
+    /** শিল্পী বাছার পুরো পাতা: খোঁজা, গোল ছবির ঘর, মিলের শিল্পী আর নিচে ভাসমান "হয়ে গেছে"। */
     static View picker(MainActivity a) {
         FrameLayout page = new FrameLayout(a);
         LinearLayout col = Ui.col(a);
@@ -219,7 +221,7 @@ final class Artists {
         for (String s : POPULAR) if (!names.contains(s)) names.add(s);
         java.util.Map<String, View> made = new java.util.HashMap<>();
         java.util.Map<String, String> pics = new java.util.HashMap<>();
-        String[] last = {null};   // সবশেষে যাঁকে বাছা হলো, তাঁর মতো আরও দেখানোর গোলা
+        java.util.Set<String> loading = new java.util.HashSet<>();   // যাঁদের মিল খোঁজা চলছে
         List<String> found = new ArrayList<>();
         Runnable[] draw = new Runnable[1];
         draw[0] = () -> {
@@ -231,14 +233,13 @@ final class Artists {
                 if (t == null) {
                     t = tile(a, n, pics.containsKey(n) ? pics.get(n) : "", () -> {
                         if (!names.contains(n)) names.add(0, n);
-                        last[0] = n;
-                        draw[0].run();
+                        more(a, n, names, pics, loading, draw[0]);
                     });
                     made.put(n, t);
                 }
                 if (t.getParent() != null) ((LinearLayout) t.getParent()).removeView(t);
                 v.add(t);
-                if (!searching && n.equals(last[0])) v.add(more(a, n, names, () -> { last[0] = null; draw[0].run(); }));
+                if (!searching && loading.contains(n)) v.add(waiting(a));
             }
             if (searching && found.isEmpty()) {
                 grid.addView(Ui.text(a, L.s("Searching…", "খোঁজা হচ্ছে…"), 14, Ui.SUB, false), Ui.lp(-1, -2, 0, 16, 0, 0));
@@ -296,38 +297,49 @@ final class Artists {
         return page;
     }
 
-    /** "এর মতো আরও" গোলা: চাপলে কাছাকাছি শিল্পীরা তাঁর পাশে যোগ হয়। */
-    private static View more(MainActivity a, String name, List<String> names, Runnable redraw) {
+    /** মিল খোঁজার সময় বাছা শিল্পীর পাশের গোলা। */
+    private static View waiting(MainActivity a) {
         LinearLayout c = Ui.col(a);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView t = Ui.text(a, L.s("More artists you might like", "এর মতো আরও শিল্পী"), 12, 0xFFFFFFFF, true);
+        TextView t = Ui.text(a, L.s("Finding similar…", "মিল খোঁজা হচ্ছে…"), 12, 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(Ui.dp(8), 0, Ui.dp(8), 0);
         GradientDrawable g = Ui.round(Ui.mix(Ui.ACCENT, 0xFF000000, .5f), 46);
         t.setBackground(g);
         c.addView(t, Ui.lp(Ui.dp(92), Ui.dp(92)));
-        c.setContentDescription(L.s("More artists you might like", "এর মতো আরও শিল্পী"));
-        c.setOnClickListener(x -> {
-            c.setEnabled(false);
-            t.setText(L.s("Loading…", "আনা হচ্ছে…"));
-            work.execute(() -> {
-                List<String> got = Taste.similar(name);
-                ui.post(() -> {
-                    int at = names.indexOf(name) + 1;
-                    int added = 0;
-                    for (String n : got) {
-                        int had = names.indexOf(n);
-                        if (had >= 0 && (had < at || Taste.artists(a).contains(n))) continue;
-                        if (had >= 0) names.remove(had);
-                        names.add(at + added++, n);
-                    }
-                    if (added == 0) a.toast(L.s("No more found right now", "এখন আর পাওয়া গেল না"));
-                    redraw.run();
-                });
+        return c;
+    }
+
+    /** কাউকে বাছলেই তাঁর মতো শিল্পীরা তাঁর পাশে এসে যায়। */
+    private static void more(MainActivity a, String name, List<String> names, java.util.Map<String, String> pics,
+                             java.util.Set<String> loading, Runnable redraw) {
+        if (!loading.add(name)) return;
+        redraw.run();
+        work.execute(() -> {
+            List<String[]> got = Taste.similar(name);
+            ui.post(() -> {
+                loading.remove(name);
+                int at = names.indexOf(name) + 1;
+                int added = 0;
+                java.util.Set<String> shown = new java.util.HashSet<>();
+                for (String n : names) shown.add(n.toLowerCase(java.util.Locale.ROOT));
+                // আগে একেবারে নতুন নাম
+                for (String[] g : got) {
+                    if (added == MORE || !shown.add(g[0].toLowerCase(java.util.Locale.ROOT))) continue;
+                    if (!g[1].isEmpty()) pics.put(g[0], g[1]);
+                    names.add(at + added++, g[0]);
+                }
+                // নতুন কেউ কম হলে নিচে থাকা মিলের শিল্পীদের কাছে আনা
+                for (String[] g : got) {
+                    int had = names.indexOf(g[0]);
+                    if (added >= MORE || had < at + added || Taste.artists(a).contains(g[0])) continue;
+                    names.remove(had);
+                    names.add(at + added++, g[0]);
+                }
+                if (got.isEmpty()) a.toast(L.s("No similar artists found right now", "এখন মিলের শিল্পী পাওয়া গেল না"));
+                redraw.run();
             });
         });
-        Ui.press(c);
-        return c;
     }
 
     // ---------- বাছার পরে ----------

@@ -268,7 +268,7 @@ public class YTMusicClient {
         return combined;
     }
 
-    /** শিল্পী খোঁজা: প্রতিটায় {নাম, ছবির ঠিকানা}। */
+    /** শিল্পী খোঁজা: প্রতিটায় {নাম, ছবির ঠিকানা, পাতার id}। */
     static List<String[]> searchArtists(String query) throws Exception {
         JSONObject client = new JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", "1.20241127.01.00").put("hl", "en").put("gl", "BD");
         JSONObject payload = new JSONObject().put("context", new JSONObject().put("client", client))
@@ -309,10 +309,68 @@ public class YTMusicClient {
                     JSONArray l = t.getJSONObject("musicThumbnailRenderer").getJSONObject("thumbnail").getJSONArray("thumbnails");
                     if (l.length() > 0) pic = l.getJSONObject(l.length() - 1).optString("url", "");
                 }
-                if (!name.isEmpty()) out.add(new String[]{name, pic});
+                JSONObject nav = item.optJSONObject("navigationEndpoint");
+                nav = nav == null ? null : nav.optJSONObject("browseEndpoint");
+                if (!name.isEmpty()) out.add(new String[]{name, pic, nav == null ? "" : nav.optString("browseId")});
             }
         }
         return out;
+    }
+
+    /** "Fans might also like"-এর শিল্পীরা, প্রতিটায় {নাম, ছবির ঠিকানা}: আগে শিল্পীকে খুঁজে তাঁর পাতা আনা। */
+    static List<String[]> relatedArtists(String name) throws Exception {
+        List<String[]> found = searchArtists(name);
+        List<String[]> out = new ArrayList<>();
+        if (found.isEmpty() || found.get(0)[2].isEmpty()) return out;
+        JSONObject client = new JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", "1.20241127.01.00").put("hl", "en").put("gl", "BD");
+        JSONObject payload = new JSONObject().put("context", new JSONObject().put("client", client)).put("browseId", found.get(0)[2]);
+        HttpURLConnection conn = (HttpURLConnection) new URL("https://music.youtube.com/youtubei/v1/browse").openConnection();
+        conn.setRequestMethod("POST");
+        conn.setRequestProperty("Content-Type", "application/json");
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+        conn.setRequestProperty("Origin", "https://music.youtube.com");
+        conn.setDoOutput(true);
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        try (OutputStream os = conn.getOutputStream()) {
+            os.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return out;
+        StringBuilder b = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) b.append(line);
+        } finally {
+            conn.disconnect();
+        }
+        artistCards(new JSONObject(b.toString()), out);
+        return out;
+    }
+
+    /** পাতার ভেতরে যত শিল্পীর কার্ড আছে (ভাষা বা সাজানো বদলালেও চলে)। */
+    private static void artistCards(Object node, List<String[]> out) {
+        if (node instanceof JSONArray) {
+            JSONArray a = (JSONArray) node;
+            for (int i = 0; i < a.length(); i++) artistCards(a.opt(i), out);
+            return;
+        }
+        if (!(node instanceof JSONObject)) return;
+        JSONObject o = (JSONObject) node;
+        JSONObject card = o.optJSONObject("musicTwoRowItemRenderer");
+        if (card == null) {
+            for (java.util.Iterator<String> i = o.keys(); i.hasNext(); ) artistCards(o.opt(i.next()), out);
+            return;
+        }
+        if (!String.valueOf(card.optJSONObject("navigationEndpoint")).contains("MUSIC_PAGE_TYPE_ARTIST")) return;
+        JSONObject title = card.optJSONObject("title");
+        JSONArray runs = title == null ? null : title.optJSONArray("runs");
+        String name = runs == null || runs.length() == 0 ? "" : runs.optJSONObject(0).optString("text");
+        JSONObject t = card.optJSONObject("thumbnailRenderer");
+        t = t == null ? null : t.optJSONObject("musicThumbnailRenderer");
+        t = t == null ? null : t.optJSONObject("thumbnail");
+        JSONArray l = t == null ? null : t.optJSONArray("thumbnails");
+        String pic = l == null || l.length() == 0 ? "" : l.optJSONObject(l.length() - 1).optString("url");
+        if (!name.isEmpty()) out.add(new String[]{name, pic});
     }
 
     /** শিল্পীর ছবির ঠিকানা; না পেলে খালি। */

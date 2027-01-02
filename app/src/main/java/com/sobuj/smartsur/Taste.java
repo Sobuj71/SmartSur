@@ -130,21 +130,35 @@ final class Taste {
         return out;
     }
 
-    /** মূল থ্রেডের বাইরে: কাছাকাছি গানের শিল্পীদের নাম; না পেলে খালি। */
-    static List<String> similar(String name) {
-        List<String> out = new ArrayList<>();
+    /** YouTube Music না দিলে এই দলগুলো থেকে "এর মতো" শিল্পী। */
+    private static final String[][] ALIKE = {
+            {"Arijit Singh", "Atif Aslam", "Armaan Malik", "Jubin Nautiyal", "Mohit Chauhan", "Javed Ali", "KK", "Pritam", "Darshan Raval", "Vishal Mishra", "Sachet Tandon", "B Praak"},
+            {"Shreya Ghoshal", "Neha Kakkar", "Monali Thakur", "Sunidhi Chauhan", "Palak Muchhal", "Tulsi Kumar", "Jonita Gandhi", "Asees Kaur"},
+            {"Habib Wahid", "Tahsan", "Minar Rahman", "Imran Mahmudul", "Kona", "Balam", "Arfin Rumey", "Hridoy Khan", "Elita Karim", "Bappa Mazumder", "Tanjib Sarowar", "Mahtim Shakib"},
+            {"James", "Ayub Bachchu", "Warfaze", "Artcell", "Shironamhin", "Chirkutt", "Meghdol", "Shonar Bangla Circus", "Ashes Bangladesh", "LRB", "Black", "Aurthohin", "Nemesis"},
+            {"Andrew Kishore", "Runa Laila", "Sabina Yasmin", "Syed Abdul Hadi", "Subir Nandi", "Khurshid Alam", "Kumar Bishwajit", "Samina Chowdhury"},
+            {"Anupam Roy", "Rupam Islam", "Nachiketa Chakraborty", "Anjan Dutt", "Iman Chakraborty", "Arijit Singh", "Somlata", "Fossils"},
+            {"Kishore Kumar", "Lata Mangeshkar", "Mohammed Rafi", "Asha Bhosle", "Mukesh", "Manna Dey", "Hemanta Mukherjee"},
+            {"Taylor Swift", "Ed Sheeran", "The Weeknd", "Justin Bieber", "Dua Lipa", "Billie Eilish", "Ariana Grande", "Bruno Mars", "Shawn Mendes", "Charlie Puth"}};
+
+    /** মূল থ্রেডের বাইরে: কাছাকাছি শিল্পী, প্রতিটায় {নাম, ছবির ঠিকানা বা খালি}; না পেলে খালি তালিকা। */
+    static List<String[]> similar(String name) {
+        List<String[]> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        seen.add(name.toLowerCase(java.util.Locale.ROOT));
         try {
-            List<Track> own = songs(name);
-            for (int s = 0; s < Math.min(2, own.size()); s++) {
-                for (Track t : related(own.get(s).videoId)) {
-                    for (String n : t.artist.split(",| & ")) {
-                        String one = n.trim();
-                        if (out.size() < 8 && one.length() > 1 && !one.equalsIgnoreCase(name) && !out.contains(one)) out.add(one);
-                    }
-                }
+            for (String[] a : YTMusicClient.relatedArtists(name)) {
+                if (seen.add(a[0].toLowerCase(java.util.Locale.ROOT))) out.add(a);
             }
         } catch (Exception e) {
-            // খালি তালিকাই ফল
+            // নিচের দল থেকে
+        }
+        android.util.Log.i("SmartSurArtists", "similar " + name + ": youtube-music=" + out.size());
+        for (String[] group : ALIKE) {
+            boolean in = false;
+            for (String n : group) in |= n.equalsIgnoreCase(name);
+            if (!in) continue;
+            for (String n : group) if (seen.add(n.toLowerCase(java.util.Locale.ROOT))) out.add(new String[]{n, ""});
         }
         return out;
     }
