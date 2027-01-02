@@ -688,8 +688,6 @@ def taste():
         tap("প্লেলিস্ট রাখুন"); check("sign in ছাড়া প্লেলিস্ট রাখা যায় না", find("অ্যাকাউন্টে sign in করুন") is not None); tap("পরে")
     tap("হোম", 18, True); shot("T6_home_after"); check("বাছাই অনুযায়ী সাজেশন", reach("আপনার পছন্দে", 3)); time.sleep(3); shot("T6b_home_mix")
     for i in range(3): down(); time.sleep(2); shot(f"T7_home_after_{i}")
-    results.append("info  " + sh("logcat", "-d", "-s", "SmartSurTaste", "System.err")[-3000:])
-    return
     start(); tap("অ্যাকাউন্ট", 3, True); shot("T8_account_signed_out"); check("অ্যাকাউন্ট পাতা", find("Sign in বা নতুন অ্যাকাউন্ট") is not None)
     tap("ফোনের গান", 3); shot("T9_phone_songs"); tap("Night Drive", 3); tap("player খুলুন", 2, True); tap("পছন্দ", 2)
     check("sign in ছাড়া like দেওয়া যায় না", find("অ্যাকাউন্টে sign in করুন") is not None); shot("T10_like_needs_signin")
