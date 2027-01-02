@@ -44,7 +44,6 @@ public class CloudBackupActivity extends Activity {
     private EditText emailInput, passInput, codeInput;
     private TextView formTitle, formNote, formSwap, formForgot;
     private Button formGo;
-    private Button btnOff, btnDaily, btnWeekly, btnMonthly;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -136,15 +135,6 @@ public class CloudBackupActivity extends Activity {
         lastBackupText.setPadding(0, dp(16), 0, dp(12));
         accountCard.addView(lastBackupText);
 
-        // Backup & Restore buttons
-        Button btnBackup = primaryButton(L.s("Backup Now", "এখনই ব্যাকআপ"));
-        btnBackup.setOnClickListener(v -> doBackup());
-        accountCard.addView(btnBackup);
-
-        Button btnRestore = secondaryButton(L.s("Restore Data", "ব্যাকআপ থেকে ফেরান"));
-        btnRestore.setOnClickListener(v -> doRestore());
-        accountCard.addView(btnRestore);
-
         Button btnPass = secondaryButton(L.s("Change password", "পাসওয়ার্ড বদলান"));
         btnPass.setOnClickListener(v -> changePassword(false));
         accountCard.addView(btnPass);
@@ -156,30 +146,20 @@ public class CloudBackupActivity extends Activity {
                 .setPositiveButton(L.s("Get code", "কোড নিন"), (d, w) -> freshCode(null)).show());
         accountCard.addView(btnCode);
 
-        // Schedule section
-        TextView schedLabel = text(L.s("Auto-backup (when you open the app)", "অটো-ব্যাকআপ (অ্যাপ খুললে)"), 14, Ui.TEXT, true);
-        schedLabel.setPadding(0, dp(16), 0, dp(8));
-        accountCard.addView(schedLabel);
-
-        LinearLayout schedRow = new LinearLayout(this);
-        schedRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnOff = chip(L.s("Off", "বন্ধ"), "off");
-        btnDaily = chip(L.s("Daily", "রোজ"), "daily");
-        btnWeekly = chip(L.s("Weekly", "সপ্তাহে"), "weekly");
-        btnMonthly = chip(L.s("Monthly", "মাসে"), "monthly");
-        schedRow.addView(btnOff);
-        schedRow.addView(btnDaily);
-        schedRow.addView(btnWeekly);
-        schedRow.addView(btnMonthly);
-        accountCard.addView(schedRow);
-
         Button btnLogout = secondaryButton(L.s("Sign Out", "লগআউট"));
         btnLogout.setTextColor(0xFFF08A7D);
         btnLogout.setOnClickListener(v -> {
-            BackupClient.clearSession(this);
-            avatarView.setImageDrawable(null);
-            toast(L.s("Signed out", "লগআউট হয়েছে"));
-            refreshUi();
+            btnLogout.setEnabled(false);
+            setStatus(L.s("Saving and signing out…", "জমা করে বেরোচ্ছি…"));
+            Backup.sync(getApplicationContext(), ok -> {   // আগে শেষ বদলগুলো পাঠানো
+                Accounts.signOut(this);
+                btnLogout.setEnabled(true);
+                avatarView.setImageDrawable(null);
+                emailInput.setText("");
+                toast(L.s("Signed out", "লগআউট হয়েছে"));
+                setStatus(L.s("Your likes and playlists are kept with your account", "আপনার like আর প্লেলিস্ট অ্যাকাউন্টের সাথে রাখা আছে"));
+                refreshUi();
+            });
         });
         LinearLayout.LayoutParams loLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -247,8 +227,9 @@ public class CloudBackupActivity extends Activity {
                 form(LOGIN);
                 InputMethodManager im = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
                 im.hideSoftInputFromWindow(loginCard.getWindowToken(), 0);
+                Accounts.use(this, res.optString("email", em));   // ফোনে শুধু এই অ্যাকাউন্টের তথ্য
                 refreshUi();
-                sync(true);   // লগইনের পরই অ্যাকাউন্টের সাথে মেলানো, তারপর ফোনেরগুলো জমা
+                sync();
                 Runnable then = res.optBoolean("weak") ? () -> changePassword(true) : null;
                 if (res.has("recovery")) showCode(res.optString("recovery"), then);
                 else if (!res.optBoolean("has_recovery")) freshCode(then);
@@ -422,70 +403,14 @@ public class CloudBackupActivity extends Activity {
         }
     }
 
-    /** আগে একবার ক্লাউডের সাথে মেলানো না থাকলে প্রথমে সেটা; নাহলে খালি ফোনের তথ্য ভালো ব্যাকআপের ওপর বসে যেত। */
-    private void doBackup() {
-        if (!BackupClient.synced(this)) {
-            sync(true);
-            return;
-        }
-        if (Backup.notReady(this)) {
-            toast(L.s("Open Library once so your songs can be read, then try again.", "একবার লাইব্রেরি খুলুন, গানগুলো পড়া হলে আবার চেষ্টা করুন।"));
-            return;
-        }
-        String data;
-        try {
-            data = Backup.export(this);
-        } catch (org.json.JSONException e) {
-            setStatus(L.s("Backup failed", "ব্যাকআপ হয়নি"));
-            return;
-        }
-        setStatus(L.s("Backing up...", "ব্যাকআপ হচ্ছে…"));
-        new Thread(() -> {
-            try {
-                JSONObject res = BackupClient.uploadBackup(this, data);
-                runOnUiThread(() -> {
-                    boolean ok = res.optBoolean("ok", false);
-                    toast(ok ? L.s("Backup complete", "ব্যাকআপ হয়েছে") : problem(res));
-                    setStatus(ok ? L.s("Backup complete", "ব্যাকআপ হয়েছে") : L.s("Backup failed", "ব্যাকআপ হয়নি"));
-                    refreshUi();
-                });
-            } catch (Exception e) {
-                offline();
-            }
-        }).start();
-    }
-
-    private void doRestore() { sync(false); }
-
-    private void sync(boolean thenBackup) {
-        setStatus(L.s("Restoring...", "ফেরানো হচ্ছে…"));
-        new Thread(() -> {
-            try {
-                JSONObject res = BackupClient.restoreBackup(this);
-                runOnUiThread(() -> {
-                    if (!res.optBoolean("ok", false)) {
-                        toast(problem(res));
-                        setStatus(L.s("Restore failed", "ফেরানো যায়নি"));
-                        refreshUi();
-                        return;
-                    }
-                    JSONObject data = res.optJSONObject("data");
-                    try {
-                        int n = data == null ? 0 : Backup.restore(this, data);
-                        BackupClient.setSynced(this);
-                        String msg = data == null ? L.s("No backup found yet", "এখনো কোনো ব্যাকআপ নেই") : L.s("Restored: ", "ফিরেছে: ") + L.n(n, "item", "টি");
-                        toast(msg);
-                        setStatus(msg);
-                        refreshUi();
-                        if (thenBackup) doBackup();
-                    } catch (org.json.JSONException e) {
-                        setStatus(L.s("Restore failed", "ফেরানো যায়নি"));
-                    }
-                });
-            } catch (Exception e) {
-                offline();
-            }
-        }).start();
+    private void sync() {
+        setStatus(L.s("Getting your data…", "আপনার তথ্য আনা হচ্ছে…"));
+        Backup.sync(getApplicationContext(), ok -> {
+            if (isFinishing()) return;
+            setStatus(ok ? L.s("Saved to your account", "অ্যাকাউন্টে জমা আছে")
+                    : L.s("Couldn't reach your account now; it will retry by itself", "এখন অ্যাকাউন্টে পৌঁছানো গেল না, নিজেই আবার চেষ্টা হবে"));
+            refreshUi();
+        });
     }
 
     private void offline() {
@@ -506,27 +431,6 @@ public class CloudBackupActivity extends Activity {
         if (r.has("db_connected")) return L.s("The backup server needs its new code first", "আগে server-এ নতুন কোড বসাতে হবে");
         if (r.optInt("status") == 401) return L.s("Please sign in again", "আবার লগইন করুন");
         return L.s("Something went wrong. Try again later.", "সমস্যা হয়েছে, পরে আবার চেষ্টা করুন।");
-    }
-
-    private void setSchedule(String sched) {
-        setStatus(L.s("Saving schedule...", "রাখা হচ্ছে…"));
-        new Thread(() -> {
-            try {
-                JSONObject res = BackupClient.updateSchedule(this, sched);
-                runOnUiThread(() -> {
-                    if (res.optBoolean("ok", false)) {
-                        toast(L.s("Saved", "রাখা হয়েছে"));
-                        highlightSchedule(sched);
-                        setStatus(L.s("Saved", "রাখা হয়েছে"));
-                    } else {
-                        toast(problem(res));
-                        refreshUi();
-                    }
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> toast(L.s("Check your internet connection and try again.", "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।")));
-            }
-        }).start();
     }
 
     private void refreshUi() {
@@ -551,28 +455,9 @@ public class CloudBackupActivity extends Activity {
                 avatarView.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.SUB));
             }
 
-            long last = getSharedPreferences("smartsur_cloud_prefs", MODE_PRIVATE).getLong("last_backup_at", 0);
-            int size = getSharedPreferences("smartsur_cloud_prefs", MODE_PRIVATE).getInt("last_backup_size", 0);
-            if (last > 0) {
-                String dt = new SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(new Date(last));
-                lastBackupText.setText(L.s("Last backup: ", "শেষ ব্যাকআপ: ") + dt + " (" + Math.max(1, size / 1024) + " KB)");
-            } else {
-                lastBackupText.setText(L.s("Last backup: Never", "শেষ ব্যাকআপ: এখনো হয়নি"));
-            }
-            highlightSchedule(BackupClient.getSchedule(this));
-        }
-    }
-
-    private void highlightSchedule(String active) {
-        Button[] all = {btnOff, btnDaily, btnWeekly, btnMonthly};
-        String[] keys = {"off", "daily", "weekly", "monthly"};
-        for (int i = 0; i < all.length; i++) {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(28));
-            boolean sel = keys[i].equals(active);
-            bg.setColor(sel ? Ui.TEXT : Ui.SURFACE);
-            all[i].setBackground(bg);
-            all[i].setTextColor(sel ? Ui.BG : Ui.TEXT);
+            long last = BackupClient.lastSaved(this);
+            String when = last > 0 ? L.s("Last saved: ", "শেষ জমা: ") + new SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(new Date(last)) : "";
+            lastBackupText.setText(L.s("Changes save to your account by themselves. ", "বদল হলেই নিজে থেকে অ্যাকাউন্টে জমা হয়। ") + when);
         }
     }
 

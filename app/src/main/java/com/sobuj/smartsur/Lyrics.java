@@ -46,10 +46,12 @@ final class Lyrics {
         File f = own(c, key);
         if (s.trim().isEmpty()) {
             if (f.exists() && !f.delete()) throw new IOException("delete");
+            Backup.touched(c);
             return;
         }
         if (!f.getParentFile().isDirectory() && !f.getParentFile().mkdirs()) throw new IOException("mkdir");
         try (java.io.OutputStream o = new java.io.FileOutputStream(f)) { o.write(s.getBytes(StandardCharsets.UTF_8)); }
+        Backup.touched(c);
     }
 
     static String read(Context c, Track t) {

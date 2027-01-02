@@ -136,6 +136,7 @@ public class PlayerService extends Service {
 
     @Override
     public void onCreate() {
+        live = this;
         super.onCreate();
         Backup.watch(this);
         L.init(this);
@@ -647,6 +648,18 @@ public class PlayerService extends Service {
         if (listener != null) listener.onChanged();
     }
 
+    private static PlayerService live;
+
+    /** অ্যাকাউন্ট বদলের আগে: আগেরজনের queue রেখে দিয়ে player খালি করা। */
+    static void forgetQueue() {
+        PlayerService s = live;
+        if (s == null || s.queue.isEmpty()) return;
+        s.saveState();
+        s.queue.clear();
+        s.index = -1;
+        s.close();
+    }
+
     private void saveState() {
         if (queue.isEmpty() || index < 0) return;
         List<String> keys = new ArrayList<>();
@@ -812,6 +825,7 @@ public class PlayerService extends Service {
 
     @Override
     public void onDestroy() {
+        if (live == this) live = null;
         release();
         fx.release();
         unregisterReceiver(noisy);

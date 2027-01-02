@@ -28,10 +28,6 @@ public class BackupClient {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("email", null);
     }
 
-    public static String getSchedule(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("schedule", "weekly");
-    }
-
     public static String getAvatarBase64(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("avatar_base64", null);
     }
@@ -53,23 +49,31 @@ public class BackupClient {
         if (res.has("email")) ed.putString("email", res.optString("email"));
         if (!res.isNull("display_name")) ed.putString("display_name", res.optString("display_name"));
         if (!res.isNull("avatar_base64")) ed.putString("avatar_base64", res.optString("avatar_base64"));
-        if (!res.isNull("schedule")) ed.putString("schedule", res.optString("schedule", "weekly"));
         ed.apply();
     }
 
     /** লগইনের পর একবার ক্লাউড থেকে মেলানো হয়েছে কি না। না হলে খালি ফোনের তথ্য ক্লাউডের ওপর বসতে পারে। */
     static boolean synced(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("synced", false);
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("synced2", false);
     }
 
     static void setSynced(Context ctx) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("synced", true).apply();
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("synced2", true).apply();
     }
 
-    /** server token না মানলে: ইমেইল মনে রেখে শুধু লগইনটা বাতিল। */
-    private static void check(Context ctx, JSONObject res) {
+    static long lastSaved(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("last_backup_at", 0);
+    }
+
+    static void seen(Context ctx, long at, int size) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("last_backup_at", at).putInt("last_backup_size", size).apply();
+    }
+
+    /** server token না মানলে: ইমেইল মনে রেখে শুধু লগইনটা বাতিল। এর মধ্যে অন্য কেউ sign in করলে কিছু ছোঁয়া হয় না। */
+    private static void check(Context ctx, String used, JSONObject res) {
+        if (used == null || !used.equals(getToken(ctx))) return;
         SharedPreferences.Editor ed = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
-        if (res.optInt("status") == 401) ed.remove("token").remove("synced").apply();
+        if (res.optInt("status") == 401) ed.remove("token").remove("synced2").apply();
         else if (res.optBoolean("ok") && !res.optString("token").isEmpty()) ed.putString("token", res.optString("token")).apply();
     }
 
@@ -83,6 +87,7 @@ public class BackupClient {
         if (how.equals("reset")) body.put("code", code);
         JSONObject res = request("POST", "/auth/" + how, body.toString(), null);
         if (res.has("token")) {
+            Accounts.owner(ctx);   // আগের sign in কার ছিল, মোছার আগে লিখে রাখা
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();   // আগের অ্যাকাউন্টের ছবি বা সময় যেন না থাকে
             saveSession(ctx, res);
         }
@@ -91,40 +96,28 @@ public class BackupClient {
 
     /** এই ফোনে লগইন থাকে, বাকি সব জায়গায় বাতিল হয়। */
     static JSONObject changePassword(Context ctx, String password) throws Exception {
-        JSONObject res = request("POST", "/account/password", new JSONObject().put("password", password).toString(), getToken(ctx));
-        check(ctx, res);
+        String t = getToken(ctx);
+        JSONObject res = request("POST", "/account/password", new JSONObject().put("password", password).toString(), t);
+        check(ctx, t, res);
         return res;
     }
 
     static JSONObject recovery(Context ctx) throws Exception {
-        JSONObject res = request("POST", "/account/recovery", "{}", getToken(ctx));
-        check(ctx, res);
+        String t = getToken(ctx);
+        JSONObject res = request("POST", "/account/recovery", "{}", t);
+        check(ctx, t, res);
         return res;
     }
 
-    // 3. Save Backup JSON
-    public static JSONObject uploadBackup(Context ctx, String dataJson) throws Exception {
-        JSONObject res = request("POST", "/sync/backup", dataJson, getToken(ctx));
-        check(ctx, res);
-        if (res.optBoolean("ok", false)) {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putLong("last_backup_at", res.optLong("updated_at", System.currentTimeMillis()))
-                    .putInt("last_backup_size", res.optInt("size_bytes", 0))
-                    .apply();
-        }
+    static JSONObject push(Context ctx, String token, String dataJson) throws Exception {
+        JSONObject res = request("POST", "/sync/backup", dataJson, token);
+        check(ctx, token, res);
         return res;
     }
 
-    // 4. Restore Backup JSON
-    public static JSONObject restoreBackup(Context ctx) throws Exception {
-        JSONObject res = request("GET", "/sync/restore", null, getToken(ctx));
-        check(ctx, res);
-        if (res.optBoolean("ok", false) && res.has("updated_at") && !res.isNull("updated_at")) {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putLong("last_backup_at", res.optLong("updated_at", 0))
-                    .putInt("last_backup_size", res.optInt("size_bytes", 0))
-                    .apply();
-        }
+    static JSONObject pull(Context ctx, String token) throws Exception {
+        JSONObject res = request("GET", "/sync/restore", null, token);
+        check(ctx, token, res);
         return res;
     }
 
@@ -141,38 +134,13 @@ public class BackupClient {
             String b64 = "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
             body.put("avatar_base64", b64);
         }
-        JSONObject res = request("POST", "/profile/avatar", body.toString(), getToken(ctx));
-        check(ctx, res);
+        String t = getToken(ctx);
+        JSONObject res = request("POST", "/profile/avatar", body.toString(), t);
+        check(ctx, t, res);
         if (res.optBoolean("ok") && body.has("avatar_base64")) {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("avatar_base64", body.getString("avatar_base64")).apply();
         }
         return res;
-    }
-
-    // 6. Update Auto-Backup Schedule ("off", "daily", "weekly", "monthly")
-    public static JSONObject updateSchedule(Context ctx, String schedule) throws Exception {
-        JSONObject body = new JSONObject().put("schedule", schedule);
-        JSONObject res = request("POST", "/sync/schedule", body.toString(), getToken(ctx));
-        check(ctx, res);
-        if (res.optBoolean("ok", false)) {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putString("schedule", schedule)
-                    .apply();
-        }
-        return res;
-    }
-
-    // Helper: Check if Auto-Backup is due based on schedule
-    public static boolean isBackupDue(Context ctx) {
-        String schedule = getSchedule(ctx);
-        if ("off".equals(schedule) || getToken(ctx) == null || !synced(ctx)) return false;
-        long last = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("last_backup_at", 0);
-        long now = System.currentTimeMillis();
-        long day = 86_400_000L;
-        if ("daily".equals(schedule)) return (now - last) >= day;
-        if ("weekly".equals(schedule)) return (now - last) >= (7 * day);
-        if ("monthly".equals(schedule)) return (now - last) >= (30 * day);
-        return false;
     }
 
     private static JSONObject request(String method, String path, String body, String token) throws Exception {

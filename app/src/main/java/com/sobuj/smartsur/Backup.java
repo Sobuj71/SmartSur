@@ -32,7 +32,9 @@ final class Backup {
     private static final int LYRICS_MAX = 600000;
 
     static boolean changed = false;   // ফেরানোর পর মূল পাতা নতুন করে আঁকতে হবে
-    private static boolean running = false;
+    static boolean applying = false;  // নিজেরা তথ্য বসানোর সময়ের বদল আবার পাঠাতে হয় না
+    static Runnable pulled;           // অন্য ফোনের বদল এলে খোলা পাতা নতুন করে সাজানো
+    private static boolean running = false, again = false;
 
     private interface Key { String of(String k); }
 
@@ -97,6 +99,7 @@ final class Backup {
         o.put("yt_lists", new JSONArray(list(p, "l_yt_lists")));
         o.put("taste_artists", new JSONArray(list(p, "l_" + Taste.ARTISTS)));
         o.put("taste_cats", new JSONArray(list(p, "l_" + Taste.CATS)));
+        o.put("searches", new JSONArray(list(p, "l_searches")));
         o.put("plays", obj(p, "plays"));
         o.put("days", obj(p, "days"));
 
@@ -174,6 +177,8 @@ final class Backup {
 
         for (String k : new String[]{Taste.ARTISTS, Taste.CATS})
             ed.putString("l_" + k, new JSONArray(join(list(p, "l_" + k), list(o.optJSONArray(k)), 100)).toString());
+
+        ed.putString("l_searches", new JSONArray(join(list(p, "l_searches"), list(o.optJSONArray("searches")), 12)).toString());
 
         JSONObject mine = obj(p, "playlists"), theirs = o.optJSONObject("playlists");
         if (theirs != null) for (Iterator<String> i = theirs.keys(); i.hasNext(); ) {
@@ -284,80 +289,166 @@ final class Backup {
 
     static boolean account(Context c) { return BackupClient.getToken(c) != null; }
 
-    private static final Set<String> SAVED = new HashSet<>(Arrays.asList("fav", "playlists", "l_pins", "l_yt_lists",
-            "l_" + Taste.ARTISTS, "l_" + Taste.CATS));
+    private static final Set<String> SAVED = new HashSet<>(Arrays.asList("fav", "recent", "days", "playlists", "l_pins",
+            "l_yt_lists", "l_searches", "l_" + Taste.ARTISTS, "l_" + Taste.CATS));
     private static final Handler main = new Handler(Looper.getMainLooper());
+    private static final List<Done> waiting = new ArrayList<>();
     private static SharedPreferences.OnSharedPreferenceChangeListener watcher;
     private static Runnable later;
     private static int edits = 0;
 
-    /** like, প্লেলিস্ট বা বাছাই বদলালে একটু পরেই অ্যাকাউন্টে জমা। */
+    interface Done { void done(boolean ok); }
+
+    /** অ্যাকাউন্টের যেকোনো তথ্য বদলালে একটু পরেই server-এ জমা। */
     static void watch(Context c) {
         if (watcher != null) return;
         Context app = c.getApplicationContext();
-        later = () -> send(app);
+        later = () -> sync(app, null);
         watcher = (p, k) -> {
-            if (k == null || !SAVED.contains(k)) return;
-            edits++;
-            Store.setFlag(app, "unsaved", true);
-            main.removeCallbacks(later);
-            main.postDelayed(later, 4000);
+            if (k != null && (SAVED.contains(k) || FLAGS.contains(k) || setting(k))) touched(app);
         };
         prefs(app).registerOnSharedPreferenceChangeListener(watcher);
     }
 
-    /** অ্যাপ খুললে: না পাঠানো বদল থাকলে বা নির্ধারিত সময় হলে। আগে না মিললে আগে অ্যাকাউন্টের তথ্য মিলিয়ে নেওয়া। */
-    static void auto(Context c) {
-        Context app = c.getApplicationContext();
-        if (!account(app)) return;
-        if (!BackupClient.synced(app)) {
-            new Thread(() -> {
-                try {
-                    org.json.JSONObject res = BackupClient.restoreBackup(app);
-                    if (!res.optBoolean("ok")) return;
-                    main.post(() -> {
-                        try {
-                            org.json.JSONObject data = res.optJSONObject("data");
-                            if (data != null) restore(app, data);
-                            BackupClient.setSynced(app);
-                            send(app);
-                        } catch (JSONException e) {
-                            // পরের বার আবার
-                        }
-                    });
-                } catch (Exception e) {
-                    // ইন্টারনেট না থাকলে পরের বার
-                }
-            }).start();
-            return;
-        }
-        if (Store.flag(app, "unsaved", false) || BackupClient.isBackupDue(app)) send(app);
+    static void touched(Context c) {
+        if (applying || later == null) return;
+        edits++;
+        Store.setFlag(c, "unsaved", true);
+        main.removeCallbacks(later);
+        main.postDelayed(later, 4000);
     }
 
-    /** মূল থ্রেডে ডাকতে হয়। না পারলে "unsaved" থেকে যায়, পরের বার আবার। */
-    private static void send(Context app) {
-        if (!account(app) || !BackupClient.synced(app) || notReady(app)) return;
+    /** অ্যাপ খুললে: অন্য ফোনের বদল আনা, আর না পাঠানো বদল পাঠানো। */
+    static void auto(Context c) { sync(c.getApplicationContext(), null); }
+
+    /** অ্যাপ থেকে বেরোনোর সময় অপেক্ষা না করে পাঠানো। */
+    static void flush(Context c) {
+        if (!Store.flag(c, "unsaved", false)) return;
+        if (later != null) main.removeCallbacks(later);
+        sync(c.getApplicationContext(), null);
+    }
+
+    /** ব্যাকআপের তথ্য বসানো, বসানোকে নতুন বদল না ধরে। */
+    static void quietly(Context c, JSONObject data) throws JSONException {
+        boolean was = applying;
+        applying = true;
+        try {
+            restore(c, data);
+        } finally {
+            applying = was;
+        }
+    }
+
+    /**
+     * মূল থ্রেডে ডাকতে হয়। আগে server-এরটা দেখা হয়: অন্য ফোন থেকে নতুন কিছু জমা থাকলে আগে সেটা বসে, তারপর এই
+     * ফোনের বদল যায়, তাই এক ফোনের পাঠানোয় আরেক ফোনের তথ্য মোছে না। না পারলে "unsaved" থেকে যায়, পরের বার আবার।
+     */
+    static void sync(Context app, Done done) {
+        if (done != null) waiting.add(done);
         if (running) {
-            main.removeCallbacks(later);
-            main.postDelayed(later, 4000);
+            again = true;
             return;
         }
-        String s;
-        try {
-            s = export(app);
-        } catch (JSONException e) {
+        if (!account(app) || !Accounts.mine(app) || notReady(app)) {
+            finish(false);
             return;
         }
         running = true;
-        int seen = edits;
+        again = false;
+        String who = Accounts.owner(app), token = BackupClient.getToken(app);
         new Thread(() -> {
+            JSONObject got = null;
             try {
-                if (BackupClient.uploadBackup(app, s).optBoolean("ok") && seen == edits) Store.setFlag(app, "unsaved", false);
+                got = BackupClient.pull(app, token);
             } catch (Exception e) {
                 // ইন্টারনেট না থাকলে পরের বার
-            } finally {
-                running = false;
             }
+            JSONObject res = got;
+            main.post(() -> merge(app, who, res));
         }).start();
+    }
+
+    private static boolean still(Context app, String who) { return account(app) && Accounts.mine(app) && who.equals(Accounts.owner(app)); }
+
+    private static void merge(Context app, String who, JSONObject res) {
+        if (res == null || !res.optBoolean("ok") || !still(app, who)) {
+            finish(false);
+            return;
+        }
+        JSONObject data = res.optJSONObject("data");
+        long at = res.isNull("updated_at") ? 0 : res.optLong("updated_at");
+        boolean first = !BackupClient.synced(app), dirty = Store.flag(app, "unsaved", false);
+        String out = null;
+        try {
+            if (data != null && (first || at != BackupClient.lastSaved(app))) {
+                String look = look(app);
+                boolean before = changed;
+                // এই ফোনে না পাঠানো বদল না থাকলে server-এরটাই ঠিক; তাতে অন্য ফোনে মোছা জিনিসও মোছে
+                if (!first && !dirty && data.has("v")) drop(app, data);
+                quietly(app, data);
+                if (look.equals(look(app))) {
+                    changed = before;
+                    if (pulled != null) pulled.run();
+                }
+            }
+            BackupClient.seen(app, at, res.optInt("size_bytes"));
+            BackupClient.setSynced(app);
+            if (dirty || first || data == null) out = export(app);
+        } catch (JSONException e) {
+            finish(false);
+            return;
+        }
+        if (out == null) {
+            finish(true);
+            return;
+        }
+        String body = out, token = BackupClient.getToken(app);
+        int seen = edits;
+        new Thread(() -> {
+            JSONObject got = null;
+            try {
+                got = BackupClient.push(app, token, body);
+            } catch (Exception e) {
+                // পরের বার
+            }
+            JSONObject sent = got;
+            main.post(() -> {
+                boolean ok = sent != null && sent.optBoolean("ok") && still(app, who);
+                if (ok) {
+                    BackupClient.seen(app, sent.optLong("updated_at"), sent.optInt("size_bytes"));
+                    if (seen == edits) Store.setFlag(app, "unsaved", false);
+                }
+                finish(ok);
+            });
+        }).start();
+    }
+
+    private static String look(Context c) { return Store.num(c, "theme", -1) + ":" + Store.num(c, "accent", -1) + ":" + Store.num(c, "lang", -1); }
+
+    /** ব্যাকআপে যা যা আছে, ফোন থেকে সেগুলো সরানো, যাতে ব্যাকআপেরটাই বসে। */
+    private static void drop(Context c, JSONObject data) {
+        SharedPreferences.Editor ed = prefs(c).edit();
+        String[][] keys = {{"fav", "fav"}, {"recent", "recent"}, {"playlists", "playlists"}, {"plays", "plays"}, {"days", "days"},
+                {"pins", "l_pins"}, {"yt_lists", "l_yt_lists"}, {"taste_artists", "l_" + Taste.ARTISTS},
+                {"taste_cats", "l_" + Taste.CATS}, {"searches", "l_searches"}};
+        applying = true;
+        try {
+            for (String[] k : keys) if (data.has(k[0])) ed.remove(k[1]);
+            ed.apply();
+        } finally {
+            applying = false;
+        }
+    }
+
+    private static void finish(boolean ok) {
+        running = false;
+        List<Done> l = new ArrayList<>(waiting);
+        waiting.clear();
+        for (Done d : l) d.done(ok);
+        if (again && later != null) {
+            again = false;
+            main.removeCallbacks(later);
+            main.postDelayed(later, 1000);
+        }
     }
 }

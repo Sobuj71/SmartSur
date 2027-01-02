@@ -129,6 +129,10 @@ public class MainActivity extends Activity {
         t0 = android.os.SystemClock.elapsedRealtime();
         Ui.init(this);
         Backup.watch(this);
+        Backup.pulled = () -> handler.post(() -> {
+            kept.clear();
+            if (onScreen() && !video.active()) refreshPage();
+        });
         Taste.init(this);
         backdrop = new Ui.Backdrop();
         getWindow().setBackgroundDrawable(backdrop);
@@ -1706,7 +1710,7 @@ public class MainActivity extends Activity {
             String cloudEmail = BackupClient.getEmail(this);
             mark = R.drawable.ic_cloud;
             setting(c, L.s("SmartSur account", "SmartSur অ্যাকাউন্ট"),
-                    cloudEmail != null ? cloudEmail + (BackupClient.getToken(this) == null ? L.s(" · sign in again", " · আবার লগইন করুন") : "") : L.s("Sync, profile picture & auto-backup", "সিঙ্ক, প্রোফাইল ছবি ও অটো-ব্যাকআপ"),
+                    cloudEmail != null ? cloudEmail + (BackupClient.getToken(this) == null ? L.s(" · sign in again", " · আবার লগইন করুন") : "") : L.s("Your likes, playlists and taste, saved by themselves", "like, প্লেলিস্ট, বাছাই নিজে থেকে জমা থাকে"),
                     null, this::openAccount);
             mark = R.drawable.ic_lock;
             setting(c, L.s("Privacy", "গোপনীয়তা"), L.s("Favorites, playlists and history stay on this phone, unless you sign in to your SmartSur account. Videos and search run through YouTube.", "পছন্দ, প্লেলিস্ট ও হিস্টরি এই ফোনেই থাকে; অ্যাকাউন্টে sign in করলে সেখানেও জমা হয়। ভিডিও ও খোঁজা YouTube-এর মাধ্যমে চলে।"), null, null);
@@ -2079,9 +2083,19 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (Backup.changed) {   // ব্যাকআপ ফেরানো হয়েছে: থিম, ভাষা ও তালিকা নতুন করে
+        if (Accounts.switched) {   // অন্য অ্যাকাউন্ট বা sign out: আগেরজনের কোনো পাতা থাকবে না
+            Accounts.switched = false;
+            video.close();
+            kept.clear();
+            past.clear();
+            openRoot(stack.isEmpty() ? HOME : top().root);
+            restoreQueue();
+            refreshPlayer();
+        }
+        if (Backup.changed && afterSignIn == null) {   // ব্যাকআপ ফেরানো হয়েছে: থিম, ভাষা ও তালিকা নতুন করে
             Backup.changed = false;
-            restyle();
+            reopen = stack.isEmpty() ? HOME : top().root;
+            recreate();
             return;
         }
         video.resume();
@@ -2103,6 +2117,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         visible = false;
         handler.postDelayed(this::installQuietly, 3000);
+        Backup.flush(this);
         super.onStop();
     }
 
