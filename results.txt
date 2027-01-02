@@ -1,0 +1,10 @@
+ok    প্লেয়ার খোলে 
+info  প্রথম গান: ['Ishaan, Sunidhi Nayak & Adit Rahman • Patar Bashori | Coke Studio Bangla • 3:30', '৫৭ হাজার'] y=961
+ok    বাঁ দিকে টানলে পরের গান ['Arnob', '৩.৭ হাজার']
+ok    ডান দিকে টানলে আগের গান ['Ishaan, Sunidhi Nayak & Adit Rahman • Patar Bashori | Coke Studio Bangla • 3:30', '৫৭ হাজার']
+ok    প্রথম গানে ডানে টানলে বদলায় না ['Ishaan, Sunidhi Nayak & Adit Rahman • Patar Bashori | Coke Studio Bangla • 3:30', '৫৭ হাজার']
+ok    একটু টানলে ফেরে ['Ishaan, Sunidhi Nayak & Adit Rahman • Patar Bashori | Coke Studio Bangla • 3:30', '৫৭ হাজার']
+ok    পরপর দুবার ['Ishaan', '১১ হাজার']
+ok    ওপরে টানলে তালিকা ওঠে 
+ok    নিচে টানলে পাতা নামে 
+ok    কোনো crash নেই 
