@@ -340,7 +340,7 @@ public class MainActivity extends Activity {
         nav.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
         android.graphics.drawable.GradientDrawable ng = Ui.round(Ui.BAR, 34);
         ng.setStroke(Ui.dp(1), Ui.alpha(Ui.TEXT, 20));
-        nav.setBackground(ng);
+        nav.setBackground(Ui.glassy ? Glass.plate(Glass.FILL, 34) : ng);
         dock.addView(nav, Ui.lp(-1, -2));
         content.setFadingEdgeLength(0);
         main.addView(dock);
@@ -348,7 +348,8 @@ public class MainActivity extends Activity {
         root.addView(main, Ui.fill());
     }
 
-    private static android.graphics.drawable.GradientDrawable miniPlate(int color) {
+    private static android.graphics.drawable.Drawable miniPlate(int color) {
+        if (Ui.glassy) return Glass.plate(color == Ui.BAR ? 0xB31C242C : Ui.alpha(color, 0xB3), 28);
         android.graphics.drawable.GradientDrawable g = Ui.round(color, 22);
         g.setStroke(Ui.dp(1), Ui.alpha(Ui.TEXT, 26));
         return g;
@@ -375,7 +376,7 @@ public class MainActivity extends Activity {
             TextView name = Ui.oneLine(Ui.text(this, menu()[id], 11, on ? Ui.TEXT : Ui.SUB, true));
             name.setGravity(Gravity.CENTER);
             c.addView(name, Ui.lp(-1, -2, 0, 3, 0, 0));
-            c.setBackground(Ui.ripple(on ? Ui.round(Ui.alpha(Ui.TEXT, Ui.light ? 20 : 34), 28) : null, 28));
+            c.setBackground(Ui.ripple(on ? Ui.plate(Ui.alpha(Ui.TEXT, Ui.light ? 20 : 34), 28) : null, 28));
             c.setSelected(on);
             c.setOnClickListener(v -> { if (id != stack.get(0).root || stack.size() > 1) openRoot(id); else toTop(top().view); });
             nav.addView(c, new LinearLayout.LayoutParams(0, Ui.dp(54), 1f));
@@ -700,7 +701,8 @@ public class MainActivity extends Activity {
             for (int k = i; k < i + 2; k++) {
                 String find = mood[k][1];
                 LinearLayout c = Ui.row(this);
-                c.setBackground(Ui.ripple(Ui.round(Ui.mix(Ui.BAR, edge[k % edge.length], Ui.light ? .28f : .62f), 22), 22));
+                c.setBackground(Ui.ripple(Ui.glassy ? Glass.plate(Ui.alpha(edge[k % edge.length], 0x80), 22)
+                        : Ui.round(Ui.mix(Ui.BAR, edge[k % edge.length], Ui.light ? .28f : .62f), 22), 22));
                 c.addView(Ui.oneLine(Ui.text(this, mood[k][0], 15, Ui.TEXT, true)), Ui.lp(-1, -2, 16, 0, 8, 0));
                 c.setOnClickListener(x -> openSearch(find, 1));
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(68), 1f);
@@ -1007,7 +1009,7 @@ public class MainActivity extends Activity {
                 i -> { tab[0] = i; fill.run(); });
         // ফোনের গান খোঁজা এখানেই: লেখার সাথে সাথে ফল
         LinearLayout find = Ui.row(this);
-        find.setBackground(Ui.round(Ui.BAR, 22));
+        find.setBackground(Ui.plate(Ui.BAR, 22));
         find.addView(Ui.icon(this, R.drawable.ic_search, Ui.SUB, null, null), Ui.lp(Ui.dp(44), Ui.dp(44)));
         EditText e = new EditText(this);
         e.setHint(L.s("Search your library", "লাইব্রেরিতে খুঁজুন"));
@@ -1469,7 +1471,7 @@ public class MainActivity extends Activity {
         e.setTextSize(16);
         e.setSingleLine(true);
         e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        e.setBackground(Ui.round(Ui.BAR, 22));
+        e.setBackground(Ui.plate(Ui.BAR, 22));
         e.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(16), Ui.dp(14));
         android.graphics.drawable.Drawable glass = getDrawable(R.drawable.ic_search).mutate();
         glass.setTint(Ui.SUB);
@@ -1633,9 +1635,17 @@ public class MainActivity extends Activity {
                         restyle();
                     }));
             int th = (int) Store.num(this, "theme", 0), ac = (int) Store.num(this, "accent", 5);
-            mark = R.drawable.ic_tune;
-            setting(c, L.s("Theme", "থিম"), null, value(Ui.themes()[th]), () -> Dialogs.choose(this, L.s("Theme", "থিম"), Ui.themes(), th,
-                    i -> { Store.setNum(this, "theme", i); restyle(); }));
+            String[] styles = {L.s("Classic", "সাধারণ"), L.s("Glass", "কাঁচ (Glass)")};
+            int st = Ui.glassy ? 1 : 0;
+            mark = R.drawable.ic_album;
+            setting(c, L.s("Style", "ধরন"), Ui.glassy ? L.s("Glass is always dark", "কাঁচ ধরন সবসময় গাঢ়") : null, value(styles[st]),
+                    () -> Dialogs.choose(this, L.s("Style", "ধরন"), styles, st,
+                            i -> { Store.setNum(this, "style", i); restyle(); }));
+            if (!Ui.glassy) {
+                mark = R.drawable.ic_tune;
+                setting(c, L.s("Theme", "থিম"), null, value(Ui.themes()[th]), () -> Dialogs.choose(this, L.s("Theme", "থিম"), Ui.themes(), th,
+                        i -> { Store.setNum(this, "theme", i); restyle(); }));
+            }
             View dot = new View(this);
             dot.setBackground(Ui.round(Ui.ACCENT, 11));
             dot.setLayoutParams(Ui.lp(Ui.dp(22), Ui.dp(22)));
@@ -1785,7 +1795,7 @@ public class MainActivity extends Activity {
     private View about() {
         LinearLayout r = Ui.row(this);
         r.setPadding(Ui.dp(20), Ui.dp(20), Ui.dp(20), Ui.dp(20));
-        r.setBackground(Ui.round(Ui.BAR, 28));
+        r.setBackground(Ui.plate(Ui.BAR, 28));
         ImageView i = new ImageView(this);
         i.setImageResource(R.drawable.logo_mark);
         r.addView(i, Ui.lp(Ui.dp(64), Ui.dp(64), 0, 0, 16, 0));
@@ -1815,8 +1825,10 @@ public class MainActivity extends Activity {
         int n = c.getChildCount();
         for (int i = 0; i < n; i++) {
             float t = Ui.dp(i == 0 ? 26 : 8), b = Ui.dp(i == n - 1 ? 26 : 8);
-            android.graphics.drawable.GradientDrawable g = Ui.round(Ui.BAR, 0);
-            g.setCornerRadii(new float[]{t, t, t, t, b, b, b, b});
+            float[] radii = {t, t, t, t, b, b, b, b};
+            android.graphics.drawable.GradientDrawable plain = Ui.round(Ui.BAR, 0);
+            plain.setCornerRadii(radii);
+            android.graphics.drawable.Drawable g = Ui.glassy ? new Glass.Plate(Glass.FILL, radii) : plain;
             View v = c.getChildAt(i);
             v.setBackground(v.isClickable() ? Ui.ripple(g, 8) : g);
         }
@@ -1934,7 +1946,11 @@ public class MainActivity extends Activity {
             String key = m.key();
             if (!key.equals(miniOf)) {
                 miniOf = key;
-                Art.load(this, m, 160, b -> { if (key.equals(miniOf)) mini.setBackground(miniPlate(Ui.mix(Ui.BAR, Ui.toneOf(b), .6f))); });
+                Art.load(this, m, 320, b -> {
+                    if (!key.equals(miniOf)) return;
+                    mini.setBackground(miniPlate(Ui.mix(Ui.BAR, Ui.toneOf(b), .6f)));
+                    backdrop.art(b);
+                });
             }
             miniTitle.setText(m.title);
             miniSub.setText(!v && service.live() ? (service.loading() ? L.s("Connecting…", "সংযোগ হচ্ছে…") : L.s("Live radio", "লাইভ রেডিও")) : m.artist);

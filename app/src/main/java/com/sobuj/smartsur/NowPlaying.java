@@ -32,6 +32,7 @@ final class NowPlaying {
     private final FrameLayout hero;
     private final Ui.Tint tint;
     private final GradientDrawable sheet = new GradientDrawable();
+    private final Glass.Plate plate = Ui.glassy ? Glass.sheet(0x4D000000, 32) : null;
     private final GradientDrawable fade = new GradientDrawable();
     private float radius = Ui.dp(22);
     private final MainActivity a;
@@ -86,7 +87,7 @@ final class NowPlaying {
         mp.setMarginEnd(Ui.dp(8));
         bar.addView(where, mp);
         seg = Ui.row(a);
-        seg.setBackground(Ui.round(Ui.alpha(Ui.TEXT, 28), 24));
+        seg.setBackground(Ui.plate(Ui.alpha(Ui.TEXT, 28), 24));
         seg.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
         TextView song = Ui.text(a, L.s("Song", "গান"), 14, Ui.BG, true);
         song.setGravity(Gravity.CENTER);
@@ -130,7 +131,13 @@ final class NowPlaying {
         hero.setOnClickListener(v -> { if (listAt == 0) zoomTo(zoom > .5f ? 0 : 1); });
         art.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> view.post(this::place));
         rest.setPadding(0, 0, 0, Ui.dp(12));
-        page.addView(rest, Ui.lp(-1, -2));
+        if (Ui.glassy) {   // নাম, দাগ ও বোতাম একটা কাঁচের পাতে
+            rest.setBackground(Glass.plate(Glass.FILL, 34));
+            rest.setPadding(0, Ui.dp(12), 0, Ui.dp(4));
+            page.addView(rest, Ui.lp(-1, -2, 12, 0, 12, 6));
+        } else {
+            page.addView(rest, Ui.lp(-1, -2));
+        }
 
         // বড় নাম; চাপলে শিল্পীর সব গান
         LinearLayout nr = Ui.row(a);
@@ -312,12 +319,15 @@ final class NowPlaying {
     private void tinted() {
         int c = tint.at(.5f);
         GradientDrawable g = sheet;
+        if (!Ui.glassy) {
         g.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
         g.setColors(
                 new int[]{Ui.mix(c, Ui.light ? 0xFFFFFFFF : Ui.SURFACE, .35f), Ui.mix(tint.at(.75f), Ui.BAR, .4f)});
         float r = Ui.dp(32);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        if (panel.getBackground() != g) panel.setBackground(g);
+        }
+        android.graphics.drawable.Drawable back = Ui.glassy ? plate : g;
+        if (panel.getBackground() != back) panel.setBackground(back);
         int f = tint.at(.45f);
         fade.setOrientation(GradientDrawable.Orientation.BOTTOM_TOP);
         fade.setColors(new int[]{f, Ui.alpha(f, 0), Ui.alpha(f, 0)});
@@ -405,7 +415,9 @@ final class NowPlaying {
         tabRow.setVisibility(t == 0 ? View.INVISIBLE : View.VISIBLE);
         dock.setAlpha(1 - t);
         dock.setVisibility(t == 1 ? View.INVISIBLE : View.VISIBLE);
-        sheet.setAlpha((int) (255 * Math.min(1, p * 4)));   // নামানো অবস্থায় আলাদা পাত নয়, শুধু হাতল ও নাম
+        int shade = (int) (255 * Math.min(1, p * 4));
+        sheet.setAlpha(shade);
+        if (plate != null) plate.setAlpha(shade);   // নামানো অবস্থায় আলাদা পাত নয়, শুধু হাতল ও নাম
         body.setAlpha(Math.min(1, p * 3));
         body.setVisibility(p == 0 ? View.INVISIBLE : View.VISIBLE);
         lyric.shown(p > .5f && tab == 1 && open);
@@ -625,6 +637,7 @@ final class NowPlaying {
                 if (!shown.equals(t.key())) return;
                 art.setImageBitmap(b);
                 tint.go(Ui.toneOf(b));
+                tint.art(b);
             });
         }
         boolean fav = Store.isFav(a, t.key());

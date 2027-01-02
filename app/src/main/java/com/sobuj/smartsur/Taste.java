@@ -221,8 +221,9 @@ final class Taste {
         c.setPadding(Ui.dp(14), 0, Ui.dp(12), 0);
         Runnable paint = () -> {
             boolean on = cats(a).contains(query);
-            GradientDrawable g = Ui.round(on ? Ui.mix(Ui.BAR, Ui.ACCENT, .3f) : Ui.BAR, 20);
-            if (on) g.setStroke(Ui.dp(2), Ui.ACCENT);
+            android.graphics.drawable.Drawable g = Ui.glassy ? Glass.plate(on ? Ui.alpha(Ui.ACCENT, 0x59) : Glass.FILL, 20)
+                    : Ui.round(on ? Ui.mix(Ui.BAR, Ui.ACCENT, .3f) : Ui.BAR, 20);
+            if (on && g instanceof GradientDrawable) ((GradientDrawable) g).setStroke(Ui.dp(2), Ui.ACCENT);
             c.setBackground(Ui.ripple(g, 20));
             tick.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
             c.setSelected(on);

@@ -53,6 +53,10 @@ public class CloudBackupActivity extends Activity {
         scroll.setBackgroundColor(Ui.BG);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
+        if (Ui.glassy) {
+            scroll.setBackground(new Ui.Backdrop());
+            getWindow().setStatusBarColor(new Glass.Sky(() -> { }).top());
+        }
         scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -468,7 +472,7 @@ public class CloudBackupActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(28));
         bg.setColor(Ui.BAR);
-        c.setBackground(bg);
+        c.setBackground(Ui.glassy ? Glass.plate(Glass.FILL, 28) : bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(16);
@@ -486,7 +490,7 @@ public class CloudBackupActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(18));
         bg.setColor(Ui.SURFACE);
-        e.setBackground(bg);
+        e.setBackground(Ui.glassy ? Glass.plate(Glass.FILL, 18) : bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(12);

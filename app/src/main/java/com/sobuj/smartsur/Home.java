@@ -379,7 +379,8 @@ final class Home {
             shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xE6000000, 0x73000000, 0x0A000000}));
             f.addView(shade, Ui.fill());
         } else {
-            f.setBackgroundColor(lead ? Ui.CONTAINER : Ui.BAR);
+            if (Ui.glassy) f.setBackground(Glass.plate(Glass.FILL, 24));
+            else f.setBackgroundColor(lead ? Ui.CONTAINER : Ui.BAR);
             int d = Ui.dp(lead ? 28 : 24);
             ImageView i = Ui.icon(a, icon, Ui.ACCENT, null, null);
             i.setPadding(0, 0, 0, 0);
@@ -490,7 +491,7 @@ final class Home {
 
     private View small(String name, String artist, Runnable act) {
         LinearLayout r = Ui.row(a);
-        r.setBackground(Ui.ripple(Ui.round(Ui.alpha(Ui.TEXT, 22), 12), 12));
+        r.setBackground(Ui.ripple(Ui.plate(Ui.alpha(Ui.TEXT, 22), Ui.glassy ? 18 : 12), Ui.glassy ? 18 : 12));
         Ui.clip(r, 12);
         FrameLayout f = new FrameLayout(a);
         f.setBackgroundColor(Ui.mix(Ui.ACCENT, 0xFF000000, .45f));
@@ -551,7 +552,7 @@ final class Home {
     /** কিছু বাছা না থাকলে বাছাই পাতায় ডাক। */
     private void ask() {
         LinearLayout r = Ui.row(a);
-        r.setBackground(Ui.ripple(Ui.round(Ui.mix(Ui.BAR, Ui.ACCENT, .18f), 24), 24));
+        r.setBackground(Ui.ripple(Ui.plate(Ui.mix(Ui.BAR, Ui.ACCENT, .18f), 24), 24));
         r.setPadding(Ui.dp(18), Ui.dp(16), Ui.dp(12), Ui.dp(16));
         LinearLayout c = Ui.col(a);
         c.addView(Ui.text(a, L.s("Pick what you love", "আপনার পছন্দ বাছুন"), 18, Ui.TEXT, true));
@@ -677,7 +678,7 @@ final class Home {
         LinearLayout c = Ui.row(a);
         c.setGravity(Gravity.BOTTOM);
         c.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-        c.setBackground(Ui.round(Ui.BAR, 28));
+        c.setBackground(Ui.plate(Ui.BAR, 28));
         LinearLayout t = Ui.col(a);
         t.addView(Ui.text(a, Ui.bn(sum), 34, Ui.TEXT, true));
         t.addView(Ui.text(a, L.s(sum == 1 ? "play in 7 days" : "plays in 7 days", "বার গান চলেছে ৭ দিনে"), 13, Ui.SUB, false));

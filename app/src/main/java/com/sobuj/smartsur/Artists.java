@@ -348,7 +348,8 @@ final class Artists {
     static View finding(MainActivity a, Runnable ready) {
         LinearLayout v = Ui.col(a);
         v.setGravity(Gravity.CENTER);
-        v.setBackgroundColor(Ui.BG);
+        if (Ui.glassy) v.setBackground(new Ui.Backdrop());
+        else v.setBackgroundColor(Ui.BG);
         v.setClickable(true);
         LinearLayout faces = Ui.row(a);
         faces.setGravity(Gravity.CENTER);

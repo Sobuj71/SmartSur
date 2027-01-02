@@ -56,6 +56,7 @@ final class VideoPage {
     private final Lists.Suggest more;
     private boolean wide = false;   // নিজের বোতামে পুরো পর্দা
     private final android.graphics.drawable.GradientDrawable sheet = new android.graphics.drawable.GradientDrawable();
+    private final Glass.Plate plate = Ui.glassy ? Glass.sheet(0x4D000000, 18) : null;
     private float pageY = 0;
     private final Ui.Tint tint;
     private final LinearLayout mid, panel;
@@ -227,7 +228,13 @@ final class VideoPage {
         stripBox.addView(strip);
         nextBox.addView(stripBox, Ui.lp(-1, -2));
         nextBox.addOnLayoutChangeListener((v, l, t, x, y, ol, ot, or, ob) -> { if (y - t != ob - ot) view.post(this::showNext); });
-        page.addView(mid, new LinearLayout.LayoutParams(-1, -2));   // "আরও" গানগুলো নিচের সাজেশন পাতায়
+        if (Ui.glassy) {   // নাম, দাগ ও বোতাম একটা কাঁচের পাতে
+            mid.setBackground(Glass.plate(Glass.FILL, 34));
+            mid.setPadding(0, Ui.dp(6), 0, 0);
+            page.addView(mid, Ui.lp(-1, -2, 12, 0, 12, 6));
+        } else {
+            page.addView(mid, new LinearLayout.LayoutParams(-1, -2));
+        }   // "আরও" গানগুলো নিচের সাজেশন পাতায়
 
         panel = Ui.col(a);
         panel.setClickable(true);
@@ -336,12 +343,15 @@ final class VideoPage {
 
     private void tinted() {
         android.graphics.drawable.GradientDrawable g = sheet;
+        if (!Ui.glassy) {
         g.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
         g.setColors(
                 new int[]{Ui.mix(tint.at(.5f), Ui.light ? 0xFFFFFFFF : Ui.SURFACE, .35f), Ui.mix(tint.at(.75f), Ui.BAR, .4f)});
         float r = Ui.dp(18);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        if (panel.getBackground() != g) panel.setBackground(g);
+        }
+        android.graphics.drawable.Drawable back = Ui.glassy ? plate : g;
+        if (panel.getBackground() != back) panel.setBackground(back);
         if (big) a.bars(1 - view.getTranslationY() / Math.max(1, a.root.getHeight()), tint.top);
     }
 
@@ -359,7 +369,9 @@ final class VideoPage {
         dock.setAlpha(1 - t);
         dock.setVisibility(t == 1 ? View.INVISIBLE : View.VISIBLE);
         heroSlot.setAlpha(Math.max(0, 1 - p * 2.2f));
-        sheet.setAlpha((int) (255 * Math.min(1, p * 4)));
+        int shade = (int) (255 * Math.min(1, p * 4));
+        sheet.setAlpha(shade);
+        if (plate != null) plate.setAlpha(shade);
         body.setAlpha(Math.min(1, p * 3));
         body.setVisibility(p == 0 ? View.INVISIBLE : View.VISIBLE);
         boolean open = p > .5f;
@@ -876,6 +888,7 @@ final class VideoPage {
                 Bitmap soft = Art.blur(b);
                 artBg.setImageBitmap(soft);
                 tint.go(Ui.toneOf(b));
+                tint.art(b);
             });
         }
         note.setVisibility(View.GONE);

@@ -39,7 +39,7 @@ import java.util.Locale;
 final class Ui {
 
     static int BG, BAR, SURFACE, TEXT, SUB, LINE, ACCENT, ON_ACCENT, HEART, CONTAINER;
-    static boolean light;
+    static boolean light, glassy;
     private static float density = 1;
 
     static String[] themes() { return new String[]{L.s("Dark", "গাঢ়"), L.s("Pure black", "পুরো কালো"), L.s("Light", "হালকা")}; }
@@ -67,6 +67,8 @@ final class Ui {
         density = c.getResources().getDisplayMetrics().density;
         int theme = (int) Store.num(c, "theme", 0);
         int a = (int) Store.num(c, "accent", 5);
+        glassy = Store.num(c, "style", 0) == 1;
+        if (glassy) theme = 0;   // কাঁচ চেহারা সবসময় গাঢ়
         light = theme == 2;
         ACCENT = light ? ACCENTS_LIGHT[a] : ACCENTS[a];
         ON_ACCENT = light ? Color.WHITE : 0xFF0F1712;
@@ -79,6 +81,9 @@ final class Ui {
         } else {
             BG = 0xFFFFFFFF; BAR = 0xFFF2F2F4; SURFACE = 0xFFE7E7EB;
             TEXT = 0xFF101012; SUB = 0xFF66666E;
+        }
+        if (glassy) {   // মেশানোর হিসাব ও ডায়ালগের জন্য নিরেট রঙই থাকে; পাতগুলো plate() থেকে আসে
+            BG = 0xFF0B0E12; BAR = 0xFF1C2127; SURFACE = 0xFF2A3038; SUB = 0xFFC3C8D0;
         }
         LINE = SURFACE;
         HEART = light ? 0xFFD92D50 : 0xFFFF4D6D;
@@ -172,13 +177,20 @@ final class Ui {
         return g;
     }
 
+    /** সাধারণ চেহারায় নিরেট পাত, কাঁচ চেহারায় স্বচ্ছ পাত। */
+    static Drawable plate(int color, float radius) {
+        return glassy ? Glass.plate(Glass.FILL, radius) : round(color, radius);
+    }
+
     /** হালকা ভরাট পাত; on হলে একটু উজ্জ্বল। */
-    static GradientDrawable glass(float radius, boolean on) {
+    static Drawable glass(float radius, boolean on) {
+        if (glassy) return Glass.plate(on ? Glass.FILL_ON : Glass.FILL, radius);
         return round(alpha(TEXT, on ? 44 : light ? 16 : 26), radius);
     }
 
     /** নিচ থেকে ওঠা প্যানেলের পটভূমি। */
-    static GradientDrawable sheet() {
+    static Drawable sheet() {
+        if (glassy) return Glass.sheet(0xF2182028, 36);
         GradientDrawable g = new GradientDrawable();
         g.setColor(BAR);
         float r = dp(36);
@@ -193,7 +205,7 @@ final class Ui {
 
     /** চলতি গানের সারি: পাশে ফাঁকা রেখে গোল কোনার পাত। */
     static Drawable row(boolean soft) {
-        return ripple(new android.graphics.drawable.InsetDrawable(round(soft ? CONTAINER : alpha(TEXT, 46), 22), dp(8), dp(2), dp(8), dp(2)) {
+        return ripple(new android.graphics.drawable.InsetDrawable(plate(soft ? CONTAINER : alpha(TEXT, 46), 22), dp(8), dp(2), dp(8), dp(2)) {
             @Override public boolean getPadding(android.graphics.Rect r) {   // নাহলে সারির নিজের ফাঁকা জায়গা মুছে যায়
                 r.setEmpty();
                 return false;
@@ -210,7 +222,7 @@ final class Ui {
 
     static ImageView capsule(Context c, int res, String label, View.OnClickListener l) {
         ImageView v = icon(c, res, TEXT, label, l);
-        v.setBackground(ripple(round(SURFACE, 18), 18));
+        v.setBackground(ripple(plate(SURFACE, 18), 18));
         v.setPadding(dp(12), dp(12), dp(12), dp(12));
         return v;
     }
@@ -229,7 +241,7 @@ final class Ui {
         LinearLayout r = row(c);
         r.setGravity(Gravity.CENTER);
         r.setPadding(dp(16), 0, dp(16), 0);
-        r.setBackground(ripple(round(alpha(TEXT, light ? 16 : 26), 24), 24));
+        r.setBackground(ripple(plate(alpha(TEXT, light ? 16 : 26), 24), 24));
         if (res != 0) {
             ImageView i = icon(c, res, TEXT, null, null);
             i.setPadding(0, 0, 0, 0);
@@ -309,9 +321,23 @@ final class Ui {
         private final Runnable changed;
         private android.animation.ValueAnimator anim;
 
-        Tint(Runnable changed) { this.changed = changed; }
+        private final Glass.Sky sky;
+
+        Tint(Runnable changed) {
+            this.changed = changed;
+            sky = glassy ? new Glass.Sky(() -> { invalidateSelf(); }) : null;
+        }
+
+        /** কাঁচ চেহারায় গানের ছবিই পটভূমি। */
+        void art(android.graphics.Bitmap b) {
+            if (sky == null) return;
+            sky.show(Glass.soft(b));
+            top = sky.top();
+            changed.run();
+        }
 
         void go(int color) {
+            if (sky != null) return;
             if (anim != null) anim.cancel();
             anim = android.animation.ValueAnimator.ofArgb(top, color);
             anim.setDuration(420);
@@ -326,6 +352,7 @@ final class Ui {
         int at(float k) { return mix(top, BG, Math.min(1, k / .92f)); }
 
         @Override public void draw(Canvas c) {
+            if (sky != null) { sky.draw(c, getBounds()); return; }
             float h = getBounds().height();
             p.setShader(new android.graphics.LinearGradient(0, 0, 0, h * .92f, top, BG, Shader.TileMode.CLAMP));
             c.drawRect(getBounds(), p);
@@ -356,10 +383,17 @@ final class Ui {
         private int glow = 0;
         private android.animation.ValueAnimator anim;
 
+        private final Glass.Sky sky = glassy ? new Glass.Sky(this::invalidateSelf) : null;
+
         Backdrop() { }
+
+        void art(android.graphics.Bitmap b) {
+            if (sky != null) sky.show(Glass.soft(b));
+        }
 
         /** 0 হলে সাদামাটা। */
         void glow(int color) {
+            if (sky != null) return;
             int to = color == 0 ? BG : color;
             int from = glow == 0 ? BG : glow;
             if (anim != null) anim.cancel();
@@ -370,6 +404,7 @@ final class Ui {
         }
 
         @Override public void draw(Canvas c) {
+            if (sky != null) { sky.draw(c, getBounds()); return; }
             c.drawColor(BG);
             if (glow == 0 || glow == BG) return;
             float h = getBounds().height() * .5f;
@@ -422,7 +457,7 @@ final class Ui {
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(20), dp(8), dp(20), dp(8));
         t.setMinHeight(dp(48));
-        t.setBackground(ripple(on ? round(TEXT, 28) : round(alpha(TEXT, light ? 16 : 28), 28), 28));
+        t.setBackground(ripple(on ? round(TEXT, 28) : plate(alpha(TEXT, light ? 16 : 28), 28), 28));
         t.setOnClickListener(l);
         return t;
     }
@@ -440,7 +475,7 @@ final class Ui {
         d.addView(left, lp(dp(52), dp(52)));
         d.addView(new View(c), gap());
         LinearLayout cap = row(c);
-        cap.setBackground(round(alpha(TEXT, light ? 16 : 26), 28));
+        cap.setBackground(plate(alpha(TEXT, light ? 16 : 26), 28));
         cap.addView(capA, lp(dp(72), dp(52)));
         View line = new View(c);
         line.setBackgroundColor(alpha(TEXT, 40));
@@ -516,7 +551,7 @@ final class Ui {
                 boolean on = k == i;
                 TextView t = cells.get(k);
                 t.setTextColor(on ? BG : SUB);
-                t.setBackground(ripple(on ? round(TEXT, 24) : round(alpha(TEXT, light ? 14 : 22), 24), 24));
+                t.setBackground(ripple(on ? round(TEXT, 24) : plate(alpha(TEXT, light ? 14 : 22), 24), 24));
                 t.setSelected(on);
             }
             View cell = cells.get(i);
@@ -590,7 +625,7 @@ final class Ui {
     /** ছোট গোল-কোনা পাতে চিহ্ন: মেনু ও সেটিংসে একই রকম। */
     static ImageView badge(Context c, int icon, boolean on) {
         ImageView v = icon(c, icon, on ? BG : TEXT, null, null);
-        v.setBackground(round(on ? TEXT : alpha(TEXT, light ? 14 : 18), 22));
+        v.setBackground(on ? round(TEXT, 22) : plate(alpha(TEXT, light ? 14 : 18), 22));
         v.setPadding(dp(11), dp(11), dp(11), dp(11));
         return v;
     }

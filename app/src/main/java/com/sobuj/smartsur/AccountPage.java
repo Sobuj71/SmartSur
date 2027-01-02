@@ -28,7 +28,7 @@ final class AccountPage {
         boolean in = Backup.account(a) && email != null;
 
         LinearLayout card = Ui.col(a);
-        card.setBackground(Ui.round(Ui.BAR, 28));
+        card.setBackground(Ui.plate(Ui.BAR, 28));
         card.setPadding(Ui.dp(20), Ui.dp(20), Ui.dp(20), Ui.dp(20));
         LinearLayout h = Ui.row(a);
         ImageView face = Ui.icon(a, R.drawable.ic_person, Ui.TEXT, null, null);
