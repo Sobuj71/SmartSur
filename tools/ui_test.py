@@ -660,8 +660,8 @@ def cover():
 def taste():
     """বাছাই পাতা, অ্যাকাউন্ট পাতা, sign in ছাড়া like আটকানো আর অ্যাকাউন্টে জমা (পরীক্ষার server)।"""
     import json, sqlite3
-    def row():
-        r = sqlite3.connect("/tmp/backup.db").execute("SELECT data_json FROM backups").fetchone()
+    def row(email="me@test.com"):
+        r = sqlite3.connect("/tmp/backup.db").execute("SELECT data_json FROM backups JOIN users ON users.id = user_id WHERE email = ?", (email,)).fetchone()
         return json.loads(r[0]) if r else {}
     def start(wait=10):
         sh("am", "force-stop", PKG); sh("am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(wait)
@@ -717,6 +717,38 @@ def taste():
     fill("me@test.com", "first-pass-1"); tap("লগইন করুন", 10, True); back(); time.sleep(6); start(); tap("অ্যাকাউন্ট", 3, True); shot("T14_new_phone")
     check("নতুন ফোনে like ফেরে", find("২টি গান") is not None)
     tap("বাছাই", 10, True); shot("T15_picker_restored"); check("নতুন ফোনে বাছাই ফেরে", find("Arijit Singh") is not None)
+
+    def sign_out():
+        tap("অ্যাকাউন্ট", 3, True); tap("অ্যাকাউন্ট সামলান", 4); shot("A0_manage")
+        check("দৈনিক/সাপ্তাহিক/মাসিক আর ব্যাকআপ বোতাম নেই", find("সপ্তাহে") is None and find("এখনই ব্যাকআপ") is None)
+        reach("লগআউট", 3); tap("লগআউট", 10); back(); time.sleep(3)
+    def sign_in(email, new=False):
+        tap("অ্যাকাউন্ট", 3, True); tap("Sign in বা নতুন অ্যাকাউন্ট", 4)
+        if new: tap("নতুন? অ্যাকাউন্ট খুলুন", 2)
+        fill(email, "first-pass-1")
+        if new: tap("অ্যাকাউন্ট খুলুন", 6); tap("লিখে রেখেছি", 8)
+        else: tap("লগইন করুন", 10, True)
+        back(); time.sleep(8)
+    # অ্যাকাউন্ট ১ থেকে বেরোনো: ফোনে ওর কিছু থাকবে না
+    start(); sign_out(); tap("অ্যাকাউন্ট", 5, True); shot("A1_signed_out")
+    check("বেরোলে আগের like ও শিল্পী দেখায় না", find("২টি গান") is None and find("Habib Wahid") is None)
+    # অ্যাকাউন্ট ২: খালি থেকে শুরু
+    sign_in("two@test.com", True); start(); tap("অ্যাকাউন্ট", 5, True); shot("A2_second_account")
+    check("দ্বিতীয় অ্যাকাউন্ট খালি", find("২টি গান") is None and find("Habib Wahid") is None)
+    b = row("two@test.com"); check("দ্বিতীয়টার server-এ প্রথমটার কিছু নেই", not b.get("fav") and not b.get("taste_artists") and not b.get("recent"), str({k: b.get(k) for k in ("fav", "taste_artists", "recent")}))
+    reach("ফোনের গান"); tap("ফোনের গান", 3); tap("Night Drive", 3); tap("player খুলুন", 2, True); tap("পছন্দ", 12)
+    b = row("two@test.com"); check("দ্বিতীয়টার like নিজে থেকে জমা", len(b.get("fav", [])) == 1, str(b.get("fav")))
+    check("শোনা গানও নিজে থেকে জমা", len(b.get("recent", [])) >= 1, str(b.get("recent")))
+    check("প্রথমটার server-এর তথ্য অক্ষত", len(row().get("fav", [])) == 2 and "Habib Wahid" in row().get("taste_artists", []), str(row().get("fav")))
+    # আবার প্রথমটায়
+    start(); sign_out(); sign_in("me@test.com"); start(); tap("অ্যাকাউন্ট", 5, True); shot("A3_first_again")
+    check("প্রথম অ্যাকাউন্টের like ও শিল্পী ফেরে", find("২টি গান") is not None and find("Habib Wahid") is not None and len(row().get("fav", [])) == 2)
+    # অন্য ফোনের বদল (server-এ সরাসরি): একটা like মুছে একটা প্লেলিস্ট যোগ
+    db = sqlite3.connect("/tmp/backup.db"); o = row(); o["fav"] = o["fav"][:1]; o["playlists"] = {"Other Phone": []}
+    db.execute("UPDATE backups SET data_json = ?, updated_at = updated_at + 5000 WHERE user_id = (SELECT id FROM users WHERE email = ?)", (json.dumps(o), "me@test.com")); db.commit(); db.close()
+    start(20); tap("অ্যাকাউন্ট", 5, True); shot("A4_other_phone")
+    check("অন্য ফোনের বদল এখানে আসে", find("১টি গান") is not None and find("১টি তালিকা") is not None)
+    o = row(); check("পুরোনোটা দিয়ে server চাপা পড়ে না", len(o.get("fav", [])) == 1 and "Other Phone" in o.get("playlists", {}), str(o.get("fav")) + str(o.get("playlists")))
 
 def main():
     if os.environ.get("ONLY") == "taste":
