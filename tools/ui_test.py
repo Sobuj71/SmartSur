@@ -631,7 +631,6 @@ def premium():
     n = next((x for x in nodes() if x.get("text", "").startswith("প্লেলিস্ট •")), None)
     if n is not None: x, y = center(n); sh("input", "tap", str(x), str(y)); time.sleep(8); shot("M08_yt_playlist")
     start(); menu("প্লেলিস্ট"); shot("M09_my_playlists")
-    start(); tap("মেনু"); tap("আমার YouTube", 3, True); shot("M10_signin")
     start(8); look(); start(8); smooth(); start(8); back_test()
 
 def cover():
@@ -934,7 +933,6 @@ def everything():
     check("আবার শুনুন", seen)
     for i in range(5):
         sh("input", "swipe", "500", "1500", "500", "500"); time.sleep(1.2); shot(f"44_home_used_{i}")
-    signin()
     finish()
 
 if __name__ == "__main__":
