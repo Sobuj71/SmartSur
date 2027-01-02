@@ -65,7 +65,14 @@ final class Taste {
         List<Track> had = cache.get(query);
         if (had != null) return had;
         List<Track> out = new ArrayList<>();
-        for (YTMusicClient.Track t : YTMusicClient.searchSongs(query)) out.add(track(t));
+        for (int i = 0; i < 2 && out.isEmpty(); i++) {   // প্রথমবার না এলে আরেকবার
+            try {
+                for (YTMusicClient.Track t : YTMusicClient.searchSongs(query)) out.add(track(t));
+            } catch (Exception e) {
+                if (i == 1) throw e;
+                Thread.sleep(1500);
+            }
+        }
         if (!out.isEmpty()) cache.put(query, out);
         return out;
     }
