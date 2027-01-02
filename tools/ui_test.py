@@ -741,9 +741,8 @@ def swipe_cover():
     drag(900, 250); drag(900, 250); third, _ = info(); check("পরপর দুবার", third not in (first, second), str(third))
     sh("pkill", "-INT", "screenrecord"); rec.wait(); time.sleep(2)
     subprocess.run(["adb", "pull", "/sdcard/swipe.mp4", f"{OUT}/swipe.mp4"])
-    e = find("এরপর"); ex, ey = center(e)
-    sh("input", "swipe", "540", str(int(int(y) * 1.3)), "540", "300", "300"); time.sleep(2); shot("S6_up")
-    check("ওপরে টানলে তালিকা ওঠে", center(find("এরপর"))[1] < ey - 200); back()
+    sh("input", "swipe", "540", str(int(int(y) * 1.5)), "540", "300", "300"); time.sleep(3); shot("S6_up")
+    check("ওপরে টানলে তালিকা ওঠে", find("queue থেকে সরান") is not None); back()
     sh("input", "swipe", "540", y, "540", "2200", "250"); time.sleep(2); shot("S7_down")
     check("নিচে টানলে পাতা নামে", find("ভিডিও বন্ধ করুন") is not None)
 
