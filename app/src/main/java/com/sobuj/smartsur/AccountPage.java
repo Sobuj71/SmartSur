@@ -63,6 +63,11 @@ final class AccountPage {
         card.addView(b, Ui.lp(-1, -2, 0, 16, 0, 0));
         v.addView(card, Ui.lp(-1, -2, 16, 0, 16, 8));
 
+        TextView who = Ui.text(a, L.s("Your artists", "আপনার শিল্পী"), 20, Ui.TEXT, true);
+        who.setTypeface(Ui.BOLD);
+        v.addView(who, Ui.lp(-1, -2, 16, 16, 16, 4));
+        v.addView(Artists.mine(a), Ui.lp(-1, -2, 12, 0, 12, 0));
+
         TextView t = Ui.text(a, L.s("Your music", "আপনার গান"), 20, Ui.TEXT, true);
         t.setTypeface(Ui.BOLD);
         v.addView(t, Ui.lp(-1, -2, 16, 16, 16, 8));

@@ -426,6 +426,30 @@ public class MainActivity extends Activity {
         push(p);
     }
 
+    /** শিল্পী বাছার পুরো পাতা। */
+    void openArtistPicker() {
+        Page p = new Page();
+        p.ownBar = true;
+        p.view = Artists.picker(this);
+        push(p);
+    }
+
+    /** বাছা শেষ: কিছু বাছা থাকলে গান খোঁজার পর্দা, তারপর হোম। */
+    void finishPicking() {
+        if (Taste.artists(this).isEmpty()) {
+            onBackPressed();
+            return;
+        }
+        View[] wait = new View[1];
+        wait[0] = Artists.finding(this, () -> {
+            root.removeView(wait[0]);
+            kept.remove(HOME);
+            kept.remove(TASTE);
+            openRoot(HOME);
+        });
+        root.addView(wait[0], Ui.fill());
+    }
+
     /** বাছাই বা প্লেলিস্ট বদলালে হোম নতুন করে সাজবে। */
     void tasteChanged() { kept.remove(HOME); }
 

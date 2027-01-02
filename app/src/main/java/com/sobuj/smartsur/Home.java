@@ -67,9 +67,13 @@ final class Home {
             section(() -> "" + Library.version, this::fresh);
             section(() -> Store.today() + java.util.Arrays.toString(Store.week(a)), this::week);
         } else {
-            section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + "|" + Calendar.getInstance().get(Calendar.HOUR_OF_DAY), this::hero);
-            section(() -> "chips", this::chips);
             List<String> artists = Taste.artists(a), cats = Taste.cats(a);
+            List<String> seeds = new ArrayList<>(artists);
+            Collections.shuffle(seeds, new Random(Store.today()));   // দিনে একবার বদলায়
+            if (artists.isEmpty()) section(() -> Library.version + "|" + recent(9) + Store.top(a, 2) + Store.strings(a, "pins") + "|" + Calendar.getInstance().get(Calendar.HOUR_OF_DAY), this::hero);
+            else section(() -> "tiles" + Store.favs(a).size(), () -> tiles(seeds));
+            section(() -> "chips", this::chips);
+            if (!artists.isEmpty()) section(() -> "top", () -> topMixes(seeds));
             if (artists.isEmpty() && cats.isEmpty()) {
                 section(() -> "taste", this::ask);
                 String quick = L.s("Quick picks", "ঝটপট বাছাই");
@@ -83,7 +87,6 @@ final class Home {
             String liked = Taste.likedSong(a);
             if (!liked.isEmpty()) tracksOnline(L.s("More like your likes", "আপনার like-এর মতো"), () -> Taste.related(liked));
             section(() -> Library.version + recent(12), this::again);
-            for (String n : artists.subList(0, Math.min(5, artists.size()))) tracksOnline(n, () -> Taste.songs(n));
             for (String q : cats.subList(0, Math.min(4, cats.size()))) tracksOnline(Taste.catName(q), () -> Taste.songs(q));
             lists(L.s("Bangla hits", "বাংলা হিট"), () -> YouTube.playlists(app(), "bangla hit songs playlist"));
             if (Account.on(a)) lists(L.s("My YouTube playlists", "আমার YouTube প্লেলিস্ট"), () -> YouTube.myPlaylists(app()));
@@ -461,6 +464,88 @@ final class Home {
         }
         sc.addView(cols);
         s.box.addView(sc);
+    }
+
+    /** মাথায় দুই সারির ছোট ঘর: like করা গান আর ডেইলি মিক্সগুলো। */
+    private void tiles(List<String> seeds) {
+        List<View> v = new ArrayList<>();
+        v.add(small(L.s("Liked songs", "like করা গান"), null, () -> a.go(MainActivity.FAV)));
+        for (int i = 0; i < Math.min(5, seeds.size()); i++) {
+            String n = seeds.get(i), mix = L.s("Daily Mix ", "ডেইলি মিক্স ") + Ui.bn(i + 1);
+            v.add(small(mix, n, () -> Artists.open(a, mix, () -> Taste.artistMix(n))));
+        }
+        LinearLayout box = Ui.col(a);
+        box.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), 0);
+        for (int i = 0; i < v.size(); i += 2) {
+            LinearLayout r = Ui.row(a);
+            for (int k = i; k < i + 2; k++) {
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(56), 1f);
+                p.setMargins(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
+                r.addView(k < v.size() ? v.get(k) : new View(a), p);
+            }
+            box.addView(r);
+        }
+        now.box.addView(box);
+    }
+
+    private View small(String name, String artist, Runnable act) {
+        LinearLayout r = Ui.row(a);
+        r.setBackground(Ui.ripple(Ui.round(Ui.alpha(Ui.TEXT, 22), 12), 12));
+        Ui.clip(r, 12);
+        FrameLayout f = new FrameLayout(a);
+        f.setBackgroundColor(Ui.mix(Ui.ACCENT, 0xFF000000, .45f));
+        if (artist == null) {
+            ImageView i = Ui.icon(a, R.drawable.ic_heart, 0xFFFFFFFF, null, null);
+            i.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
+            f.addView(i, Ui.fill());
+        } else {
+            ImageView i = new Pic(a);
+            i.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            f.addView(i, Ui.fill());
+            Artists.photo(a, artist, "", i);
+        }
+        r.addView(f, Ui.lp(Ui.dp(56), Ui.dp(56)));
+        TextView t = Ui.text(a, name, 13, Ui.TEXT, true);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        r.addView(t, Ui.lp(-1, -2, 10, 0, 6, 0));
+        r.setContentDescription(name);
+        r.setOnClickListener(x -> act.run());
+        Ui.press(r);
+        return r;
+    }
+
+    /** বড় ছবিসহ ডেইলি মিক্স; চাপলে গান আনা হয়। */
+    private void topMixes(List<String> seeds) {
+        int[] col = {0xFF2F6E5A, 0xFF93384E, 0xFF3D5688, 0xFF9A5A2C, 0xFF67539E};
+        List<View> v = new ArrayList<>();
+        for (int i = 0; i < Math.min(5, seeds.size()); i++) {
+            String n = seeds.get(i), mix = L.s("Daily Mix ", "ডেইলি মিক্স ") + Ui.bn(i + 1);
+            LinearLayout c = Ui.col(a);
+            FrameLayout f = new FrameLayout(a);
+            Ui.clip(f, 16);
+            f.setBackgroundColor(col[i]);
+            ImageView p = new Pic(a);
+            p.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            f.addView(p, Ui.fill());
+            Artists.photo(a, n, "", p);
+            TextView band = Ui.text(a, mix, 16, 0xFFFFFFFF, true);
+            band.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(10));
+            band.setBackgroundColor(Ui.alpha(col[i], 225));
+            f.addView(band, Ui.frame(-1, -2, Gravity.BOTTOM));
+            c.addView(f, Ui.lp(-1, Ui.dp(172)));
+            TextView s = Ui.text(a, n + L.s(" and similar", " ও কাছাকাছি গান"), 12, Ui.SUB, false);
+            s.setMaxLines(2);
+            s.setEllipsize(TextUtils.TruncateAt.END);
+            c.addView(s, Ui.lp(-1, -2, 2, 8, 2, 0));
+            c.setContentDescription(mix + ": " + n);
+            c.setOnClickListener(x -> Artists.open(a, mix, () -> Taste.artistMix(n)));
+            Ui.press(c);
+            c.setLayoutParams(Ui.lp(Ui.dp(172), -2, 0, 0, 12, 0));
+            v.add(c);
+        }
+        head(now, L.s("Your top mixes", "আপনার টপ মিক্স"), null);
+        row(now, v, v.size(), (all, i) -> all.get(i));
     }
 
     /** কিছু বাছা না থাকলে বাছাই পাতায় ডাক। */

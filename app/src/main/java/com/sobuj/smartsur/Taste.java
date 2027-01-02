@@ -4,13 +4,7 @@ import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputType;
-import android.text.TextUtils;
-import android.view.Gravity;
 import android.view.View;
-import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -33,12 +27,7 @@ final class Taste {
 
     static final String ARTISTS = "taste_artists", CATS = "taste_cats";
 
-    private static final String[] SINGERS = {"Arijit Singh", "Habib Wahid", "Tahsan", "James", "Minar Rahman", "Shreya Ghoshal",
-            "Atif Aslam", "Imran Mahmudul", "Ayub Bachchu", "Anupam Roy", "Kona", "Andrew Kishore", "Runa Laila", "Sabina Yasmin",
-            "Kishore Kumar", "Lata Mangeshkar", "Jubin Nautiyal", "Neha Kakkar", "Taylor Swift", "The Weeknd", "Ed Sheeran"};
-
     private static final Map<String, List<Track>> cache = new ConcurrentHashMap<>();
-    private static final ExecutorService photos = Executors.newFixedThreadPool(3);
 
     private Taste() { }
 
@@ -120,6 +109,42 @@ final class Taste {
         return out;
     }
 
+    /** একজন শিল্পীর মিক্স: তাঁর গান আর সেগুলোর কাছাকাছি গান পালা করে। */
+    static List<Track> artistMix(String name) throws Exception {
+        String key = "mix:" + name;
+        List<Track> had = cache.get(key);
+        if (had != null) return had;
+        List<Track> own = songs(name);
+        List<Track> near = own.isEmpty() ? new ArrayList<>() : related(own.get(0).videoId);
+        List<Track> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 40 && out.size() < 40; i++) {
+            if (i < own.size() && seen.add(own.get(i).key())) out.add(own.get(i));
+            if (i < near.size() && seen.add(near.get(i).key())) out.add(near.get(i));
+        }
+        if (!near.isEmpty()) cache.put(key, out);
+        return out;
+    }
+
+    /** মূল থ্রেডের বাইরে: কাছাকাছি গানের শিল্পীদের নাম; না পেলে খালি। */
+    static List<String> similar(String name) {
+        List<String> out = new ArrayList<>();
+        try {
+            List<Track> own = songs(name);
+            for (int s = 0; s < Math.min(2, own.size()); s++) {
+                for (Track t : related(own.get(s).videoId)) {
+                    for (String n : t.artist.split(",| & ")) {
+                        String one = n.trim();
+                        if (out.size() < 8 && one.length() > 1 && !one.equalsIgnoreCase(name) && !out.contains(one)) out.add(one);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // খালি তালিকাই ফল
+        }
+        return out;
+    }
+
     // ---------- বাছাই পাতা ----------
 
     static View view(MainActivity a) {
@@ -132,35 +157,7 @@ final class Taste {
 
         // শিল্পী
         v.addView(head(a, L.s("Favorite singers", "প্রিয় শিল্পী")));
-        LinearLayout grid = Ui.col(a);
-        EditText e = new EditText(a);
-        e.setHint(L.s("Add another singer", "অন্য শিল্পীর নাম লিখুন"));
-        e.setHintTextColor(Ui.SUB);
-        e.setTextColor(Ui.TEXT);
-        e.setTextSize(15);
-        e.setSingleLine(true);
-        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        e.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        e.setBackground(Ui.round(Ui.BAR, 22));
-        e.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
-        Runnable add = () -> {
-            String n = e.getText().toString().trim();
-            if (n.isEmpty()) return;
-            List<String> l = artists(a);
-            if (!l.contains(n)) l.add(0, n);
-            Store.setStrings(a, ARTISTS, l);
-            a.tasteChanged();
-            e.setText("");
-            a.hideKeyboard();
-            singers(a, grid);
-        };
-        e.setOnEditorActionListener((t, k, x) -> { add.run(); return true; });
-        LinearLayout r = Ui.row(a);
-        r.addView(e, Ui.grow());
-        r.addView(Ui.pill(a, L.s("Add", "যোগ"), false, x -> add.run()), Ui.lp(-2, -2, 8, 0, 0, 0));
-        v.addView(r);
-        v.addView(grid, Ui.lp(-1, -2, 0, 8, 0, 0));
-        singers(a, grid);
+        v.addView(Artists.mine(a), Ui.lp(-1, -2, 0, 4, 0, 0));
 
         // ধরন
         v.addView(head(a, L.s("Song categories", "গানের ধরন")));
@@ -194,90 +191,6 @@ final class Taste {
         t.setTypeface(Ui.BOLD);
         t.setPadding(0, Ui.dp(24), 0, Ui.dp(8));
         return t;
-    }
-
-    private static void singers(MainActivity a, LinearLayout grid) {
-        grid.removeAllViews();
-        List<String> names = artists(a);
-        for (String s : SINGERS) if (!names.contains(s)) names.add(s);
-        for (int i = 0; i < names.size(); i += 3) {
-            LinearLayout row = Ui.row(a);
-            row.setGravity(Gravity.TOP);
-            for (int k = i; k < i + 3; k++) {
-                View c = k < names.size() ? singer(a, names.get(k)) : new View(a);
-                row.addView(c, new LinearLayout.LayoutParams(0, -2, 1f));
-            }
-            grid.addView(row, Ui.lp(-1, -2, 0, 8, 0, 8));
-        }
-    }
-
-    private static View singer(MainActivity a, String name) {
-        LinearLayout c = Ui.col(a);
-        c.setGravity(Gravity.CENTER_HORIZONTAL);
-        FrameLayout f = new FrameLayout(a);
-        FrameLayout face = new FrameLayout(a);
-        Ui.clip(face, 42);
-        face.setBackgroundColor(Ui.SURFACE);
-        TextView letter = Ui.text(a, name.substring(0, name.offsetByCodePoints(0, 1)), 26, Ui.SUB, true);
-        letter.setGravity(Gravity.CENTER);
-        face.addView(letter, Ui.fill());
-        ImageView pic = new Pic(a);
-        pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        face.addView(pic, Ui.fill());
-        f.addView(face, Ui.frame(Ui.dp(84), Ui.dp(84), Gravity.CENTER));
-        View ring = new View(a);
-        GradientDrawable g = Ui.round(0, 46);
-        g.setStroke(Ui.dp(3), Ui.ACCENT);
-        ring.setBackground(g);
-        f.addView(ring, Ui.frame(Ui.dp(92), Ui.dp(92), Gravity.CENTER));
-        ImageView tick = Ui.icon(a, R.drawable.ic_check, 0xFF000000, null, null);
-        tick.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        tick.setBackground(Ui.round(Ui.ACCENT, 14));
-        f.addView(tick, Ui.frame(Ui.dp(28), Ui.dp(28), Gravity.BOTTOM | Gravity.END));
-        c.addView(f, Ui.lp(Ui.dp(92), Ui.dp(92)));
-        TextView n = Ui.text(a, name, 13, Ui.TEXT, true);
-        n.setGravity(Gravity.CENTER);
-        n.setMaxLines(2);
-        n.setEllipsize(TextUtils.TruncateAt.END);
-        c.addView(n, Ui.lp(-1, -2, 4, 6, 4, 0));
-        Runnable paint = () -> {
-            boolean on = artists(a).contains(name);
-            ring.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-            tick.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-            c.setSelected(on);
-        };
-        paint.run();
-        c.setOnClickListener(x -> {
-            List<String> l = artists(a);
-            if (!l.remove(name)) l.add(name);
-            Store.setStrings(a, ARTISTS, l);
-            a.tasteChanged();
-            paint.run();
-        });
-        c.setContentDescription(name);
-        Ui.press(c);
-        photo(a, name, pic);
-        return c;
-    }
-
-    private static void photo(Context c, String name, ImageView into) {
-        Context app = c.getApplicationContext();
-        String had = Store.str(app, "face_" + name);
-        if (!had.isEmpty()) {
-            Art.into(into, new Track("face" + had.hashCode(), name, "", had, 0, ""), 160);
-            return;
-        }
-        Handler ui = new Handler(Looper.getMainLooper());
-        photos.execute(() -> {
-            try {
-                String url = YTMusicClient.artistPhoto(name);
-                if (url.isEmpty()) return;
-                Store.setStr(app, "face_" + name, url);
-                ui.post(() -> Art.into(into, new Track("face" + url.hashCode(), name, "", url, 0, ""), 160));
-            } catch (Exception e) {
-                // ছবি না এলে নামের প্রথম অক্ষরই থাকে
-            }
-        });
     }
 
     private static View cat(MainActivity a, String name, String query) {

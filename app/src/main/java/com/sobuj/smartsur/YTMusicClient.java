@@ -268,11 +268,11 @@ public class YTMusicClient {
         return combined;
     }
 
-    /** শিল্পীর ছবির ঠিকানা; না পেলে খালি। */
-    static String artistPhoto(String name) throws Exception {
+    /** শিল্পী খোঁজা: প্রতিটায় {নাম, ছবির ঠিকানা}। */
+    static List<String[]> searchArtists(String query) throws Exception {
         JSONObject client = new JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", "1.20241127.01.00").put("hl", "en").put("gl", "BD");
         JSONObject payload = new JSONObject().put("context", new JSONObject().put("client", client))
-                .put("query", name).put("params", "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D");
+                .put("query", query).put("params", "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D");
         HttpURLConnection conn = (HttpURLConnection) new URL(SEARCH_URL).openConnection();
         conn.setRequestMethod("POST");
         conn.setRequestProperty("Content-Type", "application/json");
@@ -284,7 +284,8 @@ public class YTMusicClient {
         try (OutputStream os = conn.getOutputStream()) {
             os.write(payload.toString().getBytes(StandardCharsets.UTF_8));
         }
-        if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return "";
+        List<String[]> out = new ArrayList<>();
+        if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return out;
         StringBuilder b = new StringBuilder();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
@@ -292,11 +293,32 @@ public class YTMusicClient {
         } finally {
             conn.disconnect();
         }
-        String all = b.toString();
-        int from = all.indexOf("musicResponsiveListItemRenderer");
-        if (from < 0) return "";
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"(https:[^\"]*googleusercontent[^\"]*)\"").matcher(all);
-        return m.find(from) ? m.group(1).replace("\\/", "/") : "";
+        JSONArray sections = new JSONObject(b.toString()).getJSONObject("contents").getJSONObject("tabbedSearchResultsRenderer")
+                .getJSONArray("tabs").getJSONObject(0).getJSONObject("tabRenderer").getJSONObject("content")
+                .getJSONObject("sectionListRenderer").getJSONArray("contents");
+        for (int i = 0; i < sections.length(); i++) {
+            JSONObject shelf = sections.getJSONObject(i).optJSONObject("musicShelfRenderer");
+            JSONArray items = shelf == null ? null : shelf.optJSONArray("contents");
+            for (int j = 0; items != null && j < items.length(); j++) {
+                JSONObject item = items.getJSONObject(j).optJSONObject("musicResponsiveListItemRenderer");
+                if (item == null || item.optJSONArray("flexColumns") == null) continue;
+                String name = extractText(item.getJSONArray("flexColumns").getJSONObject(0));
+                JSONObject t = item.optJSONObject("thumbnail");
+                String pic = "";
+                if (t != null && t.optJSONObject("musicThumbnailRenderer") != null) {
+                    JSONArray l = t.getJSONObject("musicThumbnailRenderer").getJSONObject("thumbnail").getJSONArray("thumbnails");
+                    if (l.length() > 0) pic = l.getJSONObject(l.length() - 1).optString("url", "");
+                }
+                if (!name.isEmpty()) out.add(new String[]{name, pic});
+            }
+        }
+        return out;
+    }
+
+    /** শিল্পীর ছবির ঠিকানা; না পেলে খালি। */
+    static String artistPhoto(String name) throws Exception {
+        List<String[]> l = searchArtists(name);
+        return l.isEmpty() ? "" : l.get(0)[1];
     }
 
     public static List<String> getSearchSuggestions(String query) {
