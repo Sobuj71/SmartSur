@@ -8,20 +8,20 @@ jobs:
   p:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
       - run: |
-          curl -s -m 20 -X POST https://music.youtube.com/youtubei/v1/search -H 'Content-Type: application/json' -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' -H 'Origin: https://music.youtube.com' -d '{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20241127.01.00","hl":"en","gl":"BD"}},"query":"Arijit Singh","params":"EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"}' -o s.json -w '%{http_code}\n'
-          python3 - <<'P'
-          import json
-          s=open('s.json').read(); print(len(s))
-          print({k:s.count(k) for k in ['tabbedSearchResultsRenderer','musicShelfRenderer','musicResponsiveListItemRenderer','playlistItemData','watchEndpoint','"videoId"','musicCardShelfRenderer','itemSectionRenderer','messageRenderer']})
-          j=json.loads(s)
-          def walk(o,d=0):
-              if d>9: return
-              if isinstance(o,dict):
-                  for k,v in o.items():
-                      if k in ('trackingParams','clickTrackingParams','responseContext','header','menu','overlay','thumbnail'): continue
-                      print(' '*d+k+('' if isinstance(v,(dict,list)) else ': '+str(v)[:60])); walk(v,d+1)
-              elif isinstance(o,list):
-                  for v in o[:2]: walk(v,d)
-          walk(j)
-          P
+          mkdir -p /tmp/h/com/sobuj/smartsur && cp app/src/main/java/com/sobuj/smartsur/YTMusicClient.java /tmp/h/com/sobuj/smartsur/
+          curl -s -o /tmp/h/json.jar https://repo1.maven.org/maven2/org/json/json/20231013/json-20231013.jar
+          cat > /tmp/h/com/sobuj/smartsur/Main.java <<'J'
+          package com.sobuj.smartsur;
+          public class Main { public static void main(String[] a) throws Exception {
+            for (String q : new String[]{"Arijit Singh", "romantic bangla songs"}) {
+              try { java.util.List<YTMusicClient.Track> l = YTMusicClient.searchSongs(q); System.out.println("RESULT " + q + " " + l.size()); if (!l.isEmpty()) System.out.println("RESULT " + l.get(0).title + " | " + l.get(0).artist); }
+              catch (Exception e) { System.out.println("RESULT " + e); }
+            }
+            System.out.println("RESULT photo " + YTMusicClient.artistPhoto("Arijit Singh"));
+          } }
+          J
+          cd /tmp/h && javac -cp json.jar -d out com/sobuj/smartsur/*.java && java -cp out:json.jar com.sobuj.smartsur.Main 2>&1 | grep -E "RESULT|Exception|at " | head -30
